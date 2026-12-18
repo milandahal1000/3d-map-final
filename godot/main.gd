@@ -1,0 +1,420 @@
+extends Node3D
+
+const City = preload("res://city.gd")
+var city = City.new()
+var camera = Camera3D.new()
+var sun = DirectionalLight3D.new()
+var env = Environment.new()
+
+const Hud = preload("res://hud.gd")
+const SPAWNS = {
+	"kasthamandap": [-51, -12, 7],
+	"maju_dega": [-36, -19, 10],
+	"trailokya": [-2, -20, 7],
+	"narayan": [-9, -79, 6.5],
+	"jagannath": [50, -92, 5],
+	"kal_bhairav": [59, -110, 2.5],
+	"taleju": [110, -135, 16],
+	"hanuman_dhoka": [42, -111, 5],
+	"basantapur_tower": [96, 33, 13],
+	"gaddi_baithak": [25, 29, 6],
+	"kumari_ghar": [-5, -9, 5],
+	"dharahara": [472, 341, 26]
+}
+var walker = CharacterBody3D.new()
+var hud = Hud.new()
+var sites = {}
+var selected = "kasthamandap"
+var mode = "fly"
+var speed = 12.0
+var radius = 50.0
+var orbit_angle = 0.0
+var elevation = 0.46
+var dragging = false
+var pressed_at = Vector2.ZERO
+var tour_time = 0.0
+var tour_start = Vector3.ZERO
+var tour_focus = Vector3.ZERO
+var hour = 8.5
+var rain = false
+var quality = 1
+var nepali = false
+
+
+func _ready():
+	add_child(city)
+	add_child(camera)
+	add_child(sun)
+	var world = WorldEnvironment.new()
+	world.environment = env
+	add_child(world)
+	var sky_mat = ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color("638ea7")
+	sky_mat.sky_horizon_color = Color("d7d8d9")
+	sky_mat.ground_horizon_color = Color("b7bbc1")
+	sky_mat.ground_bottom_color = Color("988474")
+	sky_mat.sky_curve = .21
+	env.background_mode = Environment.BG_SKY
+	env.sky = Sky.new()
+	env.sky.sky_material = sky_mat
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("ebf1ff")
+	env.ambient_light_energy = .43
+	env.fog_enabled = true
+	env.fog_light_color = Color("b7bbc1")
+	env.fog_density = .0011
+	env.fog_sky_affect = .12
+	sun.rotation_degrees = Vector3(-38., 110., 0.)
+	sun.light_energy = .68
+	sun.light_color = Color("ffdfbc")
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 175.
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.shadow_bias = .045
+	camera.fov = 54.
+	camera.far = 32000.
+	camera.position = Vector3(-9, 29, 46)
+	camera.look_at(Vector3(-51, 8, -31))
+	for item in JSON.parse_string(FileAccess.get_file_as_string("res://map/landmarks.json")):
+		sites[item.id] = item
+	var collision = CollisionShape3D.new()
+	collision.shape = CapsuleShape3D.new()
+	collision.shape.radius = .32
+	collision.shape.height = 1.79
+	collision.position.y = .905
+	walker.add_child(collision)
+	walker.floor_snap_length = .32
+	walker.floor_constant_speed = true
+	add_child(walker)
+	add_child(hud)
+	hud.setup(self)
+	light()
+	graphics(quality)
+	print(
+		"Loaded ", city.count, " buildings and ", city.models.size(), " landmarks in ", Time.get_ticks_msec(), " ms"
+	)
+	if "--capture" in OS.get_cmdline_user_args():
+		capture()
+
+
+func light():
+	# Solar hour angle at Kathmandu, 1 April (approximate declination 4.5 degrees).
+	var ha = deg_to_rad((hour - 12.0) * 15.0)
+	var lat = deg_to_rad(27.704)
+	var dec = deg_to_rad(4.5)
+	var dir = Vector3(
+		-sin(ha) * cos(dec),
+		sin(lat) * sin(dec) + cos(lat) * cos(dec) * cos(ha),
+		sin(lat) * cos(dec) * cos(ha) - cos(lat) * sin(dec)
+	)
+	sun.look_at(-dir, Vector3.UP)
+	var high = clampf(dir.y, 0., 1.)
+	sun.light_energy = (.16 + .65 * sqrt(high)) * (.63 if rain else 1.)
+	sun.light_color = Color("ffad6d").lerp(Color("fff5d9"), high)
+	env.ambient_light_energy = .33 + high * .15
+	env.fog_density = .0024 if rain else .00098
+	env.fog_light_color = Color("b4bbc5") if rain else Color("f0c29d").lerp(Color("b5bfc5"), minf(high * 1.6, 1.))
+	city.ground.set_shader_parameter("monsoon", 1. if rain else 0.)
+
+
+func graphics(index):
+	quality = index
+	sun.shadow_enabled = index > 0
+	sun.directional_shadow_max_distance = 175. if index < 2 else 310.
+	get_viewport().msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][index]
+	get_viewport().mesh_lod_threshold = [3., 1.4, .8][index]
+	get_viewport().scaling_3d_scale = [.76, 1., 1.][index]
+
+
+func home():
+	selected = "kasthamandap"
+	camera.position = Vector3(-9, 29, 46)
+	camera.look_at(Vector3(-51, 8, -31))
+	switch_mode("fly")
+
+
+func switch_mode(next):
+	dragging = false
+	hud.close()
+	if next == "walk":
+		var p = SPAWNS[selected]
+		walker.position = Vector3(p[0], city.height_at(p[0], p[1]) + .02, p[1])
+		walker.velocity = Vector3.ZERO
+		camera.position = walker.position + Vector3.UP * 1.65
+		var target = city.pins[selected] + Vector3.UP * p[2]
+		if selected == "hanuman_dhoka":
+			target = Vector3(54, 5, -65)
+		if selected == "gaddi_baithak":
+			target = Vector3(25, 6, -6)
+		camera.look_at(target)
+	if next == "orbit" or next == "tour":
+		var h = City.PINS[selected][3]
+		radius = clampf(h * 1.94, 28., 122.)
+		radius = (
+			{"kal_bhairav": 11., "gaddi_baithak": 58., "hanuman_dhoka": 157., "kumari_ghar": 39., "jagannath": 33.}
+			. get(selected, radius)
+		)
+		orbit_angle = (
+			{
+				"dharahara": -1.15,
+				"kal_bhairav": 2.79,
+				"kasthamandap": 1.28,
+				"gaddi_baithak": .11,
+				"maju_dega": 1.16,
+				"kumari_ghar": 3.15,
+				"hanuman_dhoka": -.45
+			}
+			. get(selected, .59)
+		)
+		elevation = (
+			{"dharahara": .26, "hanuman_dhoka": .78, "kal_bhairav": .24, "kumari_ghar": .43, "gaddi_baithak": .42}
+			. get(selected, .48)
+		)
+		tour_time = 0.
+		tour_start = camera.position
+		tour_focus = camera.position - camera.basis.z * radius
+	mode = next
+	hud.refresh()
+
+
+func visit(key, info = false):
+	selected = key
+	switch_mode("orbit")
+	if info:
+		hud.panel("info")
+
+
+func step_site(amount):
+	var keys = SPAWNS.keys()
+	var dest = keys[posmod(keys.find(selected) + amount, keys.size())]
+	if mode == "tour":
+		selected = dest
+		switch_mode("tour")
+	else:
+		visit(dest, hud.page == "info")
+
+
+func compare():
+	city.change_time(not city.after)
+	hud.refresh()
+
+
+func split_view():
+	if hud.page == "split":
+		hud.close()
+		return
+	if DisplayServer.get_name() == "headless":
+		return
+	hud.page = "split"
+	hud.visible = false
+	dragging = false
+	# Compare one fixed viewpoint without rendering two cities every frame.
+	var original = city.after
+	var frames = []
+	for state in [false, true]:
+		city.change_time(state)
+		await RenderingServer.frame_post_draw
+		frames.append(ImageTexture.create_from_image(get_viewport().get_texture().get_image()))
+	city.change_time(original)
+	city.visible = false
+	hud.visible = true
+	hud.frames = frames
+	hud.refresh()
+
+
+func _unhandled_input(event):
+	if hud.page == "split":
+		if not hud.visible:
+			return
+		if event is InputEventKey and event.pressed and event.keycode in [KEY_ESCAPE, KEY_C, KEY_B]:
+			hud.close()
+		if event is InputEventKey and event.pressed and event.keycode in [KEY_LEFT, KEY_RIGHT]:
+			hud.split = clampf(hud.split + (.025 if event.keycode == KEY_RIGHT else -.025), .02, .98)
+		if event is InputEventMouseButton:
+			dragging = event.pressed
+		if dragging and (event is InputEventMouseMotion or event is InputEventMouseButton):
+			hud.split = clampf(event.position.x / hud.size.x, .02, .98)
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_ESCAPE:
+				if hud.page:
+					hud.close()
+				elif mode != "fly":
+					switch_mode("fly")
+				else:
+					hud.panel("settings")
+			KEY_F:
+				switch_mode("fly")
+			KEY_G:
+				switch_mode("walk")
+			KEY_O:
+				switch_mode("orbit")
+			KEY_T:
+				switch_mode("tour")
+			KEY_B:
+				compare()
+			KEY_C:
+				split_view()
+			KEY_M:
+				hud.panel("map")
+			KEY_I:
+				hud.panel("info")
+			KEY_H:
+				hud.close()
+				hud.visible = not hud.visible
+			KEY_HOME:
+				home()
+			KEY_BRACKETLEFT:
+				step_site(-1)
+			KEY_BRACKETRIGHT:
+				step_site(1)
+			KEY_F11:
+				DisplayServer.window_set_mode(
+					(
+						DisplayServer.WINDOW_MODE_WINDOWED
+						if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+						else DisplayServer.WINDOW_MODE_FULLSCREEN
+					)
+				)
+	if hud.page in ["map", "settings", "credits", "split"]:
+		return
+	if event is InputEventMouseButton:
+		if event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+			if event.pressed:
+				pressed_at = event.position
+			elif (
+				dragging and event.button_index == MOUSE_BUTTON_LEFT and pressed_at.distance_to(event.position) < 5.
+			):
+				var key = city.pick(camera, event.position)
+				if key:
+					visit(key, true)
+			dragging = event.pressed
+		elif event.pressed:
+			var factor = 1.18 if event.button_index == MOUSE_BUTTON_WHEEL_UP else .848
+			if mode == "orbit":
+				radius = clampf(radius / factor, 8., 300.)
+			elif mode == "fly":
+				speed = clampf(speed * factor, 2., 95.)
+	if event is InputEventMouseMotion and dragging and event.button_mask:
+		turn(event.relative * .004)
+
+
+func turn(motion):
+	if mode == "tour":
+		switch_mode("orbit")
+	if mode == "orbit":
+		orbit_angle -= motion.x
+		elevation = clampf(elevation + motion.y, .06, 1.47)
+	else:
+		camera.rotation = Vector3(
+			clampf(camera.rotation.x - motion.y, -1.48, 1.48), camera.rotation.y - motion.x, 0.
+		)
+
+
+func _physics_process(delta):
+	if (
+		not sites
+		or (
+			not get_window().has_focus()
+			and not "--capture" in OS.get_cmdline_user_args()
+			and DisplayServer.get_name() != "headless"
+		)
+	):
+		return
+	if hud.page in ["map", "settings", "credits", "split"]:
+		return
+	var keys = Vector2(
+		int(Input.is_key_pressed(KEY_RIGHT)) - int(Input.is_key_pressed(KEY_LEFT)),
+		int(Input.is_key_pressed(KEY_DOWN)) - int(Input.is_key_pressed(KEY_UP))
+	)
+	var move = Vector3(
+		int(Input.is_key_pressed(KEY_D)) - int(Input.is_key_pressed(KEY_A)),
+		int(Input.is_key_pressed(KEY_E)) - int(Input.is_key_pressed(KEY_Q)),
+		int(Input.is_key_pressed(KEY_S)) - int(Input.is_key_pressed(KEY_W))
+	)
+	if keys:
+		turn(keys * delta * 1.35)
+	if mode in ["orbit", "tour"]:
+		if mode == "tour":
+			tour_time += delta
+			orbit_angle += delta * .091
+			if tour_time > 10.:
+				if selected == "dharahara":
+					switch_mode("orbit")
+				else:
+					step_site(1)
+		else:
+			orbit_angle += move.x * delta
+			radius = clampf(radius * (1. + move.z * delta), 8., 300.)
+		var focus = city.pins[selected] + Vector3.UP * City.PINS[selected][3] * .39
+		var dir = Vector3(sin(orbit_angle) * cos(elevation), sin(elevation), cos(orbit_angle) * cos(elevation))
+		var pos = focus + dir * radius
+		if mode == "tour" and tour_time < 2.8:
+			var t = smoothstep(0., 2.8, tour_time)
+			pos = tour_start.lerp(pos, t) + Vector3.UP * sin(PI * t) * minf(130., tour_start.distance_to(pos) * .45)
+			focus = tour_focus.lerp(focus, t)
+		camera.position = pos
+		camera.look_at(focus)
+		return
+	var boost = Input.is_key_pressed(KEY_SHIFT)
+	if mode == "fly":
+		var velocity = (camera.basis.x * move.x + camera.basis.z * move.z + Vector3.UP * move.y).normalized()
+		camera.position += velocity * delta * speed * (3. if boost else 1.)
+		camera.position.x = clampf(camera.position.x, -381., 1025.)
+		camera.position.z = clampf(camera.position.z, -461., 660.)
+		camera.position.y = clampf(
+			camera.position.y, city.height_at(camera.position.x, camera.position.z) + 1., 650.
+		)
+	else:
+		move.y = 0.
+		var vel = move.rotated(Vector3.UP, camera.rotation.y).normalized() * (5. if boost else 2.)
+		walker.velocity = Vector3(vel.x, -3., vel.z)
+		var old = walker.position
+		walker.move_and_slide()
+		var point = Vector2(walker.position.x, walker.position.z)
+		if not Rect2(-370, -450, 1380, 1095).has_point(point) or city.in_pond(point):
+			walker.position = old
+		camera.position = walker.position + Vector3.UP * 1.65
+
+
+func capture():
+	for action in OS.get_cmdline_user_args():
+		match action:
+			"walk", "fly", "tour", "orbit":
+				switch_mode(action)
+			"after":
+				compare()
+			"split":
+				await get_tree().physics_frame
+				await get_tree().physics_frame
+				await split_view()
+			"low":
+				graphics(0)
+			"high":
+				graphics(2)
+			"rain":
+				rain = true
+				light()
+			"ne":
+				nepali = true
+				hud.refresh()
+			"map", "info", "settings", "credits":
+				hud.panel(action)
+			_:
+				if action in sites:
+					visit(action)
+	await get_tree().create_timer(1.5).timeout
+	await RenderingServer.frame_post_draw
+	print(
+		"FPS ",
+		Engine.get_frames_per_second(),
+		" draws ",
+		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+		" prims ",
+		Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
+	)
+	var dest = ProjectSettings.globalize_path("user://preview.png")
+	var result = get_viewport().get_texture().get_image().save_png(dest)
+	print("Capture ", dest, " ", error_string(result))
+	get_tree().quit(0 if result == OK else 1)

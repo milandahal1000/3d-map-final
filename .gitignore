@@ -1,0 +1,13 @@
+.tools/
+.venv/
+__pycache__/
+godot/.godot/
+data/raw/
+refs/**/*.jpg
+refs/**/*.jpeg
+refs/**/*.png
+build/
+*.blend1
+godot/models/*_[0-9]*.png*
+godot/models/*_[0-9]*.jpg*
+.ruff_cache/

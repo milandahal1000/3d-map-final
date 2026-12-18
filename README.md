@@ -1,1 +1,72 @@
-# 3d-map-final
+# Kathmandu 2071
+
+Explore Kathmandu Durbar Square, Basantapur and the old Dharahara in Sundhara at full scale. The map uses OpenStreetMap as it stood on **1 April 2015**. Compare 12 landmarks with reported earthquake damage through May 2015. The app runs offline. Selecting a source link opens a browser.
+
+![A comparison of Durbar Square before and after the 2015 earthquakes](docs/comparison.png)
+
+## Start the app
+
+Extract the entire ZIP. Keep the executable beside Kathmandu2071.pck. Open **Kathmandu2071.exe** on Windows x64 or **Kathmandu2071.x86_64** on Linux x64. On Linux, use `chmod +x Kathmandu2071.x86_64` if your archive manager removed the executable bit. The Windows executable is unsigned.
+
+From the project root on this laptop, run `./build/linux/Kathmandu2071.x86_64`. For the guided visit press **T**. For a quick comparison press **C** and drag the divider. Start a walk at Kasthamandap with **Home**, then **G**.
+
+| Action | Controls |
+|---|---|
+| Fly / walk / orbit / tour | F / G / O / T |
+| Move / move faster | WASD / hold Shift |
+| Look around | Drag with either mouse button or use arrow keys |
+| Fly down / up / change speed | Q / E / mouse wheel |
+| Orbit around a site / zoom | Drag or A and D / wheel or W and S |
+| Choose a site | Click a model or label, open the map with M, or use [ and ] |
+| History, photograph and sources | I |
+| Switch dates / compare side by side | B / C, then drag or use the arrow keys |
+| Hide interface / fullscreen | H / F11 |
+| Close a panel / return to the square | Esc / Home |
+
+Walk places you at the selected landmark's street viewpoint. A guided tour continues from the selected site through Dharahara. Use the language button for Nepali. Settings includes time of day, dry or monsoon appearance, graphics quality, labels and credits.
+
+## Historical limits
+
+The 2,241 mapped building records cover only part of the ground that was built up in 2015. Most heights, façades and street details are estimates. Eleven landmarks have separate damage models. Kal Bhairav retains its original appearance because its condition is unverified. Compare the model with the dated photographs in each site panel. See [accuracy notes](docs/ACCURACY_LOG.md), [map coverage](docs/osm.md) and [sources](docs/SOURCES.md).
+
+## Run from source
+
+Open the godot folder with Godot 4.8 Standard. The project includes the processed map, models and photographs. No account or online service is required.
+
+```sh
+godot --headless --path godot --import
+godot --path godot
+godot --headless --fixed-fps 60 --path godot --script ../tests/scene.gd
+```
+
+Use `.tools/godot` in place of `godot` on the development machine. The renderer uses OpenGL compatibility mode. Engine coordinates are metres, with X east, Y up and Z south. The reference origin is 85.3066° E, 27.7039° N at 1302.22 m in the processed terrain.
+
+## Reproduce the map and models
+
+The optional pipeline runs on Python 3.12. Map and terrain fetches cache downloads under data/raw. Keep those local. The included reference logs list 169 distinct photographs. Add `--fetch` to the references check to restore missing reference thumbnails.
+
+```sh
+uv venv --python 3.12
+uv pip install -r scripts/requirements.txt
+.venv/bin/python scripts/osm.py
+.venv/bin/python scripts/terrain.py
+.venv/bin/python scripts/references.py
+.venv/bin/python scripts/landmark_models.py
+.venv/bin/python scripts/palace.py
+.venv/bin/python -m unittest discover -s tests -v
+```
+
+Terrain generation also updates the app copy of the landmark records. Python builds the landmark studies directly as textured glTF assets. Import the project again after regeneration. The source includes no Blender scenes. See [the original specification](Kathmandu_Pre2015_3D_Spec.md) for the broader project.
+
+## Desktop exports
+
+Install matching Godot 4.8 export templates. The local setup uses `export XDG_DATA_HOME="$PWD/.tools/share"` in a Bash shell for exports only. Run these commands from the project root.
+
+```sh
+mkdir -p build/linux build/windows
+godot --headless --path godot --export-release Linux
+godot --headless --path godot --export-release "Windows Desktop"
+.venv/bin/python scripts/package.py
+```
+
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The releases include the underlying processed database, imagery credits and software notices.

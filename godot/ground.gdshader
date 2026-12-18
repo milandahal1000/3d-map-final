@@ -1,0 +1,50 @@
+shader_type spatial;
+render_mode cull_disabled;
+uniform sampler2D cover : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D shade : filter_linear_mipmap, repeat_disable;
+uniform float monsoon = 0.0;
+varying vec3 world;
+
+float hash(vec2 p) {
+    vec3 f = fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
+    f += dot(f, f.yzx+33.33);
+    return fract((f.x+f.y)*f.z);
+}
+float noise(vec2 p) {
+    vec2 i=floor(p), t=smoothstep(vec2(0.),vec2(1.),fract(p));
+    return mix(mix(hash(i),hash(i+vec2(1,0)),t.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1)),t.x),t.y);
+}
+void vertex(){world=VERTEX;}
+void fragment() {
+    vec2 p=world.xz;
+    vec3 roads=texture(cover,UV).rgb;
+    float occlusion=texture(shade,UV).r;
+    float paved=smoothstep(.13,.20,roads.r)*(1.-smoothstep(.31,.53,roads.r));
+    float d=length(VERTEX);
+    float stain=noise(p*.24)*.103+noise(p*.036)*.109+noise(p*.72)*.044-.14;
+    vec3 dust=vec3(.637,.543,.452)+stain;
+    vec3 grass=vec3(.438,.506,.264)+stain*1.45+monsoon*vec3(-.08,.03,.01);
+    float square=1.-smoothstep(.86,1.04,length((p-vec2(28,-36))/vec2(158,123)));
+    vec3 stone=mix(dust,vec3(.591,.416,.342)+stain,max(square,paved));
+    vec2 block=p*mat2(vec2(.979,.203),vec2(-.203,.979))*vec2(2.6,5.2);
+    block.x+=mod(floor(block.y),2.)*.5;
+    float joint=min(abs(fract(block.x)-.5)*-2.+1.,abs(fract(block.y)-.5)*-2.+1.);
+    float fade=1.-smoothstep(23.,79.,d);
+    stone+=max(square,paved)*((hash(floor(block))-.5)*.107-.12*(1.-smoothstep(.012,.092,joint)))*fade;
+    stone+=max(square,paved)*.05*(hash(floor(block*.29))-.5)*(1.-smoothstep(50.,136.,d));
+    vec3 base=mix(stone,mix(vec3(.362,.347,.336),vec3(.5,.434,.38),square)+stain*.6,smoothstep(.24,.96,roads.r));
+    base=mix(base,grass,roads.g);
+    float rip=noise(p*vec2(1.,4.)+vec2(TIME*.44,TIME*.18));
+    base=mix(base,vec3(.152,.346,.341)+.13*rip+monsoon*vec3(.04,0.,-.025),roads.b);
+    float coursing=min(1.,2.2*abs(fract(block.x*.34)-.5));
+    base-=square*step(.88,roads.r)*fade*(.125*(1.-smoothstep(.01,.052,coursing)));
+    base*=1.-.63*occlusion;
+    float border=smoothstep(.46,.51,max(abs(UV.x-.5),abs(UV.y-.5)));
+    vec3 hills=mix(vec3(.51,.53,.36),vec3(.27,.396,.347),smoothstep(18.,240.,world.y));
+    hills+=.10*(noise(p*.006)-.5);
+    base=mix(base,hills,border);
+    base+=(hash(floor(p*148.))-.5)*.054*(1.-smoothstep(5.,50.,d));
+    ALBEDO=base*(1.-monsoon*.12);
+    ROUGHNESS=mix(.98,.29,roads.b)-monsoon*.13;
+    SPECULAR=.12+roads.b*.29;
+}

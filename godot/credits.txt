@@ -1,0 +1,15 @@
+[b]April 2015 street map[/b]
+[url=https://www.openstreetmap.org/copyright]© OpenStreetMap contributors[/url]
+Map database under [url=https://opendatacommons.org/licenses/odbl/1-0/]ODbL 1.0[/url]. See osm.json and osm.md in the release folder for the underlying map and transformations.
+
+[b]Elevation[/b]
+[url=https://registry.opendata.aws/copernicus-dem/]Copernicus DEM GLO-30[/url], N27 E085
+Terrain produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
+The terrain has been modified. The original providers are not responsible for this reconstruction. [url=https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM]Terms and attribution[/url]
+
+[b]Photos and evidence[/b]
+Select a landmark for the photograph, photographer, license, date and historical references. The Kal Bhairav shrine uses a cropped view of [url=https://commons.wikimedia.org/wiki/File:Basantapur_Kathmandu_Nepal_(65)_(5119546168).jpg]Basantapur Kathmandu Nepal (65)[/url] by S Pakhrin, [url=https://creativecommons.org/licenses/by/2.0/]CC BY 2.0[/url]. Damage models illustrate reported outcomes. Supports, crack patterns and debris are estimates. A missing damage record does not imply survival.
+
+[b]Software and lettering[/b]
+[url=https://godotengine.org/license/]Godot Engine[/url] • MIT
+Noto Sans, Noto Serif and Noto Sans Devanagari © 2022 The Noto Project Authors • SIL Open Font License 1.1

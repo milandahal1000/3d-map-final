@@ -1,0 +1,611 @@
+extends Control
+
+const PAPER = Color("fff4d9")
+const GOLD = Color("f8bb70")
+const INK = Color("162322f5")
+const MUTE = Color("bdd0c7")
+const PANEL = Color("182626f2")
+const LINE = Color("ffedcf36")
+var TYPE = preload("res://fonts/NotoSans-Medium.ttf")
+var DISPLAY = preload("res://fonts/NotoSerif-Medium.ttf")
+const DEV = preload("res://fonts/NotoSansDevanagari-Regular.ttf")
+const PLAN = preload("res://map/plan.png")
+const MODES = {
+	"fly": ["Fly", "उडान", "F"],
+	"walk": ["Walk", "पैदल", "G"],
+	"orbit": ["Orbit", "परिक्रमा", "O"],
+	"tour": ["Tour", "भ्रमण", "T"]
+}
+const STATUS = {
+	"collapsed": ["Collapsed", "ध्वस्त"],
+	"major": ["Major damage", "ठूलो क्षति"],
+	"minor": ["Minor damage", "सामान्य क्षति"],
+	"unknown": ["Condition unverified", "अवस्था अपुष्ट"]
+}
+var game
+var page := ""
+var labels := {}
+var show_names = true
+var placed := []
+var frames = []
+var split := .5
+var frame
+
+
+func setup(node):
+	game = node
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = MOUSE_FILTER_IGNORE
+	TYPE.fallbacks = [DEV]
+	DISPLAY.fallbacks = [DEV]
+	resized.connect(refresh)
+	refresh()
+
+
+func lang(en, ne):
+	return ne if game.nepali else en
+
+
+func style(fill, r = 8, edge = Color.TRANSPARENT):
+	var s = StyleBoxFlat.new()
+	s.bg_color = fill
+	s.set_corner_radius_all(r)
+	s.set_border_width_all(1)
+	s.border_color = edge
+	return s
+
+
+func rect(parent, x, y, w, h, fill, r = 8, edge = Color.TRANSPARENT):
+	var box = Panel.new()
+	box.add_theme_stylebox_override("panel", style(fill, r, edge))
+	box.position = Vector2(x, y)
+	box.size = Vector2(w, h)
+	parent.add_child(box)
+	return box
+
+
+func label(parent, x, y, w, h, text, sz = 16, col = PAPER, title = false):
+	var item = Label.new()
+	item.position = Vector2(x, y)
+	item.size = Vector2(w, h)
+	item.text = text
+	item.add_theme_font_override("font", DISPLAY if title else TYPE)
+	item.add_theme_font_size_override("font_size", sz)
+	item.add_theme_color_override("font_color", col)
+	item.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	item.clip_text = true
+	item.mouse_filter = MOUSE_FILTER_IGNORE
+	parent.add_child(item)
+	return item
+
+
+func button(parent, x, y, w, h, text, action, active = false, fill = Color.TRANSPARENT):
+	var item = Button.new()
+	item.position = Vector2(x, y)
+	item.size = Vector2(w, h)
+	item.text = text
+	item.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	item.add_theme_font_override("font", TYPE)
+	item.add_theme_font_size_override("font_size", 16)
+	item.add_theme_color_override("font_color", INK if active else PAPER)
+	item.add_theme_color_override("font_hover_color", INK)
+	item.add_theme_color_override("font_pressed_color", INK)
+	item.add_theme_color_override("font_focus_color", INK if active else PAPER)
+	item.add_theme_color_override("font_hover_pressed_color", INK)
+	item.add_theme_stylebox_override("normal", style(GOLD if active else fill, 7))
+	item.add_theme_stylebox_override("hover", style(PAPER, 7))
+	item.add_theme_stylebox_override("pressed", style(GOLD, 7))
+	item.add_theme_stylebox_override("focus", style(Color.TRANSPARENT, 7, GOLD))
+	item.pressed.connect(action)
+	parent.add_child(item)
+	return item
+
+
+func image_rect(parent, texture, x, y, w, h):
+	var item = TextureRect.new()
+	item.position = Vector2(x, y)
+	item.size = Vector2(w, h)
+	item.texture = texture
+	item.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	item.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	item.mouse_filter = MOUSE_FILTER_IGNORE
+	parent.add_child(item)
+
+
+func close():
+	if page != "":
+		page = ""
+		game.city.visible = true
+		frames.clear()
+		game.dragging = false
+		refresh()
+
+
+func panel(key):
+	page = key if page != key else ""
+	game.dragging = false
+	refresh()
+
+
+func site_name(key):
+	return game.sites[key]["name_ne" if game.nepali else "name_en"]
+
+
+func description():
+	return game.sites[game.selected]["description_ne" if game.nepali else "description_en"]
+
+
+func refresh():
+	if not game:
+		return
+	for child in get_children():
+		remove_child(child)
+		child.queue_free()
+	labels.clear()
+	placed.clear()
+	var w = size.x
+	var h = size.y
+	var mid = w * .5
+	if page == "split":
+		var left = rect(self, 25, 25, 168, 46, INK)
+		label(left, 0, 0, 168, 46, lang("Before quake", "भूकम्पअघि"), 18).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var right = rect(self, w - 193, 25, 168, 46, INK)
+		label(right, 0, 0, 168, 46, lang("After quake", "भूकम्पपछि"), 18, GOLD).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var bar = rect(self, mid - 245, h - 79, 490, 56, INK)
+		label(
+			bar,
+			17,
+			4,
+			353,
+			48,
+			lang("Drag or use ← → to compare", "तुलना गर्न तान्नुहोस् वा ← → प्रयोग गर्नुहोस्"),
+			16
+		)
+		button(bar, 371, 7, 112, 42, lang("Done  C", "बन्द  C"), close, true)
+		label(self, 22, h - 39, 264, 28, "© OpenStreetMap contributors", 13).add_theme_constant_override(
+			"outline_size", 5
+		)
+		return
+	var after = game.city.after
+	var brand = rect(self, 24, 22, 274, 70, PANEL, 11, LINE)
+	image_rect(brand, preload("res://icon.svg"), 11, 11, 48, 48)
+	label(brand, 69, 5, 201, 34, lang("Kathmandu 2071", "काठमाडौं २०७१"), 22, PAPER, true)
+	label(
+		brand,
+		69,
+		36,
+		201,
+		24,
+		lang(
+			"APR – MAY 2015" if after else "01 APR 2015   /   NEPAL",
+			"वैशाख – जेठ २०७२" if after else "१८ चैत २०७१   /   नेपाल"
+		),
+		13,
+		GOLD
+	)
+	var switch = rect(self, mid - 185, 24, 370, 48, PANEL, 10, LINE)
+	button(
+		switch,
+		5,
+		5,
+		129,
+		38,
+		lang("Before quake", "भूकम्पअघि"),
+		func():
+			if game.city.after:
+				game.compare(),
+		not after
+	)
+	button(
+		switch,
+		236,
+		5,
+		129,
+		38,
+		lang("After quake", "भूकम्पपछि"),
+		func():
+			if not game.city.after:
+				game.compare(),
+		after
+	)
+	button(switch, 137, 5, 96, 38, lang("Split  C", "तुलना  C"), game.split_view)
+	var tools = rect(self, w - 247, 24, 223, 48, PANEL, 10, LINE)
+	button(
+		tools,
+		4,
+		5,
+		61,
+		38,
+		lang("नेपाली", "EN"),
+		func():
+			game.nepali = not game.nepali
+			refresh()
+	)
+	button(tools, 67, 5, 61, 38, lang("Map", "नक्सा"), panel.bind("map"), page == "map")
+	button(tools, 130, 5, 88, 38, lang("Settings", "सेटिङ"), panel.bind("settings"), page == "settings")
+	var dock = rect(self, mid - 208, h - 81, 416, 57, PANEL, 11, LINE)
+	var x = 6
+	for key in MODES:
+		var s = MODES[key]
+		var item = button(
+			dock, x, 6, 101, 45, lang(s[0], s[1]) + "   " + s[2], game.switch_mode.bind(key), game.mode == key
+		)
+		item.tooltip_text = lang(s[0], s[1]) + "   [" + s[2] + "]"
+		x += 101
+	if not page:
+		var nav = rect(self, w - 312, h - 90, 288, 66, PANEL, 10, LINE)
+		button(nav, 5, 8, 36, 50, "‹", game.step_site.bind(-1))
+		button(nav, 247, 8, 36, 50, "›", game.step_site.bind(1))
+		var no = game.SPAWNS.keys().find(game.selected) + 1
+		label(nav, 44, 5, 202, 22, lang("LANDMARK  %02d / 12", "सम्पदा  %02d / 12") % no, 12, GOLD).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var jump = button(nav, 41, 26, 206, 34, site_name(game.selected), game.visit.bind(game.selected, true))
+		jump.add_theme_font_size_override("font_size", 15)
+		jump.clip_text = true
+		jump.tooltip_text = lang("View history and photos  [I]", "विवरण र तस्बिर  [I]")
+		var hint = lang(
+			"WASD  move     ·     Drag  look     ·     Q / E  down / up     ·     Scroll  speed",
+			"WASD  चाल     ·     माउस  दृश्य     ·     Q / E  तल / माथि"
+		)
+		if game.mode == "walk":
+			hint = lang(
+				"WASD  walk      ·      Shift  run      ·      Drag  look",
+				"WASD  हिँड्नुहोस्     ·     Shift  दौड     ·     माउस  दृश्य"
+			)
+		if game.mode == "orbit":
+			hint = lang(
+				"Drag  rotate      ·      Scroll  zoom      ·      [  ]  change site",
+				"माउस  घुमाउनुहोस्     ·     स्क्रोल  जुम     ·     [  ]  सम्पदा"
+			)
+		if game.mode == "tour":
+			var caption = rect(self, mid - 291, h - 192, 582, 102, INK)
+			label(caption, 18, 6, 546, 29, site_name(game.selected), 19, GOLD, true)
+			label(caption, 18, 34, 546, 61, description(), 15).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		else:
+			var tips = label(self, mid - 287, h - 114, 574, 25, hint, 14)
+			tips.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			tips.add_theme_constant_override("outline_size", 5)
+			tips.add_theme_color_override("font_outline_color", Color("172222c9"))
+		if show_names and game.mode == "fly":
+			for key in game.sites:
+				var title = site_name(key)
+				var len_px = TYPE.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 21
+				var marker = button(
+					self, 0, 0, len_px, 29, title, game.visit.bind(key, true), false, Color("192425dc")
+				)
+				marker.add_theme_font_size_override("font_size", 14)
+				labels[key] = marker
+		var map_button = button(self, 24, h - 200, 161, 161, "", panel.bind("map"))
+		map_button.flat = true
+		map_button.tooltip_text = lang("Open city map  [M]", "नक्सा  [M]")
+		for state in ["hover", "focus", "pressed"]:
+			map_button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+		var credit = label(self, 23, h - 33, 287, 24, "© OpenStreetMap contributors", 12)
+		credit.add_theme_constant_override("outline_size", 4)
+		credit.add_theme_color_override("font_outline_color", INK)
+	elif page == "map":
+		full_map()
+	else:
+		frame = rect(self, w - 411, 87, 387, h - 104, INK, 12, LINE)
+		button(frame, 338, 9, 37, 37, "×", close)
+		if page == "settings":
+			settings()
+		elif page == "info":
+			information()
+		else:
+			credits()
+	queue_redraw()
+
+
+func full_map():
+	var base = rect(self, size.x / 2 - 525, 91, 1050, size.y - 189, INK, 12, LINE)
+	label(base, 26, 10, 292, 44, lang("Choose a landmark", "सम्पदा छान्नुहोस्"), 22, PAPER, true)
+	button(base, 994, 8, 40, 38, "×", close)
+	var idx = 0
+	for key in game.SPAWNS:
+		var gap = (base.size.y - 85.) / 12.
+		var t = button(
+			base,
+			18,
+			57 + idx * gap,
+			315,
+			gap - 2,
+			"%02d    %s" % [idx + 1, site_name(key)],
+			game.visit.bind(key),
+			key == game.selected
+		)
+		t.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		t.add_theme_constant_override("h_separation", 8)
+		idx += 1
+		t.mouse_entered.connect(highlight.bind(idx))
+	var mh = minf(base.size.y - 65., 540.)
+	var mw = mh * 1440. / 1160.
+	var lx = 350. + (680. - mw) * .5
+	image_rect(base, PLAN, lx, 27, mw, mh)
+	for key in game.SPAWNS:
+		var p = game.city.pins[key]
+		var pt = Vector2(lx, 27) + Vector2(p.x + 400, p.z + 480) * mw / 1440.
+		var mark = rect(base, pt.x - 4, pt.y - 4, 8, 8, INK, 4, GOLD)
+		mark.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		mark.tooltip_text = site_name(key)
+		mark.gui_input.connect(
+			func(event):
+				if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+					game.visit(key)
+		)
+		placed.append(mark)
+	label(base, 352, base.size.y - 36, 671, 25, lang("North up    /    1 April 2015     ·     © OpenStreetMap contributors", "उत्तर माथि     ·     © OpenStreetMap contributors"), 13, MUTE).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	highlight(game.SPAWNS.keys().find(game.selected) + 1)
+
+
+func highlight(index):
+	for i in 12:
+		var dot = placed[placed.size() - 12 + i]
+		dot.add_theme_stylebox_override("panel", style(Color("f35426") if i == index - 1 else INK, 6, PAPER))
+		dot.pivot_offset = Vector2(4, 4)
+		dot.scale = Vector2.ONE * (1.9 if i == index - 1 else 1.)
+
+
+func settings():
+	label(frame, 21, 10, 307, 40, lang("Explore", "अन्वेषण"), 23, PAPER, true)
+	label(frame, 23, 64, 320, 25, lang("Time of day  /  Kathmandu", "स्थानीय समय"), 16, GOLD)
+	var clock = label(frame, 289, 61, 90, 29, "", 18)
+	var slider = HSlider.new()
+	slider.position = Vector2(22, 96)
+	slider.size = Vector2(340, 24)
+	slider.min_value = 6
+	slider.max_value = 18
+	slider.step = .25
+	slider.value = game.hour
+	frame.add_child(slider)
+	var update = func(t):
+		clock.text = "%02d:%02d" % [int(t), roundi(fmod(t, 1) * 60)]
+		game.hour = t
+		game.light()
+	slider.value_changed.connect(update)
+	update.call(game.hour)
+	button(frame, 20, 138, 170, 37, lang("Dry season", "सुक्खा"), weather.bind(false), not game.rain)
+	button(frame, 196, 138, 170, 37, lang("Monsoon", "वर्षा"), weather.bind(true), game.rain)
+	label(frame, 23, 191, 330, 31, lang("Graphics", "दृश्य गुणस्तर"), 16, GOLD)
+	for i in 3:
+		button(
+			frame,
+			20 + 116 * i,
+			228,
+			111,
+			36,
+			lang(["Low", "Medium", "High"][i], ["न्यून", "मध्यम", "उच्च"][i]),
+			quality.bind(i),
+			game.quality == i
+		)
+	button(
+		frame,
+		21,
+		284,
+		345,
+		38,
+		lang(
+			"Hide landmark names" if show_names else "Show landmark names",
+			"नाम लुकाउनुहोस्" if show_names else "नाम देखाउनुहोस्"
+		),
+		toggle_labels,
+		false,
+		Color("354443")
+	)
+	var tips = lang(
+		"B    Compare dates       H    Hide interface\nI     Site history               M    Map\n[  ]  Previous / next     Home    Start view\nF11   Fullscreen           Esc    Back",
+		"B   तुलना     H   मेनु लुकाउनुहोस्\nI    सम्पदा     M   नक्सा\n[  ]   अघि / पछि     Home   सुरुको दृश्य\nF11   पूर्ण स्क्रिन     Esc    फर्कनुहोस्"
+	)
+	label(frame, 24, 329, 347, 124, tips, 15, MUTE)
+	button(
+		frame,
+		21,
+		462,
+		345,
+		40,
+		lang("Sources & accuracy", "स्रोत र शुद्धता"),
+		panel.bind("credits"),
+		false,
+		Color("354443")
+	)
+	button(frame, 21, 522, 345, 40, lang("Return to Durbar Square", "दरबार क्षेत्रमा फर्कनुहोस्"), game.home, true)
+
+
+func weather(value):
+	game.rain = value
+	game.light()
+	refresh()
+
+
+func quality(index):
+	game.graphics(index)
+	refresh()
+
+
+func toggle_labels():
+	show_names = not show_names
+	refresh()
+
+
+func article(y, height):
+	var text = RichTextLabel.new()
+	text.position = Vector2(22, y)
+	text.size = Vector2(344, height)
+	text.bbcode_enabled = true
+	text.add_theme_font_override("normal_font", TYPE)
+	text.add_theme_font_size_override("normal_font_size", 15)
+	text.add_theme_color_override("default_color", PAPER)
+	text.add_theme_constant_override("line_separation", 5)
+	text.meta_clicked.connect(
+		func(url):
+			if str(url).begins_with("https://"):
+				OS.shell_open(url)
+	)
+	frame.add_child(text)
+	return text
+
+
+func link(title, url):
+	return "[color=#f8bb70][url=%s]%s[/url][/color]" % [url, title]
+
+
+func information():
+	var site = game.sites[game.selected]
+	label(frame, 20, 11, 313, 37, site_name(game.selected), 21, PAPER, true)
+	var grade = site.accuracy if game.selected in game.city.models else "D"
+	if game.city.after and site.accuracy_after:
+		grade = site.accuracy_after
+	var status = STATUS[site.damage_2015][int(game.nepali)]
+	label(frame, 21, 49, 345, 23, lang("Accuracy ", "शुद्धता ") + grade + "    /    " + status, 14, GOLD)
+	rect(frame, 21, 83, 345, 172, Color("101918"))
+	image_rect(frame, load("res://photos/" + site.id + ".jpg"), 21, 83, 345, 172)
+	var text = article(268, frame.size.y - 342)
+	var photo = site.photo
+	var detail = description() + "\n\n"
+	if site.built:
+		detail += str(site.built) + "  "
+	if site.built_by:
+		detail += str(site.built_by)
+	if site.built or site.built_by:
+		detail += "\n\n"
+	if game.city.after and game.city.models.get(game.selected, []).size() < 2:
+		detail += (
+			lang(
+				"The original model remains visible. Damage geometry is unavailable.",
+				"क्षतिको छुट्टै नमुना उपलब्ध छैन।"
+			)
+			+ "\n\n"
+		)
+	detail += (
+		link(photo.author, photo.url)
+		+ "  ·  "
+		+ photo.date
+		+ "\n"
+		+ link(photo.license, photo.license_url)
+		+ "\n\n"
+		+ lang("Sources", "स्रोत")
+		+ "\n"
+	)
+	for source in site.sources:
+		detail += link(source.title, source.url) + "\n"
+	text.text = detail
+	button(
+		frame,
+		21,
+		frame.size.y - 59,
+		166,
+		39,
+		lang("Walk here", "यहाँ हिँड्नुहोस्"),
+		game.switch_mode.bind("walk"),
+		false,
+		Color("354443")
+	)
+	button(
+		frame, 196, frame.size.y - 59, 170, 39, lang("Orbit site", "परिक्रमा"), game.switch_mode.bind("orbit"), true
+	)
+
+
+func credits():
+	label(frame, 20, 10, 306, 40, lang("Sources & accuracy", "स्रोत र शुद्धता"), 22, PAPER, true)
+	var text = article(65, frame.size.y - 143)
+	text.text = (
+		lang(
+			"The map shows 1 April 2015. After shows reported damage through May 2015, including aftershocks. Some buildings were missing from the map. Unknown damage is left unchanged.\n\nA   Measured      B   Photo estimates\nC   General form      D   Placeholder\n\nMost heights, trees, façades, street details and collapsed remains are estimates.",
+			"नक्सा १ अप्रिल २०१५ को हो। भूकम्पपछिको दृश्यमा मेसम्मको क्षति समावेश छ। केही भवन नक्सामा छैनन्। क्षति अपुष्ट भए मूल स्वरूप देखाइएको छ।\n\nA   नापिएको      B   तस्बिरबाट अनुमान\nC   सामान्य रूप      D   नमुना\n\nअधिकांश उचाइ, रुख र भग्नावशेष अनुमानित हुन्।"
+		)
+		+ "\n\n"
+		+ FileAccess.get_file_as_string("res://credits.txt")
+	)
+	button(
+		frame,
+		21,
+		frame.size.y - 62,
+		345,
+		40,
+		lang("Back to settings", "सेटिङमा फर्कनुहोस्"),
+		panel.bind("settings"),
+		true
+	)
+
+
+func _process(_delta):
+	if not game or not visible:
+		return
+	queue_redraw()
+	var bounds = []
+	var order = labels.keys()
+	order.sort_custom(
+		func(a, b):
+			return (
+				game.camera.position.distance_squared_to(game.city.pins[a])
+				< game.camera.position.distance_squared_to(game.city.pins[b])
+			)
+	)
+	var total = 0
+	for key in order:
+		var item = labels[key]
+		var height = game.City.PINS[key][3]
+		if game.city.after and game.sites[key].damage_2015 == "collapsed":
+			height = 11. if key == "dharahara" else 2.
+		var world = game.city.pins[key] + Vector3.UP * (height + 1.6)
+		var dist = world.distance_to(game.camera.position)
+		item.visible = false
+		if dist > 245. or total >= 3 or game.camera.is_position_behind(world):
+			continue
+		var pt = game.camera.unproject_position(world)
+		var area = Rect2((pt - Vector2(item.size.x * .5, 41)).round(), item.size)
+		if not Rect2(12, 103, size.x - 24, size.y - 247).encloses(area):
+			continue
+		var clear = true
+		for other in bounds:
+			if other.intersects(area.grow(12)):
+				clear = false
+		if not clear:
+			continue
+		var ray = PhysicsRayQueryParameters3D.create(game.camera.position, world, 2)
+		if game.get_world_3d().direct_space_state.intersect_ray(ray):
+			continue
+		item.position = area.position
+		item.visible = true
+		bounds.append(area)
+		total += 1
+
+
+func _draw():
+	if page == "split" and frames.size() == 2:
+		var x = size.x * split
+		var source = frames[0].get_size()
+		draw_texture_rect(frames[1], Rect2(Vector2.ZERO, size), false)
+		draw_texture_rect_region(frames[0], Rect2(0, 0, x, size.y), Rect2(0, 0, source.x * split, source.y))
+		draw_line(Vector2(x, 0), Vector2(x, size.y), PAPER, 3.)
+		draw_circle(Vector2(x, size.y * .5), 23, INK, true, -1., true)
+		draw_string(TYPE, Vector2(x - 14, size.y * .5 + 6), "‹  ›", HORIZONTAL_ALIGNMENT_CENTER, 28, 22, GOLD)
+		return
+	if not game or page:
+		return
+	for key in labels:
+		var item = labels[key]
+		if item.visible:
+			var p = item.position + Vector2(item.size.x * .5, item.size.y)
+			draw_line(p, p + Vector2(0, 11), PAPER, 1.5)
+			draw_circle(p + Vector2(0, 12), 4., INK)
+			draw_circle(p + Vector2(0, 12), 2.5, GOLD)
+	var center = Vector2(104, size.y - 119)
+	draw_circle(center, 81., PANEL, true, -1., true)
+	var pos = game.camera.position
+	var origin = Vector2(pos.x + 400, pos.z + 480)
+	var pts = PackedVector2Array()
+	var tex = PackedVector2Array()
+	for i in 80:
+		var unit = Vector2.from_angle(i * TAU / 80.)
+		pts.append(center + unit * 73.)
+		tex.append((origin + unit * 157.) / PLAN.get_size())
+	draw_colored_polygon(pts, Color.WHITE, tex, PLAN)
+	draw_arc(center, 74, 0, TAU, 100, GOLD, 1.5, true)
+	draw_circle(center + Vector2(0, -72), 12, INK)
+	draw_string(TYPE, center + Vector2(-5, -67), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, PAPER)
+	var bearing = -game.camera.rotation.y
+	var arrow = PackedVector2Array()
+	for v in [Vector2(0, -14), Vector2(10, 11), Vector2(0, 6), Vector2(-10, 11), Vector2(0, -14)]:
+		arrow.append(center + v.rotated(bearing))
+	draw_colored_polygon(arrow.slice(0, 4), Color("e65325"))
+	draw_polyline(arrow, INK, 2., true)

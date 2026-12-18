@@ -1,0 +1,35 @@
+# Kathmandu street map, 1 April 2015
+
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The derived database in [osm.json](../data/processed/osm.json) is available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+
+## Rebuild
+
+Run the following commands from the repository root with the project Python environment.
+
+```sh
+.venv/bin/python scripts/osm.py
+.venv/bin/python -m unittest discover -s tests -p test_osm.py -v
+```
+
+The first run requests the historical state at **2015-04-01 00:00 UTC**. [Overpass](https://overpass-api.de/api/interpreter) supplied the original snapshot. [VK Maps Overpass](https://maps.vk.com/osm/tools/overpass/) is the alternative endpoint. The script checks the dated query, duplicate identifiers and edit timestamps. It caches the response in `data/raw/osm-2015-04-01.json` without contributor names or user IDs. Keep the raw cache local. Only selected tags appear in the published database.
+
+## Coordinates and coverage
+
+The area spans 85.303–85.317° E and 27.698–27.708° N, approximately **1.53 km²**. The [configuration](../scripts/config.yaml) fixes the origin at 85.3066° E, 27.7039° N, equivalent to 333033.842 m E and 3065549.868 m N in UTM zone 45N (EPSG:32645). Coordinates are already local **[east, north] metres**. The millimetre rounding is for consistent computation. Survey precision varies.
+
+| Layer | Records | Interpretation |
+|---|---:|---|
+| Buildings | 2,241 | Closed counterclockwise outlines with clockwise courtyard holes. The five building relations replace their outer ways. |
+| Roads | 279 | 275 centreline ways, split where they leave and re-enter the area. A suffix such as `#1` identifies a second segment. Seven ways provide widths, the others use road type estimates. |
+| Areas | 104 | Clipped plazas, parks, sites, courtyards and water. The northern edge cuts through Rani Pokhari. Only a sliver of the riverbank falls inside the western edge. |
+| Points | 144 | Selected historical nodes including named places and monuments. Some describe structures also recorded as outlines. |
+
+The query selects ways with a node inside the boundary. Long lines and enclosing polygons without an interior vertex can be missing. The snapshot predates much of the earthquake response mapping. A gap in the map does not establish that a site was vacant.
+
+## Reconstruction assumptions
+
+- Retain the 76 buildings crossing the boundary in full. Drop 14 footprints under 6 m² and the open line for Durbar High School (`way/300634293`). The closed building `way/300634292` remains. No retained footprint is less than 0.5 m across its minimum rotated rectangle.
+- Snap neighbouring outlines within 0.3 m where the result stays valid and does not increase overlap with the target. Eleven pairs still overlap, including the Dharahara tower and its plinth. Different OSM IDs can represent parts of the same structure.
+- Use four tagged heights and 70 estimates from levels. The Maju Temple outline reports 0.1 m, so use its highest mapped roof part, [way 248256020](https://www.openstreetmap.org/way/248256020/history), at 21.5 m. The remaining 2,166 heights use class defaults. Ordinary houses vary by one storey on either side of four according to OSM ID. Class labels are estimates based on tags, size and a 225 m neighbourhood around the origin.
+- Outer edge indices start at zero. Shared boundaries identify party walls. An outward ray of up to 6 m from an edge midpoint estimates whether it faces a road. These flags guide façade placement only.
+- The building layer records damage as unknown. A separate historical source is required to infer an earthquake outcome.

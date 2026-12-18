@@ -1,0 +1,7 @@
+project: kathmandu-2071
+snapshot_date: "2015-04-01T00:00:00Z"
+crs_source: EPSG:4326
+crs_work: EPSG:32645
+bbox_wgs84: [85.3030, 27.6980, 85.3170, 27.7080]
+origin_wgs84: [85.3066, 27.7039]
+terrain_resolution_m: 10

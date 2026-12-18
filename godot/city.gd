@@ -1,0 +1,398 @@
+extends Node3D
+
+# One unit is one metre. UTM north is -Z. Roof indices reference unclosed rings.
+const FACADE = preload("res://facade.gdshader")
+const GROUND = preload("res://ground.gdshader")
+const BRICK = ["a65940", "b66647", "964c39", "b97457", "975842", "b06a50"]
+const RCC = ["dfbe94", "cfa898", "ded1b4", "a9b5ac", "c7bb9d", "bea392", "d5987e", "cfb985", "9aafb1"]
+const WOOD = Color("4d3026")
+const ROOF = Color("994832")
+const PINS = {
+	"dharahara": [522.77, -370.86, -4., 61.88, "way/196249779"],
+	"kasthamandap": [-75.84, 11.65, -11.09, 17.2, "way/183558418"],
+	"maju_dega": [-35.67, 45.75, -17.5, 23.54, "way/183562980"],
+	"trailokya": [-22.52, 10.51, -11.8, 17.35, "way/111984928"],
+	"narayan": [-23.24, 65.29, -22.24, 15.6, "way/111984927"],
+	"hanuman_dhoka": [82.427, 53.992, -12., 14., "relation/2678582"],
+	"basantapur_tower": [96.495, -.064, -12., 26., "node/2659104416"],
+	"gaddi_baithak": [29.101, 18.351, -12., 15., "way/247501389"],
+	"kumari_ghar": [-7.30, -14.51, -10.99, 10., "relation/2688997"],
+	"taleju": [138.64, 110.98, -13.44, 36.6, "way/200398438"],
+	"jagannath": [67.77, 88.93, -11.33, 12.6, "way/169429518"],
+	"kal_bhairav": [55.94, 102.24, -20.2, 5.8, "way/196261745"]
+}
+var grid: Dictionary
+var ground = ShaderMaterial.new()
+var facade = ShaderMaterial.new()
+var pins := {}
+var models := {}
+var after := false
+var water = PackedVector2Array()
+var picks := {}
+var blocks := {}
+var wall_faces := PackedVector3Array()
+var batch: SurfaceTool
+var count := 0
+
+
+func _ready():
+	var data = JSON.parse_string(FileAccess.get_file_as_string("res://map/city.json"))
+	grid = data.grid
+	for point in data.water[0]:
+		water.append(Vector2(point[0], -point[1]))
+	facade.shader = FACADE
+	ground.shader = GROUND
+	ground.set_shader_parameter("cover", preload("res://map/cover.png"))
+	ground.set_shader_parameter("shade", preload("res://map/shade.png"))
+	terrain()
+	var replaced = {}
+	for key in PINS:
+		var p = PINS[key]
+		pins[key] = Vector3(p[0], height_at(p[0], -p[1]), -p[1])
+		var pair = []
+		picks[key] = []
+		for suffix in ["", "_after"]:
+			var path = "res://models/" + key + suffix + ".glb"
+			if ResourceLoader.exists(path):
+				var model = load(path).instantiate()
+				add_child(model)
+				model.visible = suffix.is_empty()
+				model.position = pins[key]
+				model.rotation.y = deg_to_rad(p[2])
+				pair.append(model)
+				# Layer two is for mouse picking only. Both dates share walking boundaries.
+				var body = StaticBody3D.new()
+				body.collision_layer = 2 if model.visible else 0
+				body.collision_mask = 0
+				body.set_meta("landmark", key)
+				model.add_child(body)
+				for mesh in model.find_children("*", "MeshInstance3D", true, false):
+					var shape = CollisionShape3D.new()
+					shape.shape = mesh.mesh.create_trimesh_shape()
+					shape.transform = model.global_transform.affine_inverse() * mesh.global_transform
+					body.add_child(shape)
+				picks[key].append(body)
+		if not pair.is_empty():
+			models[key] = pair
+			if key != "hanuman_dhoka":
+				replaced[p[4]] = true
+				if key == "dharahara":
+					replaced["way/257438046"] = true
+	for b in data.buildings:
+		building(b, replaced.has(b.id))
+		count += 1
+	utilities(data.poles)
+	for group in blocks.values():
+		var node = MeshInstance3D.new()
+		node.mesh = group.commit()
+		node.material_override = facade
+		add_child(node)
+	blocks.clear()
+	batch = null
+	# The mapped temple is the tower at the top of the much larger Taleju plinth.
+	obstacle(pins.taleju, Vector3(40., 13., 40.), PINS.taleju[2])
+	obstacle(pins.kal_bhairav, Vector3(5.3, 4., 3.45), PINS.kal_bhairav[2])
+	collider(wall_faces)
+	wall_faces.clear()
+	forest(data.trees)
+
+
+func change_time(damage: bool):
+	after = damage
+	for key in models:
+		var pair = models[key]
+		if pair.size() == 2:
+			pair[0].visible = not after
+			pair[1].visible = after
+			picks[key][0].collision_layer = 0 if after else 2
+			picks[key][1].collision_layer = 2 if after else 0
+
+
+func pick(camera, screen):
+	var start = camera.project_ray_origin(screen)
+	var ray = PhysicsRayQueryParameters3D.create(start, start + camera.project_ray_normal(screen) * 1600., 2)
+	var hit = get_world_3d().direct_space_state.intersect_ray(ray)
+	return hit.collider.get_meta("landmark") if hit else ""
+
+
+func in_pond(pos):
+	# Preserve the bridge to the shrine shown on the 2015 map.
+	if pos.x < 760. or pos.y > -330.:
+		return false
+	var bridge = Geometry2D.get_closest_point_to_segment(pos, Vector2(789.789, -430.04), Vector2(867.558, -427.17))
+	return Geometry2D.is_point_in_polygon(pos, water) and pos.distance_to(bridge) > 1.25
+
+
+func height_at(x: float, z: float) -> float:
+	var u: float = (x - grid.bounds[0]) / grid.step + grid.start
+	var v: float = (z - grid.bounds[1]) / grid.step + grid.start
+	var i := int(u)
+	var j := int(v)
+	var a = grid.y[j]
+	var b = grid.y[j + 1]
+	# Same diagonal as the rendered triangles.
+	if (u - i) + (v - j) <= 1.:
+		return a[i] + (a[i + 1] - a[i]) * (u - i) + (b[i] - a[i]) * (v - j)
+	return b[i + 1] + (b[i] - b[i + 1]) * (1. - u + i) + (a[i + 1] - b[i + 1]) * (1. - v + j)
+
+
+func obstacle(pos: Vector3, size: Vector3, yaw := 0.):
+	var body = StaticBody3D.new()
+	var box_col = CollisionShape3D.new()
+	box_col.shape = BoxShape3D.new()
+	box_col.shape.size = size
+	body.position = pos + Vector3.UP * (size.y * .5)
+	body.rotation.y = deg_to_rad(yaw)
+	body.add_child(box_col)
+	add_child(body)
+
+
+func collider(faces: PackedVector3Array):
+	var body = StaticBody3D.new()
+	var col = CollisionShape3D.new()
+	col.shape = ConcavePolygonShape3D.new()
+	col.shape.backface_collision = true
+	col.shape.set_faces(faces)
+	body.add_child(col)
+	add_child(body)
+
+
+func terrain():
+	var tool = SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var width = grid.east.size()
+	var floor_faces = PackedVector3Array()
+	var verts = PackedVector3Array()
+	for j in grid.south.size():
+		for i in width:
+			var x = grid.east[i]
+			var z = grid.south[j]
+			var v = Vector3(x, grid.y[j][i], z)
+			verts.append(v)
+			tool.set_uv(Vector2((x - grid.bounds[0]) / grid.bounds[2], (z - grid.bounds[1]) / grid.bounds[3]))
+			tool.add_vertex(v)
+			if i == 0 or j == 0:
+				continue
+			var a = j * width + i
+			for index in [a - width - 1, a - width, a - 1, a - 1, a - width, a]:
+				tool.add_index(index)
+				if x >= grid.bounds[0] and x <= 1040 and z >= grid.bounds[1] and z <= 680:
+					floor_faces.append(verts[index])
+	tool.generate_normals()
+	var node = MeshInstance3D.new()
+	node.mesh = tool.commit()
+	node.material_override = ground
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+	collider(floor_faces)
+
+
+func vertex(a: Vector3, uv: Vector2):
+	batch.set_uv(uv)
+	batch.add_vertex(a)
+
+
+func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: Color, kind := 0, u := 1., v := 1., shop := false):
+	batch.set_color(color)
+	batch.set_uv2(Vector2(kind, 1 if shop else 0))
+	batch.set_normal((c - a).cross(b - a).normalized())
+	vertex(a, Vector2.ZERO)
+	vertex(b, Vector2(0, v))
+	vertex(c, Vector2(u, v))
+	vertex(c, Vector2(u, v))
+	vertex(d, Vector2(u, 0))
+	vertex(a, Vector2.ZERO)
+
+
+func box(center: Vector3, half: Vector3, color: Color):
+	var lo = center - half
+	var hi = center + half
+	var r = [lo, Vector3(hi.x, lo.y, lo.z), Vector3(hi.x, lo.y, hi.z), Vector3(lo.x, lo.y, hi.z)]
+	var rise = Vector3.UP * 2. * half.y
+	for i in 4:
+		quad(r[i], r[i] + rise, r[i - 1] + rise, r[i - 1], color)
+	quad(r[0] + rise, r[1] + rise, r[2] + rise, r[3] + rise, color)
+
+
+func select_block(pivot):
+	var key = Vector2i(floor(pivot.x / 104.), floor(pivot.z / 104.))
+	if not blocks.has(key):
+		blocks[key] = SurfaceTool.new()
+		blocks[key].begin(Mesh.PRIMITIVE_TRIANGLES)
+	batch = blocks[key]
+
+
+func utilities(groups):
+	var wire = Color("302e2b")
+	for group in groups:
+		var prev = Vector3.ZERO
+		for point in group:
+			var pos = Vector3(point[0], height_at(point[0], -point[1]), -point[1])
+			select_block(pos)
+			box(pos + Vector3.UP * 3.36, Vector3(.094, 3.5, .094), Color("88847d"))
+			box(pos + Vector3.UP * 6.53, Vector3(.62, .052, .072), wire)
+			box(pos + Vector3.UP * 1.42, Vector3(.11, .21, .11), Color("c87540"))
+			if prev != Vector3.ZERO:
+				for j in 4:
+					var offset = Vector3((j - 1.5) * .32, 6.6 - j * .085, 0)
+					var last = prev + offset
+					for i in range(1, 7):
+						var t = i / 6.
+						var target = prev.lerp(pos, t) + offset - Vector3.UP * (4. * t * (1. - t) * (.43 + .26 * j))
+						var thickness = Vector3.UP * .038
+						quad(last, last + thickness, target + thickness, target, wire)
+						last = target
+			prev = pos
+
+
+func building(b: Dictionary, replaced: bool):
+	var low = INF
+	var pivot = Vector3.ZERO
+	var rings = []
+	var flat = []
+	for ring in [b.outer] + b.holes:
+		var points = []
+		for i in ring.size() - 1:
+			var p = ring[i]
+			low = minf(low, height_at(p[0], -p[1]))
+			points.append(Vector3(p[0], 0., -p[1]))
+		rings.append(points)
+		flat.append_array(points)
+	for v in rings[0]:
+		pivot += v
+	pivot /= rings[0].size()
+	select_block(pivot)
+	var temple = b["class"] == "temple_pagoda"
+	var palace = b.id == "relation/2678582"
+	var wood = temple or b["class"] == "newari_traditional"
+	var seed_id = int(b.seed)
+	var palette = BRICK if wood else RCC
+	var tint = Color(palette[seed_id % palette.size()])
+	var style = 1 if wood else 2
+	if b["class"] == "rana_palace":
+		tint = Color("eddcc5")
+		style = 3
+	var h = 10. if palace else b.height_m
+	var pitched = wood and not palace and rings.size() == 1 and rings[0].size() <= 7
+	var top = low + h - (h * .54 if temple else (1.6 if pitched else 0.))
+	var skirt = Vector3.UP * (low - .48)
+	var ridge = Vector3.UP * top
+	var closing = Vector3.UP * (low + h + 2.)
+	for r in rings:
+		for i in r.size():
+			var a = r[i]
+			var d = r[(i + 1) % r.size()]
+			wall_faces.append_array([a + skirt, a + closing, d + closing, d + closing, d + skirt, a + skirt])
+			if replaced:
+				continue
+			var wall_type = style
+			if r == rings[0] and b.party_wall_edges.has(float(i)):
+				wall_type = 4
+			var bays = maxf(1., floor(a.distance_to(d) / 2.5))
+			var shop = r == rings[0] and b.street_facing_edges.has(float(i)) and seed_id % 10 < 7
+			quad(
+				a + skirt,
+				a + ridge,
+				d + ridge,
+				d + skirt,
+				tint,
+				wall_type,
+				bays,
+				2. if temple else float(b.levels),
+				shop
+			)
+			var out = Vector3.UP.cross(d - a).normalized() * .09
+			quad(
+				a + ridge + out - Vector3.UP * .21,
+				a + ridge + out,
+				d + ridge + out,
+				d + ridge + out - Vector3.UP * .21,
+				WOOD if wood else tint.darkened(.25)
+			)
+	if replaced:
+		return
+	var roof_color = ROOF.lightened((seed_id % 8) * .032) if wood else tint.darkened(.19)
+	var cap = ridge
+	if pitched:
+		var tiers = 2 if temple else 1
+		for tier in tiers:
+			var y = ridge + Vector3.UP * tier * (low + h - top) / tiers
+			cap = ridge + Vector3.UP * (tier + 1) * (low + h - top) / tiers
+			for i in rings[0].size():
+				var a = rings[0][i] - pivot
+				var b2 = rings[0][i - 1] - pivot
+				var e = 1.08 if tier == 0 else .78
+				var f = .58 if tier == 0 and temple else .17
+				quad(
+					pivot + y + b2 * e,
+					pivot + cap + b2 * f,
+					pivot + cap + a * f,
+					pivot + y + a * e,
+					roof_color,
+					5,
+					a.distance_to(b2),
+					2.
+				)
+				if tier == 1:
+					quad(
+						pivot + y + b2 * .55 - Vector3.UP * .65,
+						pivot + y + b2 * .55,
+						pivot + y + a * .55,
+						pivot + y + a * .55 - Vector3.UP * .65,
+						WOOD
+					)
+		for i in flat.size():
+			flat[i] = pivot + (flat[i] - pivot) * .17
+	batch.set_color(roof_color)
+	batch.set_uv2(Vector2.ZERO)
+	batch.set_normal(Vector3.UP)
+	for i in range(0, b.roof_faces.size(), 3):
+		for k in [2, 1, 0]:
+			vertex(flat[b.roof_faces[i + k]] + cap, Vector2.ZERO)
+	if not wood and seed_id % 3 == 0 and b["class"] == "rcc_modern" and h > 5.:
+		box(pivot + ridge + Vector3.UP * .6, Vector3(.66, .6, .66), Color("393937"))
+
+
+func forest(points: Array):
+	# Shared meshes keep the entire canopy to a few draw calls.
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 2071
+	var leaves = SphereMesh.new()
+	leaves.radial_segments = 7
+	leaves.rings = 3
+	var trunk = CylinderMesh.new()
+	trunk.radial_segments = 6
+	trunk.rings = 1
+	for part in 2:
+		var node = MultiMeshInstance3D.new()
+		var mm = MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = leaves if part else trunk
+		var copies = 7 if part else 1
+		mm.instance_count = points.size() * copies
+		var mat = StandardMaterial3D.new()
+		mat.vertex_color_use_as_albedo = true
+		node.material_override = mat
+		var i = 0
+		for p in points:
+			var h = p[2]
+			var pos = Vector3(p[0], height_at(p[0], -p[1]), -p[1])
+			var color = Color("9264a6") if rng.randf() < .09 else Color("526835").lerp(Color("899749"), rng.randf())
+			for j in copies:
+				var offset = Vector3.UP * .30
+				var size = Vector3(.043, .34, .043)
+				if part:
+					var angle = j * TAU / 6.
+					offset = (
+						Vector3(cos(angle) * .174, rng.randf_range(.53, .72), sin(angle) * .174)
+						if j
+						else Vector3.UP * .78
+					)
+					size = Vector3(.396, rng.randf_range(.158, .26), .387)
+				var basis = Basis.IDENTITY.scaled(size * h).rotated(Vector3.UP, rng.randf() * TAU)
+				mm.set_instance_transform(i, Transform3D(basis, pos + offset * h))
+				mm.set_instance_color(i, color.lightened(rng.randf() * .084) if part else Color("594333"))
+				i += 1
+		node.multimesh = mm
+		add_child(node)

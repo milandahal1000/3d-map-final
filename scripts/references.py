@@ -1,0 +1,77 @@
+"""Check landmark credits offline and optionally restore local reference thumbnails."""
+
+import argparse
+import csv
+import json
+from datetime import date
+from io import BytesIO
+from pathlib import Path
+
+import requests
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def check_image(content):
+    with Image.open(BytesIO(content)) as image:
+        if image.format != "JPEG" or image.width > 500:
+            raise ValueError("Expected a Commons JPEG thumbnail")
+        image.load()
+
+
+def check_site(site, session):
+    folder = ROOT / "refs" / site["id"]
+    with (folder / "sources.txt").open(encoding="utf-8") as stream:
+        rows = list(csv.DictReader(stream, delimiter="\t"))
+    urls = {row["url"] for row in rows}
+    if len(rows) != len(urls) or len(urls) != site["photo_count"] or len(urls) < 10:
+        raise ValueError(f"Check distinct photo count for {folder.name}")
+    cover = ROOT / "godot/photos" / (folder.name + ".jpg")
+    check_image(cover.read_bytes())
+    if not any(site["photo"].items() <= row.items() for row in rows):
+        raise ValueError(f"Missing photo credit for {cover}")
+    for index, row in enumerate(rows, 1):
+        if (
+            row["file"] != f"{index:03}.jpg"
+            or not row["author"]
+            or date.fromisoformat(row["date"]) >= date(2015, 4, 1)
+            or not row["license_url"].startswith("https://creativecommons.org/")
+            or not row["thumbnail"].startswith(
+                (
+                    "https://thumb.wikimedia.org/wikipedia/commons/thumb/",
+                    "https://upload.wikimedia.org/wikipedia/commons/",
+                )
+            )
+        ):
+            raise ValueError(f"Check {folder.name} reference {index}")
+        path = folder / row["file"]
+        if path.exists():
+            check_image(path.read_bytes())
+            if row["url"] == site["photo"]["url"] and path.read_bytes() != cover.read_bytes():
+                raise ValueError(f"Photo and credit mismatch for {cover}")
+        elif session is not None:
+            if row["url"] == site["photo"]["url"]:
+                content = cover.read_bytes()
+            else:
+                response = session.get(row["thumbnail"], timeout=(10, 30))
+                response.raise_for_status()
+                content = response.content
+            check_image(content)
+            path.write_bytes(content)
+    return urls
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--fetch", action="store_true", help="Download missing reference JPEGs")
+    sites = json.loads((ROOT / "data/landmarks/landmarks.json").read_text(encoding="utf-8"))
+    fetch = parser.parse_args().fetch
+    if sites != json.loads((ROOT / "godot/map/landmarks.json").read_text(encoding="utf-8")):
+        raise ValueError("Rebuild the map to update the app's landmark records")
+    if len(sites) != 12 or len({site["id"] for site in sites}) != 12:
+        raise ValueError("Expected all 12 Phase 1 landmarks")
+    with requests.Session() as http:
+        http.headers["User-Agent"] = "Kathmandu2071/0.1 (+https://github.com/milandahal1000/3d-map-final)"
+        urls = set().union(*(check_site(site, http if fetch else None) for site in sites))
+    print(f"{len(sites)} landmarks, {len(urls)} distinct source photographs, 12 credited panels")

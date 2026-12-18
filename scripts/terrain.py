@@ -1,0 +1,267 @@
+"""Bake the local grid and ground cover from the dated map and the GLO-30 tile."""
+
+import hashlib
+import json
+import random
+
+import mapbox_earcut
+import numpy as np
+import rasterio
+import requests
+from osm import CFG, OUTPUT, PROJECT, ROOT, X0, Y0, save
+from PIL import Image, ImageDraw, ImageFilter
+from rasterio.warp import Resampling, reproject
+from scipy.ndimage import gaussian_filter, map_coordinates
+from shapely import LineString, Point, Polygon, STRtree, contains_xy
+
+TILE = "Copernicus_DSM_COG_10_N27_00_E085_00_DEM"
+URL = f"https://copernicus-dem-30m.s3.amazonaws.com/{TILE}/{TILE}.tif"
+DIGEST = "5a0ec09cda62bcacfccacae0724e6493bee8f3f6fe11fb0ef47ccf3fa3716194"
+MAP = ROOT / "godot/map"
+STEP = CFG["terrain_resolution_m"]
+# East and south offsets. Keep (0,0) exactly on a sample in both grids.
+LEFT, TOP, WIDTH, DEPTH = -400, -480, 1440, 1160
+SIZE = 1025
+CX, CZ = LEFT + WIDTH // 2, TOP + DEPTH // 2
+DEM = ROOT / "data/raw/dem.tif"
+SCALE = 2
+
+
+def fetch():
+    if not DEM.exists():
+        reply = requests.get(URL, timeout=(15, 180))
+        reply.raise_for_status()
+        if hashlib.sha256(reply.content).hexdigest() != DIGEST:
+            raise ValueError("GLO-30 source has changed, verify the new tile first")
+        DEM.parent.mkdir(exist_ok=True, parents=True)
+        DEM.write_bytes(reply.content)
+    if hashlib.sha256(DEM.read_bytes()).hexdigest() != DIGEST:
+        raise ValueError("Wrong DEM tile checksum")
+
+
+def rectangle(a, b, step):
+    # Progressively reduce resolution beyond the city without cracks at the join.
+    rim = np.cumsum(np.geomspace(step, 1200, 76)).round()
+    return np.r_[a - rim[::-1], np.arange(a, b + 1, step), b + rim]
+
+
+def shape(row):
+    return Polygon(row["outer"], row["holes"])
+
+
+def terrain(areas):
+    with rasterio.open(DEM) as src:
+        dem = np.empty((SIZE, SIZE), np.float32)
+        origin = rasterio.transform.from_origin(
+            X0 + CX - STEP * SIZE / 2, Y0 - CZ + STEP * SIZE / 2, STEP, STEP
+        )
+        reproject(
+            rasterio.band(src, 1),
+            dem,
+            dst_transform=origin,
+            dst_crs=CFG["crs_work"],
+            resampling=Resampling.cubic,
+        )
+        dem = gaussian_filter(dem, 3.2)
+        # A single level for the linked open squares. Feather the transition into the streets.
+        v, u = np.indices(dem.shape)
+        x = CX + (u - SIZE // 2) * STEP
+        z = CZ + (v - SIZE // 2) * STEP
+        for region in [
+            Polygon([(-104, -39), (143, -53), (172, 118), (52, 153), (-114, 59)]),
+            Point(523, -371).buffer(24),
+            *(
+                shape(a)
+                for a in areas
+                if a["tags"].get("natural") == "water"
+                or a["tags"].get("leisure") == "common"
+                and shape(a).area < 4000
+            ),
+        ]:
+            mask = contains_xy(region, x, -z)
+            if mask.any():
+                weight = gaussian_filter(contains_xy(region.buffer(20), x, -z).astype("f"), 1.25)
+                dem += (np.median(dem[mask]) - dem) * np.minimum(1, weight * 1.1)
+        assert 1200 < dem.min() and dem.max() < 2800
+        lo, hi = float(dem.min()), float(dem.max())
+        processed = OUTPUT.parent
+        ((dem - lo) * 65535 / (hi - lo)).round().clip(0, 65535).astype("<u2").tofile(
+            processed / "terrain.raw"
+        )
+        height = float(dem[SIZE // 2 - CZ // STEP, SIZE // 2 - CX // STEP])
+        meta = {
+            "minH": lo,
+            "maxH": hi,
+            "origin_height_m": height,
+            "origin_utm": [X0, Y0],
+            "size": SIZE,
+            "step_m": STEP,
+            "crs": CFG["crs_work"],
+            "northwest_sample_utm": list(origin * (0.5, 0.5)),
+            "format": "uint16 little-endian, north first",
+        }
+        save(processed / "terrain_meta.json", meta)
+        east = rectangle(LEFT, LEFT + WIDTH, STEP)
+        south = rectangle(TOP, TOP + DEPTH, STEP)
+        gx, gz = np.meshgrid(east, south)
+        lon, lat = PROJECT.transform(gx + X0, Y0 - gz, direction="INVERSE")
+        cols, rows = (~src.transform) * (lon, lat)
+        hills = map_coordinates(src.read(1), [rows - 0.5, cols - 0.5], order=1, mode="nearest")
+        local = map_coordinates(
+            dem, [(gz - CZ) / STEP + SIZE // 2, (gx - CX) / STEP + SIZE // 2], order=1, mode="nearest"
+        )
+        blend = np.clip((np.maximum(abs(gx - CX), abs(gz - CZ)) - 2400) / 2200, 0, 1)
+        grid = np.round(local * (1 - blend) + hills * blend - height, 3)
+        return {
+            "east": east.tolist(),
+            "south": south.tolist(),
+            "y": grid.tolist(),
+            "bounds": [LEFT, TOP, WIDTH, DEPTH],
+            "start": 76,
+            "step": STEP,
+            "origin_height_m": height,
+        }
+
+
+def paint(data):
+    # RGB masks are asphalt, vegetation and water. Paving covers the remaining surface.
+    size = WIDTH * SCALE, DEPTH * SCALE
+    mask = Image.new("RGB", size)
+    shade = Image.new("L", size)
+    shadow = ImageDraw.Draw(shade)
+    minimap = Image.new("RGB", size, "#dec9a9")
+    layers = ImageDraw.Draw(mask), ImageDraw.Draw(minimap)
+
+    def pos(points):
+        return [(round((x - LEFT) * SCALE), round((-n - TOP) * SCALE)) for x, n in points]
+
+    for row in sorted(data["areas"], key=lambda a: a["tags"].get("natural") == "water"):
+        tags = row["tags"]
+        if tags.get("natural") == "water" or "waterway" in tags:
+            colors = "#0000ff", "#48868a"
+        elif (
+            tags.get("landuse") in ("grass", "meadow", "recreation_ground", "military")
+            or tags.get("leisure") in ("park", "pitch")
+            or row["id"] == "way/81148060"
+        ):
+            colors = "#00ff00", "#8d9a6b"
+        elif tags.get("surface") in ("brick", "cobblestone") or "Chowk" in tags.get("name", ""):
+            colors = "#380000", "#ead3b7"
+        else:
+            continue
+        for layer, color in zip(layers, colors):
+            layer.polygon(pos(row["outer"]), color)
+    for row in sorted(data["roads"], key=lambda r: r["width_m"]):
+        points = pos(row["line"])
+        wide = row["width_m"] * SCALE
+        road = row["tags"]["highway"] not in ("footway", "steps", "pedestrian", "living_street")
+        layers[0].line(points, "#960000" if road else "#510000", round(wide + 1.6), joint="curve")
+        layers[0].line(points, "#ff0000" if road else "#2a0000", round(wide), joint="curve")
+        layers[1].line(points, "#fff6da", round(max(5, wide)), joint="curve")
+    for b in data["buildings"]:
+        shadow.polygon(pos(b["outer"]), 200)
+        layers[1].polygon(pos(b["outer"]), "#804638" if b["class"] == "temple_pagoda" else "#ab866e")
+        for h in b["holes"]:
+            shadow.polygon(pos(h), 0)
+            layers[1].polygon(pos(h), "#dec9a9")
+    # Ink in the joints and at the edge of plinths, even on the low graphics preset.
+    for row in data["roads"]:
+        points = pos(row["line"])
+        shadow.line(points, fill=58, width=round((row["width_m"] + 1.2) * SCALE), joint="curve")
+        shadow.line(points, fill=0, width=round(row["width_m"] * SCALE), joint="curve")
+    ao = Image.blend(
+        shade.filter(ImageFilter.GaussianBlur(2)), shade.filter(ImageFilter.GaussianBlur(7)), 0.55
+    )
+    ao.save(MAP / "shade.png")
+    mask.save(MAP / "cover.png")
+    minimap.resize((WIDTH, DEPTH), Image.Resampling.LANCZOS).save(MAP / "plan.png")
+    return mask
+
+
+def trees(data, mask):
+    rng = random.Random(2071)
+    occupied = STRtree([shape(b) for b in data["buildings"]])
+    result = [r["point"] + [11.0] for r in data["points"] if r["tags"].get("natural") == "tree"]
+
+    def plant(x, n):
+        i, j = int((x - LEFT) * SCALE), int((-n - TOP) * SCALE)
+        if not (0 <= i < mask.width and 0 <= j < mask.height):
+            return
+        if (
+            mask.getpixel((i, j))[::2] == (0, 0)
+            and not occupied.query(Point(x, n), predicate="dwithin", distance=2.5).size
+        ):
+            result.append([round(x, 2), round(n, 2), round(rng.uniform(4, 10), 2)])
+
+    for row in data["areas"]:
+        if row["tags"].get("leisure") == "park":
+            poly = shape(row)
+            x, y, u, v = poly.bounds
+            for _ in range(int((u - x) * (v - y) / 98)):
+                px, pn = rng.uniform(x, u), rng.uniform(y, v)
+                if poly.contains(Point(px, pn)):
+                    plant(px, pn)
+    for r in data["roads"]:
+        if r["width_m"] >= 6:
+            path = LineString(r["line"])
+            for side in [-1, 1]:
+                edge = path.offset_curve(side * (r["width_m"] / 2 + 2))
+                for d in np.arange(6, edge.length, 18):
+                    p = edge.interpolate(d + rng.uniform(-4, 4))
+                    plant(p.x, p.y)
+    return result
+
+
+def poles(data):
+    shapes = STRtree([shape(b) for b in data["buildings"]])
+    groups = []
+    for r in data["roads"]:
+        if r["tags"]["highway"] not in ("residential", "secondary", "tertiary", "living_street", "primary"):
+            continue
+        edge = LineString(r["line"]).offset_curve(r["width_m"] / 2 + 0.46)
+        prev = []
+        for d in np.arange(3.0, edge.length - 1.0, 20.0):
+            p = edge.interpolate(d)
+            if shapes.query(p, predicate="dwithin", distance=0.52).size:
+                prev = []
+                continue
+            xy = [round(p.x, 2), round(p.y, 2)]
+            if prev and shapes.query(LineString([prev[-1], xy]), predicate="intersects").size:
+                prev = []
+            if not prev:
+                groups.append(prev)
+            prev.append(xy)
+    return [g for g in groups if len(g) >= 2]
+
+
+def export(data):
+    MAP.mkdir(exist_ok=True, parents=True)
+    (MAP / "landmarks.json").write_bytes((ROOT / "data/landmarks/landmarks.json").read_bytes())
+    grid = terrain(data["areas"])
+    cover = paint(data)
+    vegetation = trees(data, cover)
+    for row in data["buildings"]:
+        rings = [row["outer"], *row["holes"]]
+        points = np.vstack([r[:-1] for r in rings])
+        indices = mapbox_earcut.triangulate_float64(
+            points, np.cumsum([len(r) - 1 for r in rings], dtype="uint32")
+        )
+        row["roof_faces"] = indices.tolist()
+    save(
+        MAP / "city.json",
+        {
+            "grid": grid,
+            "buildings": data["buildings"],
+            "trees": vegetation,
+            "poles": poles(data),
+            "water": [a["outer"] for a in data["areas"] if a["tags"].get("natural") == "water"],
+        },
+    )
+    print(
+        f"{len(data['buildings'])} buildings, {len(vegetation)} trees. Origin {grid['origin_height_m']:.2f} m."
+    )
+
+
+if __name__ == "__main__":
+    fetch()
+    export(json.loads(OUTPUT.read_text()))
