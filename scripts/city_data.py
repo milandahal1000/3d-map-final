@@ -129,7 +129,7 @@ def segment_id(key, index):
     return f"{key}#{index}" if index else key
 
 
-def project(data, boundary):
+def project(data, boundary, *, detailed=False):
     prepare(boundary)
     core = {r["id"] for r in json.loads(osm.OUTPUT.read_text())["buildings"]}
     result = {k: [] for k in ("buildings", "roads", "rivers", "areas", "places")}
@@ -171,6 +171,8 @@ def project(data, boundary):
                 record = {"id": key, "tags": info}
                 osm.classify(record, footprint)
                 block = {k: record[k] for k in ("class", "levels", "height_m", "height_source")}
+                if detailed:
+                    block.update(tags=info, seed=record["seed"])
                 result["buildings"].append({"id": segment_id(key, i)} | block | osm.polygon(footprint))
         elif any(
             k in info for k in ("natural", "waterway", "landuse", "leisure", "area", "amenity", "surface")

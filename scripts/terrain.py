@@ -10,6 +10,7 @@ import numpy as np
 import rasterio
 import region
 import requests
+import valley
 from osm import CFG, OUTPUT, PROJECT, ROOT, X0, Y0, save
 from PIL import Image, ImageDraw, ImageFilter
 from rasterio.warp import Resampling, reproject
@@ -24,7 +25,7 @@ MAP = ROOT / "godot/map"
 STEP = CFG["terrain_resolution_m"]
 # East and south offsets. Keep (0,0) exactly on a sample in both grids.
 LEFT, TOP, WIDTH, DEPTH = -400, -1280, 1740, 2000
-SIZE = 1025
+SIZE = 2049
 DEM = ROOT / "data/raw/dem.tif"
 SCALE = 2
 
@@ -41,16 +42,14 @@ def fetch():
         raise ValueError("Wrong DEM tile checksum")
 
 
-def axis(a, b, core, length):
-    # 10 m under the original model, 20 m in the extension, then a coarser horizon.
+def axis(a, b, core, length, windows):
+    # Keep the original 10 m grid at each site. The long gap east of Boudha is scenery.
     rim = np.cumsum(np.geomspace(STEP * 2, 1200, 76)).round()
-    return np.r_[
-        a - rim[::-1],
-        np.arange(a, core, 2 * STEP),
-        np.arange(core, core + length, STEP),
-        np.arange(core + length, b + 1, 2 * STEP),
-        b + rim,
-    ]
+    samples = np.arange(a, b + 1, 2 * STEP)
+    samples = samples[(samples <= 5800) | (samples >= 11600) | (samples % 100 == 0)]
+    for lo, span in [(core, length), *windows]:
+        samples = np.union1d(samples, np.arange(lo, lo + span + 1, STEP))
+    return np.r_[a - rim[::-1], samples, b + rim]
 
 
 def shape(row):
@@ -70,8 +69,10 @@ def openings(sites):
         yield {"site": name, "rim": rim, "faces": indices.tolist()}
 
 
-def terrain(areas, extension, outline):
+def terrain(areas, extension, outline, patches):
     left, top, width, depth = region.bounds(outline)
+    region_bounds = left, top, width, depth
+    width, depth = 12400 - left, 4200 - top
     cx, cz = left + width // 2, top + depth // 2
     assert max(width, depth) < (SIZE - 1) * STEP
     with rasterio.open(DEM) as src:
@@ -117,7 +118,14 @@ def terrain(areas, extension, outline):
             if mask.any():
                 patch = dem[window]
                 patch[mask] = np.median(patch[mask])
+        plazas = []
+        for key, patch in patches.items():
+            x0, n0 = patch["pin"][:2]
+            plazas.append(
+                Point(x0, n0).buffer({"swayambhunath": 38, "patan": 48, "boudha": 68, "bhaktapur": 72}[key])
+            )
         for surface in [
+            *plazas,
             Polygon([(-104, -39), (143, -53), (172, 118), (52, 153), (-114, 59)]),
             Point(523, -371).buffer(24),
             sites["way/70954208"].buffer(7),  # Sundhara steps
@@ -132,16 +140,23 @@ def terrain(areas, extension, outline):
                 and shape(a).area < 4000
             ),
         ]:
-            mask = contains_xy(surface, x, -z)
+            x1, n1, x2, n2 = surface.bounds
+            window = np.ix_(
+                (z[:, 0] >= -n2 - 90) & (z[:, 0] <= -n1 + 90), (x[0] >= x1 - 90) & (x[0] <= x2 + 90)
+            )
+            xx, nn = x[window], -z[window]
+            mask = contains_xy(surface, xx, nn)
             if mask.any():
-                weight = gaussian_filter(contains_xy(surface.buffer(20), x, -z).astype("f"), 1.25)
-                dem += (np.median(dem[mask]) - dem) * np.minimum(1, weight * 1.1)
+                weight = gaussian_filter(contains_xy(surface.buffer(20), xx, nn).astype("f"), 1.25)
+                patch = dem[window]
+                dem[window] += (np.median(patch[mask]) - patch) * np.minimum(1, weight * 1.1)
         cuts = list(openings(sites))
         for cut in cuts:
             (x1, z1), _, (x2, z2), _ = cut["rim"][:4]
             patch = (x >= x1) & (x <= x2) & (z >= z1) & (z <= z2)
             dem[patch] = np.median(dem[patch])
-        assert 1200 < dem.min() and dem.max() < 2800
+        assert 1100 < dem.min() and dem.max() < 2800
+        assert dem[(abs(x) < 2000) & (abs(z) < 2000)].min() > 1200
         lo, hi = float(dem.min()), float(dem.max())
         processed = OUTPUT.parent
         ((dem - lo) * 65535 / (hi - lo)).round().clip(0, 65535).astype("<u2").tofile(
@@ -160,8 +175,11 @@ def terrain(areas, extension, outline):
             "format": "uint16 little-endian, north first",
         }
         save(processed / "terrain_meta.json", meta)
-        east = axis(left, left + width, LEFT, WIDTH)
-        south = axis(top, top + depth, TOP, DEPTH)
+        windows = [p["bounds"] for p in patches.values()]
+        east = axis(left, left + width, LEFT, WIDTH, [(l, w) for l, t, w, h in windows])
+        south = axis(top, top + depth, TOP, DEPTH, [(t, h) for l, t, w, h in windows])
+        overview = valley.overview(dem, cx, cz, STEP, extension, outline, patches)
+        overview.save(MAP / "valley.png")
         gx, gz = np.meshgrid(east, south)
         lon, lat = PROJECT.transform(gx + X0, Y0 - gz, direction="INVERSE")
         cols, rows = (~src.transform) * (lon, lat)
@@ -178,16 +196,19 @@ def terrain(areas, extension, outline):
             "bounds": [LEFT, TOP, WIDTH, DEPTH],
             "cuts": cuts,
             "extent": list(outline.bounds),
-            "region": [left, top, width, depth],
+            "region": region_bounds,
+            "overview": valley.VIEW,
+            "surface": [left, top, width, depth],
             "start": 76,
             "step": STEP,
             "origin_height_m": height,
         }
 
 
-def paint(data):
+def paint(data, bounds=None):
+    left, top, width, depth = bounds or (LEFT, TOP, WIDTH, DEPTH)
     # RGB masks are asphalt, vegetation and water. Paving covers the remaining surface.
-    size = WIDTH * SCALE, DEPTH * SCALE
+    size = width * SCALE, depth * SCALE
     mask = Image.new("RGB", size)
     shade = Image.new("L", size)
     shadow = ImageDraw.Draw(shade)
@@ -195,8 +216,16 @@ def paint(data):
     layers = ImageDraw.Draw(mask), ImageDraw.Draw(minimap)
 
     def pos(points):
-        return [(round((x - LEFT) * SCALE), round((-n - TOP) * SCALE)) for x, n in points]
+        return [(round((x - left) * SCALE), round((-n - top) * SCALE)) for x, n in points]
 
+    if bounds:
+        key = data["pin"][4]
+        radius = {"way/56688295": 65, "way/201223707": 31}.get(key)
+        if radius:
+            x, n = data["pin"][:2]
+            plaza = pos(Point(x, n).buffer(radius).exterior.coords)
+            layers[0].polygon(plaza, "#380000")
+            layers[1].polygon(plaza, "#ead3b7")
     for row in sorted(data["areas"], key=lambda a: a["tags"].get("natural") == "water"):
         tags = row["tags"]
         if tags.get("natural") == "water" or "waterway" in tags:
@@ -208,7 +237,8 @@ def paint(data):
         ):
             colors = "#00ff00", "#8d9a6b"
         elif (
-            tags.get("surface") in ("brick", "cobblestone")
+            (bounds and (tags.get("highway") == "pedestrian" or row["id"] == "way/197122578"))
+            or tags.get("surface") in ("brick", "cobblestone")
             or tags.get("amenity") == "marketplace"
             or row["id"] in {"way/70954208", "way/136526480"}
             or "Chowk" in tags.get("name", "")
@@ -241,6 +271,9 @@ def paint(data):
     ao = Image.blend(
         shade.filter(ImageFilter.GaussianBlur(2)), shade.filter(ImageFilter.GaussianBlur(7)), 0.55
     )
+    if bounds:
+        mask.putalpha(ao.point(lambda v: 255 - v))
+        return mask, minimap.resize((width, depth), Image.Resampling.LANCZOS)
     ao.save(MAP / "shade.png")
     mask.save(MAP / "cover.png")
     minimap.resize((WIDTH, DEPTH), Image.Resampling.LANCZOS).save(MAP / "plan.png")
@@ -329,12 +362,34 @@ def export(data):
         for r in extension["rivers"]
         if r["tags"].get("covered") != "yes" and r["tags"].get("tunnel", "no") == "no"
     ]
-    grid = terrain(data["areas"], extension, outline)
+    patches = json.loads(valley.OUTPUT.read_text())
+    grid = terrain(data["areas"], extension, outline, patches)
     region_cover = region.landscape(extension, data, outline)
-    tiles = region.blocks(extension, grid)
+    # Use the detailed Swayambhu footprints once, in place of the earlier streamed blocks.
+    upgraded = {b["id"] for p in patches.values() for b in p["buildings"]}
+    blocks = [b for b in extension["buildings"] if b["id"] not in upgraded]
+    tiles = region.blocks({"buildings": blocks}, grid)
     cover = paint(data)
     vegetation = trees(data, cover) + trees(extension, region_cover, grid["region"])
-    for row in data["buildings"]:
+    atlas = Image.new("RGBA", (valley.SIDE * 2 * SCALE,) * 2)
+    plans = Image.new("RGB", (valley.SIDE * 2,) * 2)
+    waters = {a["id"]: a["outer"] for a in data["areas"] if a["tags"].get("natural") == "water"}
+    for idx, (key, patch) in enumerate(patches.items()):
+        mask, plan = paint(patch, patch["bounds"])
+        u, v = idx % 2 * valley.SIDE, idx // 2 * valley.SIDE
+        atlas.paste(mask, (u * SCALE, v * SCALE))
+        plans.paste(plan, (u, v))
+        waters.update({a["id"]: a["outer"] for a in patch["areas"] if a["tags"].get("natural") == "water"})
+        if key != "swayambhunath":
+            vegetation.extend(trees(patch, mask, patch["bounds"]))
+        patches[key] = {k: patch[k] for k in ("bounds", "pin", "spawn", "buildings")}
+    # Keep the estimated plantings away from temple platforms and the two stupa circuits.
+    for key, radius in [("swayambhunath", 40), ("patan", 32), ("bhaktapur", 38), ("boudha", 66)]:
+        x, n = patches[key]["pin"][:2]
+        vegetation = [p for p in vegetation if (p[0] - x) ** 2 + (p[1] - n) ** 2 > radius**2]
+    atlas.save(MAP / "sites_cover.png")
+    plans.save(MAP / "sites_plan.png")
+    for row in data["buildings"] + [b for patch in patches.values() for b in patch["buildings"]]:
         rings = [row["outer"], *row["holes"]]
         points = np.vstack([r[:-1] for r in rings])
         indices = mapbox_earcut.triangulate_float64(
@@ -350,12 +405,13 @@ def export(data):
             "buildings": data["buildings"],
             "trees": vegetation,
             "poles": poles(data),
-            "water": {a["id"]: a["outer"] for a in data["areas"] if a["tags"].get("natural") == "water"},
+            "water": waters,
+            "valley": patches,
             "bridge": next(r["line"] for r in data["roads"] if r["id"] == "way/169116990"),
         },
     )
     print(
-        f"{len(data['buildings'])} central and {len(extension['buildings'])} outer buildings across {len(tiles)} tiles,  {len(vegetation)} trees. Origin {grid['origin_height_m']:.2f} m."
+        f"{len(data['buildings'])} central and {len(blocks)} streamed buildings across {len(tiles)} tiles, {len(upgraded)} valley buildings, {len(vegetation)} trees. Origin {grid['origin_height_m']:.2f} m."
     )
 
 

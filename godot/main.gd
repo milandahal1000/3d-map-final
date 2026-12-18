@@ -93,6 +93,7 @@ func _ready():
 			var x = item.target[0]
 			var z = item.target[1]
 			city.pins[item.id] = Vector3(x, city.height_at(x, z), z)
+	stops.merge(city.entries)
 	city.districts.stream(camera.position)
 	var collision = CollisionShape3D.new()
 	collision.shape = CapsuleShape3D.new()
@@ -166,7 +167,7 @@ func switch_mode(next):
 			target = Vector3(25, 6, -6)
 		camera.look_at(target)
 	if next == "orbit" or next == "tour":
-		var h = City.PINS[selected][3] if selected in City.PINS else 10.
+		var h = city.landmarks[selected][3] if selected in city.landmarks else 10.
 		radius = clampf(h * 1.94, 28., 122.)
 		radius = (
 			{
@@ -177,6 +178,7 @@ func switch_mode(next):
 				"jagannath": 33.,
 				"rani_pokhari": 34.,
 				"sundhara": 26.,
+				"boudha": 110.,
 				"ratna_park": 105.,
 				"tundikhel": 205.,
 				"thamel": 53.
@@ -185,6 +187,10 @@ func switch_mode(next):
 		)
 		orbit_angle = (
 			{
+				"patan": .79,
+				"bhaktapur": -1.49,
+				"boudha": 2.45,
+				"swayambhunath": 1.48,
 				"dharahara": -1.15,
 				"rani_pokhari": -.78,
 				"sundhara": .28,
@@ -203,6 +209,10 @@ func switch_mode(next):
 		)
 		elevation = (
 			{
+				"patan": .50,
+				"bhaktapur": .46,
+				"boudha": .35,
+				"swayambhunath": .36,
 				"dharahara": .26,
 				"hanuman_dhoka": .78,
 				"kal_bhairav": .24,
@@ -225,12 +235,30 @@ func switch_mode(next):
 		tour_start = camera.position
 		tour_focus = camera.position - camera.basis.z * radius
 	mode = next
+	if mode == "orbit":
+		update_orbit()
 	hud.refresh()
+
+
+func update_orbit():
+	var aim = city.landmarks[selected][3] * .39 if selected in city.landmarks else 2.
+	if selected == "sundhara":
+		aim = -2.2
+	var focus = city.pins[selected] + Vector3.UP * aim
+	var dir = Vector3(sin(orbit_angle) * cos(elevation), sin(elevation), cos(orbit_angle) * cos(elevation))
+	var pos = focus + dir * radius
+	if mode == "tour" and tour_time < 2.8:
+		var t = smoothstep(0., 2.8, tour_time)
+		pos = tour_start.lerp(pos, t) + Vector3.UP * sin(PI * t) * minf(130., tour_start.distance_to(pos) * .45)
+		focus = tour_focus.lerp(focus, t)
+	camera.position = pos
+	camera.look_at(focus)
+	city.districts.stream(pos)
 
 
 func visit(key, info = false):
 	selected = key
-	switch_mode("orbit" if key in City.PINS else "walk")
+	switch_mode("orbit" if key in city.landmarks else "walk")
 	if info:
 		hud.panel("info")
 
@@ -407,19 +435,7 @@ func _physics_process(delta):
 		else:
 			orbit_angle += move.x * delta
 			radius = clampf(radius * (1. + move.z * delta), 8., 300.)
-		var aim = City.PINS[selected][3] * .39 if selected in City.PINS else 2.
-		if selected == "sundhara":
-			aim = -2.2
-		var focus = city.pins[selected] + Vector3.UP * aim
-		var dir = Vector3(sin(orbit_angle) * cos(elevation), sin(elevation), cos(orbit_angle) * cos(elevation))
-		var pos = focus + dir * radius
-		if mode == "tour" and tour_time < 2.8:
-			var t = smoothstep(0., 2.8, tour_time)
-			pos = tour_start.lerp(pos, t) + Vector3.UP * sin(PI * t) * minf(130., tour_start.distance_to(pos) * .45)
-			focus = tour_focus.lerp(focus, t)
-		camera.position = pos
-		camera.look_at(focus)
-		city.districts.stream(pos)
+		update_orbit()
 		return
 	var boost = Input.is_key_pressed(KEY_SHIFT)
 	if mode == "fly":
@@ -444,6 +460,8 @@ func _physics_process(delta):
 
 
 func capture():
+	get_viewport().gui_disable_input = true
+	set_process_unhandled_input(false)
 	for action in OS.get_cmdline_user_args():
 		match action:
 			"walk", "fly", "tour", "orbit":
@@ -464,9 +482,9 @@ func capture():
 			"ne":
 				nepali = true
 				hud.refresh()
-			"region":
+			"region", "valley":
 				hud.panel("map")
-				hud.change_map(true)
+				hud.change_map(action)
 			"map", "info", "settings", "credits":
 				hud.panel(action)
 			_:

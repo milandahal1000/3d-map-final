@@ -20,6 +20,7 @@ def package(system, extension):
     for file in [
         "data/processed/osm.json",
         "data/processed/extension.json",
+        "data/processed/valley.json",
         "data/processed/boundary.json",
         "scripts/config.yaml",
         "godot/map/walks.json",
@@ -27,6 +28,7 @@ def package(system, extension):
         "data/landmarks/landmarks.json",
         "docs/osm.md",
         "docs/extension.md",
+        "docs/valley.md",
         "docs/boundary.md",
         "docs/SOURCES.md",
         "docs/ACCURACY_LOG.md",

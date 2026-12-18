@@ -695,5 +695,205 @@
     "model_before": "models/rani_pokhari.glb",
     "model_after": "models/rani_pokhari_after.glb",
     "accuracy_after": "C"
+  },
+  {
+    "id": "patan",
+    "name_en": "Patan Durbar Square",
+    "name_ne": "पाटन दरबार क्षेत्र",
+    "type": "temple",
+    "osm_id": "way/120443307",
+    "built": "1637",
+    "built_by": "Siddhinarasimha Malla",
+    "height_m": 19.67,
+    "damage_2015": "major",
+    "description_en": "Look above the stone galleries of Krishna Mandir for 21 gilded pinnacles. The temple stood through the 2015 earthquake, but workers had to brace its damaged stonework.",
+    "description_ne": "कृष्ण मन्दिरका ढुङ्गे बरन्डामाथि सुनको जलप लगाइएका २१ वटा गजुर छन्। २०७२ सालको भूकम्पमा मन्दिर जोगियो तर चर्किएका भागमा टेको लगाउनुपर्‍यो।",
+    "sources": [
+      {
+        "type": "reference",
+        "title": "Sudarshan Raj Tiwari • Krishna Mandir, pp. 2–6",
+        "url": "https://www.kailashkut.com/wp-content/uploads/2016/05/krishnamandir.pdf"
+      },
+      {
+        "type": "reference",
+        "title": "Rohit Ranjitkar • Emergency supports, fig. 7",
+        "url": "https://www.architecture-asia.com/Data/View/715"
+      },
+      {
+        "type": "map",
+        "title": "© OpenStreetMap contributors • 2015-04-01",
+        "url": "https://www.openstreetmap.org/way/120443307"
+      }
+    ],
+    "accuracy": "B",
+    "model_before": "models/patan.glb",
+    "model_after": "models/patan_after.glb",
+    "accuracy_after": "C",
+    "lat": 27.6736226,
+    "lon": 85.3249641,
+    "photo_count": 16,
+    "photo": {
+      "title": "Krishna Temple, Patan Durbar Square.jpg",
+      "author": "Shadow Ayush",
+      "date": "2011-10-27",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Krishna_Temple,_Patan_Durbar_Square.jpg"
+    }
+  },
+  {
+    "id": "bhaktapur",
+    "name_en": "Bhaktapur Durbar Square",
+    "name_ne": "भक्तपुर दरबार क्षेत्र",
+    "type": "temple",
+    "osm_id": "way/211081981",
+    "built": null,
+    "built_by": null,
+    "height_m": 15.7,
+    "damage_2015": "collapsed",
+    "description_en": "A pair of elephants and a pair of lions guard the west stairs of Vatsala Durga Temple. In April 2015 the stone temple collapsed. The stepped base and the great Taleju bell beside it survived.",
+    "description_ne": "वत्सला दुर्गा मन्दिरको पश्चिमी सिँढीमा एक जोडी हात्ती र एक जोडी सिंह पहरा दिन्छन्। २०७२ सालको भूकम्पमा ढुङ्गाको मन्दिर ढल्यो। तह मिलाएर बनाइएको जग र छेउको ठूलो तलेजु घण्टा जोगिए।",
+    "sources": [
+      {
+        "type": "reference",
+        "title": "Coningham et al. • Vatsala Temple, §3 and fig. 28",
+        "url": "https://durham-repository.worktribe.com/OutputFile/1405451"
+      },
+      {
+        "type": "reference",
+        "title": "DANAM • Vatsalā Mandira, BKT0100 plans",
+        "url": "https://danam.cats.uni-heidelberg.de/report/75171568-d049-4c63-9fce-ddf40dc4e157"
+      },
+      {
+        "type": "reference",
+        "title": "West staircase and Taleju bell • 2 May 2015",
+        "url": "https://commons.wikimedia.org/wiki/File:After_earthquake_bhaktapur_33.jpg"
+      },
+      {
+        "type": "map",
+        "title": "© OpenStreetMap contributors • 2015-04-01, labelled Radha Krishna",
+        "url": "https://www.openstreetmap.org/way/211081981/history"
+      },
+      {
+        "type": "reference",
+        "title": "Gutschow and Joshi • Site BKT0100",
+        "url": "https://danam.cats.uni-heidelberg.de/files/75d38420-af20-11eb-be78-0242ac120006"
+      }
+    ],
+    "accuracy": "B",
+    "model_before": "models/bhaktapur.glb",
+    "model_after": "models/bhaktapur_after.glb",
+    "accuracy_after": "C",
+    "lat": 27.6719852,
+    "lon": 85.4284555,
+    "photo_count": 16,
+    "photo": {
+      "title": "Bhaktapur Durbar Premises.jpg",
+      "author": "Saroj Pandey",
+      "date": "2013-09-18",
+      "license": "CC BY-SA 3.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Bhaktapur_Durbar_Premises.jpg"
+    }
+  },
+  {
+    "id": "swayambhunath",
+    "name_en": "Swayambhunath Stupa",
+    "name_ne": "स्वयम्भू महाचैत्य",
+    "type": "stupa",
+    "osm_id": "way/201223707",
+    "lat": 27.7149342,
+    "lon": 85.290415,
+    "built": null,
+    "built_by": null,
+    "height_m": 30.78,
+    "damage_2015": "minor",
+    "description_en": "At the top of the eastern stairs, a double shrine stands below the gilded spire. The main stupa survived the earthquakes with cracks in its white dome.",
+    "description_ne": "पूर्वी भर्‍याङको शिरमा महाचैत्यको सुनौलो गजुरमुनि दुईवटा मन्दिर सँगै छन्। भूकम्पमा महाचैत्यको सेतो गुम्बज चर्कियो।",
+    "photo_count": 15,
+    "photo": {
+      "title": "Grandswayambhunath.jpg",
+      "author": "Alchemist005",
+      "date": "2012-06-05",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Grandswayambhunath.jpg"
+    },
+    "sources": [
+      {
+        "type": "reference",
+        "title": "Nepal • Kathmandu Valley, Annex 8, p. 156",
+        "url": "https://whc.unesco.org/document/180606#page=156"
+      },
+      {
+        "type": "reference",
+        "title": "Design For All • March 2020, p. 85",
+        "url": "https://www.designforall.in/newslettermar2020.pdf#page=85"
+      },
+      {
+        "type": "reference",
+        "title": "Rubin Museum • Svayambhu Chaitya",
+        "url": "https://rubinmuseum.org/projecthimalayanart/essays/the-svayambhu-chaitya-of-kathmandu/"
+      },
+      {
+        "type": "map",
+        "title": "© OpenStreetMap contributors • 2015-04-01",
+        "url": "https://www.openstreetmap.org/way/201223707"
+      }
+    ],
+    "accuracy": "B",
+    "model_before": "models/swayambhunath.glb",
+    "model_after": "models/swayambhunath_after.glb",
+    "accuracy_after": "C"
+  },
+  {
+    "id": "boudha",
+    "name_en": "Boudhanath Stupa",
+    "name_ne": "बौद्धनाथ स्तूप",
+    "type": "stupa",
+    "osm_id": "way/56688295",
+    "lat": 27.7214876,
+    "lon": 85.3619762,
+    "built": null,
+    "built_by": null,
+    "height_m": 43.45,
+    "damage_2015": "major",
+    "description_en": "Prayer wheels surround three stepped terraces. The 2015 earthquakes cracked the dome and shifted the ninth, tenth and eleventh tiers of the spire.",
+    "description_ne": "तीन तहको जगलाई मानेको लहरले घेरेको छ। विसं २०७२ को भूकम्पले गुम्बज चर्कायो र शिखरका नवौँ, दसौँ र एघारौँ तह सरे।",
+    "photo_count": 12,
+    "photo": {
+      "title": "Boudhanath stoupa, full view.JPG",
+      "author": "Vitbaisa",
+      "date": "2014-12-28",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Boudhanath_stoupa,_full_view.JPG"
+    },
+    "sources": [
+      {
+        "type": "reference",
+        "title": "Department of Archaeology • S. S. Shrestha, pp. 17–18",
+        "url": "https://www.nara.accu.or.jp/img/dissemination/20th.pdf#page=20"
+      },
+      {
+        "type": "reference",
+        "title": "EERI • Gorkha earthquake, fig. 7-12",
+        "url": "https://lfestorage.s3.us-east-2.amazonaws.com/images/2015_04_25_25_nepal/pdfs/Nepal-Gorkha-Earthquake-Report-Reduced.pdf#page=135"
+      },
+      {
+        "type": "reference",
+        "title": "Nepal • Kathmandu Valley, Annex 8, p. 139",
+        "url": "https://whc.unesco.org/document/180606#page=139"
+      },
+      {
+        "type": "map",
+        "title": "© OpenStreetMap contributors • 2015-04-01",
+        "url": "https://www.openstreetmap.org/way/56688295"
+      }
+    ],
+    "accuracy": "B",
+    "model_before": "models/boudha.glb",
+    "model_after": "models/boudha_after.glb",
+    "accuracy_after": "C"
   }
 ]

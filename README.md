@@ -1,12 +1,10 @@
 # Kathmandu 2071
 
-Explore Kathmandu at full scale on **1 April 2015**. Phase 3 covers the **33.98 km²** of Kathmandu Metropolitan City inside Ring Road. Walk from Durbar Square to Asan, cross the bridge to Rani Pokhari or fly out to Chabahil. The map contains 49,127 building footprints, 14 landmark models and 13 street walks. The app runs offline. Selecting a source link opens a browser.
+Explore Kathmandu at full scale on **1 April 2015**. Walk from Durbar Square to Asan, cross the bridge to Rani Pokhari or fly to the stupas at Swayambhunath and Boudhanath. Phase 4 adds four heritage visits to the 33.98 km² city map. There are now **18 landmarks, 13 street walks and 49,907 building footprints**. The app runs offline. Selecting a source link opens a browser.
 
-![Looking west across Kamal Pokhari in the Phase 3 model](docs/districts.png)
+![Clockwise from top left, Krishna Mandir in Patan, Vatsala Durga in Bhaktapur, Boudhanath and Swayambhunath](docs/valley.jpg)
 
-![The 2015 Rani Pokhari island temple and its west bridge in the Phase 2 model](docs/old-core.png)
-
-[View the comparison of Durbar Square before and after the 2015 earthquakes](docs/comparison.png)
+[View Kamal Pokhari](docs/districts.png) · [Rani Pokhari and its west bridge](docs/old-core.png) · [Compare Durbar Square before and after the earthquakes](docs/comparison.png)
 
 ## Start the app
 
@@ -27,15 +25,17 @@ From the project root on this laptop, run `./build/linux/Kathmandu2071.x86_64`. 
 | Hide interface / fullscreen | H / F11 |
 | Close a panel / return to the square | Esc / Home |
 
-Press **M** for the map. Choose a landmark on the left to orbit it, or a walk on the right to start at street level in Ratna Park, Tundikhel, Indra Chowk, Asan or Thamel. The blue dot marks the camera. Use **G** at Rani Pokhari to stand on the bridge or at Sundhara to look down into the stepped courtyard. The 27-stop tour starts at the selected destination and ends in New Baneshwor.
+Press **M** for the map. Choose a landmark on the left to orbit it, or a walk on the right to start at street level in Ratna Park, Tundikhel, Indra Chowk, Asan or Thamel. The blue dot marks the camera. Use **G** at Rani Pokhari to stand on the bridge or at Sundhara to look down into the stepped courtyard. The 31-stop tour starts at the selected destination and ends at Boudhanath.
 
 On the old city map, choose **Explore inside Ring Road**. Click land inside the outline for an aerial view, or select one of eight street walks in Chamati, Chabahil, Sinamangal, Kalimati, Swayambhu, Maharajgunj, Kamal Pokhari and New Baneshwor. Use **O** for an orbit. Choose **Old city and landmarks** on the city map to return to the detailed plan.
+
+Choose **Valley heritage** on either map. Select Patan Durbar Square, Bhaktapur Durbar Square, Swayambhunath Stupa or Boudhanath Stupa. Press **G** for a street view, **C** to compare dates or **I** for a dated photo and sources. The Swayambhu street walk on the Ring Road map is a separate stop.
 
 Use the language button for Nepali. Settings includes time of day, dry or monsoon appearance, graphics quality, labels and credits.
 
 ## Historical limits
 
-The 2015 map has gaps. Empty areas may have contained buildings. The 2.97 km² old city has the most detail. Outside it, the model uses simple extruded blocks. Most heights, façades and street details are estimates. Twelve landmarks show reported damage through May 2015. Kal Bhairav and Sundhara retain their original appearance because their condition is unverified. Compare the model with the dated photographs in each site panel. See [accuracy notes](docs/ACCURACY_LOG.md), [map coverage](docs/boundary.md), [building data](docs/extension.md) and [sources](docs/SOURCES.md).
+The 2015 map has gaps. Empty areas may have contained buildings. The 2.97 km² old city has the most detail. The surrounding districts use simple blocks. Each [valley visit](docs/valley.md) covers a 480 m square with one detailed landmark. Outside the mapped areas you can fly over the terrain. Walking is limited to mapped areas. Most heights, façades and street details are estimates. Sixteen landmarks show reported damage through May 2015. Kal Bhairav and Sundhara retain their original appearance because their condition is unverified. Compare the model with the dated photographs in each site panel. See [accuracy notes](docs/ACCURACY_LOG.md), [map coverage](docs/boundary.md), [building data](docs/extension.md) and [sources](docs/SOURCES.md).
 
 ## Run from source
 
@@ -51,7 +51,7 @@ Use `.tools/godot` in place of `godot` on the development machine. The renderer 
 
 ## Reproduce the map and models
 
-The optional pipeline runs on Python 3.12. Map and terrain fetches cache downloads under data/raw. Keep those local. The included reference logs list 191 distinct downloadable photographs. Two additional Sundhara photographs are linked for research only. Add `--fetch` to the references check to restore missing reference thumbnails.
+The optional pipeline runs on Python 3.12. Map and terrain fetches cache downloads under data/raw. Keep those local. The included reference logs list 250 distinct downloadable photographs. Two additional Sundhara photographs are linked for research only. Add `--fetch` to the references check to restore missing reference thumbnails.
 
 ```sh
 uv venv --python 3.12
@@ -59,11 +59,14 @@ uv pip install -r scripts/requirements.txt
 .venv/bin/python scripts/osm.py
 .venv/bin/python scripts/boundary.py
 .venv/bin/python scripts/city_data.py
+.venv/bin/python scripts/valley.py
 .venv/bin/python scripts/terrain.py
 .venv/bin/python scripts/references.py
 .venv/bin/python scripts/landmark_models.py
 .venv/bin/python scripts/palace.py
 .venv/bin/python scripts/old_core_models.py
+.venv/bin/python scripts/squares.py
+.venv/bin/python scripts/stupas.py
 .venv/bin/python -m unittest discover -s tests -v
 ```
 

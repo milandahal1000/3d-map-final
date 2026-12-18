@@ -85,8 +85,8 @@ if __name__ == "__main__":
     fetch = parser.parse_args().fetch
     if sites != json.loads((ROOT / "godot/map/landmarks.json").read_text(encoding="utf-8")):
         raise ValueError("Rebuild the map to update the app's landmark records")
-    if len(sites) != 14 or len({site["id"] for site in sites}) != len(sites):
-        raise ValueError("Expected all 14 landmarks through Phase 2")
+    if len(sites) != 18 or len({site["id"] for site in sites}) != len(sites):
+        raise ValueError("Expected all 18 landmarks through Phase 4")
     with requests.Session() as http:
         http.headers["User-Agent"] = "Kathmandu2071/0.1 (+https://github.com/milandahal1000/3d-map-final)"
         urls = set().union(*(check_site(site, http if fetch else None) for site in sites))

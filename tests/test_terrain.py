@@ -9,6 +9,7 @@ import numpy as np
 from PIL import Image
 from shapely import LineString, Point, Polygon, STRtree
 
+from scripts import city_data, osm, valley
 from scripts.osm import OUTPUT, ROOT, X0, Y0
 
 MAP = ROOT / "godot/map"
@@ -40,14 +41,12 @@ class TerrainTest(unittest.TestCase):
         x, z = self.x[start:-start], self.z[start:-start]
         left, top, width, depth = self.grid["bounds"]
         step = self.grid["step"]
-        west, north, w, h = self.grid["region"]
-        for values, a, d, start_at, end_at in [
-            (x, left, width, west, west + w),
-            (z, top, depth, north, north + h),
-        ]:
-            self.assertEqual((values[0], values[-1]), (start_at, end_at))
-            inside = (values[:-1] >= a) & (values[:-1] < a + d)
-            np.testing.assert_array_equal(np.diff(values), np.where(inside, step, 2 * step))
+        west, north, w, h = self.grid["surface"]
+        self.assertEqual((x[0], z[0], x[-1], z[-1]), (west, north, west + w, north + h))
+        for values, a, d in [(x, left, width), (z, top, depth)]:
+            inside = values[(values >= a) & (values <= a + d)]
+            np.testing.assert_array_equal(inside, np.arange(a, a + d + 1, step))
+            self.assertTrue(set(np.diff(values)) <= {step, 2 * step, 10 * step})
         self.assertEqual(self.y[self.z == 0, self.x == 0].item(), 0)
         self.assertAlmostEqual(self.grid["origin_height_m"], 1302.22, places=1)
 
@@ -81,7 +80,7 @@ class TerrainTest(unittest.TestCase):
                 count += buildings
                 offset += length
             self.assertFalse(stream.read(1))
-        self.assertEqual(count, 44911)
+        self.assertEqual(count, 44911 - len(self.city["valley"]["swayambhunath"]["buildings"]))
 
     def test_district_walks(self):
         data = json.loads((OUTPUT.parent / "extension.json").read_text())
@@ -171,10 +170,63 @@ class TerrainTest(unittest.TestCase):
             self.assertTrue(left <= x1 <= x2 <= left + w and top <= -n2 <= -n1 <= top + h)
         self.assertEqual(
             set(self.city["water"]),
-            {a["id"] for a in self.osm["areas"] if a["tags"].get("natural") == "water"},
+            {
+                a["id"]
+                for data in [self.osm, *json.loads(valley.OUTPUT.read_text()).values()]
+                for a in data["areas"]
+                if a["tags"].get("natural") == "water"
+            },
         )
         self.assertEqual(
             self.city["bridge"], next(r["line"] for r in self.osm["roads"] if r["id"] == "way/169116990")
+        )
+
+    @unittest.skipUnless(
+        all(city_data.tile_path(*s[0]).exists() for s in valley.SITES.values()),
+        "Historical cache is local only",
+    )
+    def test_valley_snapshot(self):
+        source = json.loads(valley.OUTPUT.read_text())
+        for key in valley.SITES:
+            self.assertTrue(json.loads(json.dumps(valley.build(key))) == source[key], key)
+
+    def test_valley_sites(self):
+        sites = {s["id"]: s for s in json.loads((MAP / "landmarks.json").read_text())}
+        patches = self.city["valley"]
+        self.assertEqual(list(patches), list(valley.SITES))
+        ids = {r["id"] for r in json.loads(city_data.OUTPUT.read_text())["buildings"]}
+        for name, patch in patches.items():
+            x, n, _, h, source = patch["pin"]
+            site = sites[name]
+            self.assertEqual((site["height_m"], site["osm_id"]), (h, source))
+            np.testing.assert_allclose(osm.local(site), [x, n], atol=0.01)
+            left, top, w, d = patch["bounds"]
+            for values, start, length in [(self.x, left, w), (self.z, top, d)]:
+                np.testing.assert_array_equal(
+                    values[(values >= start) & (values <= start + length)],
+                    np.arange(start, start + length + 1, 10),
+                )
+            u, z, _ = patch["spawn"]
+            sight = LineString([(u, -z), (x, n)])
+            records = patch["buildings"]
+            outlines = {r["id"]: Polygon(r["outer"], r["holes"]) for r in records}
+            self.assertTrue(outlines[source].contains(Point(x, n)))
+            self.assertEqual({k for k, p in outlines.items() if p.intersects(sight)}, {source})
+            self.assertTrue(all(p.distance(Point(u, -z)) > 1 for p in outlines.values()))
+            if name == "swayambhunath":
+                self.assertTrue(set(outlines) <= ids)
+            else:
+                self.assertTrue(set(outlines).isdisjoint(ids))
+            for row in records:
+                coords = np.vstack([ring[:-1] for ring in [row["outer"], *row["holes"]]])
+                triangles = coords[np.asarray(row["roof_faces"]).reshape(-1, 3)]
+                self.assertAlmostEqual(
+                    sum(Polygon(t).area for t in triangles), outlines[row["id"]].area, places=4
+                )
+            floor = self.y[np.ix_(abs(self.z + n) < 18, abs(self.x - x) < 18)]
+            self.assertEqual(np.ptp(floor), 0)
+        self.assertEqual(
+            len(ids | {r["id"] for p in patches.values() for r in p["buildings"]}) + len(self.shapes), 49907
         )
 
     def test_landmark_views_and_walk(self):

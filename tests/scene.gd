@@ -53,12 +53,20 @@ func run():
 	root.add_child(game)
 	await physics_frame
 	await physics_frame
-	check(game.city.count == 49127 and game.city.models.size() == 14, "city loads")
+	check(game.city.count == 49907 and game.city.models.size() == 18, "city loads")
 	check(game.city.blocked(Vector2(870, -420)) and not game.city.blocked(Vector2(830, -428.55)), "pond and bridge")
-	check(game.sites.size() == 27 and game.stops.size() == 27, "all destinations")
+	check(game.sites.size() == 31 and game.stops.size() == 31, "all destinations")
 	check(game.city.blocked(Vector2(220, -685)), "Ikha Pokhari blocks walking")
 	check(game.city.blocked(Vector2(1854, -735)) and game.city.blocked(Vector2(1767, -1038)), "district ponds")
 	check(game.city.blocked(Vector2(-2500, -4200)), "outside Ring Road")
+	var edge = game.city.neighborhoods.bhaktapur
+	var corner = PackedVector2Array()
+	for i in 80:
+		corner.append(edge.position + Vector2.from_angle(i * TAU / 80.) * 157.)
+	var clipped = game.hud.clip_minimap(corner, edge)
+	check(clipped.size() >= 20 and clipped.has(edge.position), "minimap clips to the neighbourhood corner")
+	for point in clipped:
+		check(edge.has_point(point), "minimap stays within its atlas tile")
 	var mid = game.hud.size.x * .5
 	click(Vector2(mid + 113, 46))
 	check(game.city.after, "after button")
@@ -70,8 +78,21 @@ func run():
 	var districts = game.city.districts
 	var old_tiles = districts.active.keys()
 	var top_left = Vector2(mid - 525, 91)
+	click(top_left + Vector2(890, 358))
+	check(game.hud.sheet_id == "valley" and game.hud.placed.size() == 4, "valley pins")
+	click(game.hud.placed.bhaktapur.get_global_rect().get_center())
+	game.hud.panel("map")
+	check(game.hud.sheet_id == "valley", "immediate map uses the new orbit position")
+	game.hud.close()
+	check(game.mode == "orbit" and game.selected == "bhaktapur" and game.camera.position.x > 11500, "Bhaktapur pin")
+	game.switch_mode("walk")
+	await walk_route(game, [[11952, 3691]])
+	game.hud.panel("map")
+	check(game.hud.sheet_id == "valley", "map opens on valley landmarks")
+	click(top_left + Vector2(119, 263))
+	check(game.hud.sheet_id == "core", "return to core from valley")
 	click(top_left + Vector2(890, 313))
-	check(game.hud.regional and game.hud.placed.size() == 8, "city map pins")
+	check(game.hud.sheet_id == "region" and game.hud.placed.size() == 8, "city map pins")
 	click(game.hud.placed.chabahil.get_global_rect().get_center())
 	await physics_frame
 	check(game.selected == "chabahil" and game.mode == "walk", "Chabahil map pin")
@@ -87,7 +108,7 @@ func run():
 	key(KEY_W, false)
 	check(absf(game.walker.position.z + 1399.18) < .3, "district wall collision")
 	game.hud.panel("map")
-	check(game.hud.regional, "district map opens outside old city")
+	check(game.hud.sheet_id == "region", "district map opens outside old city")
 	click(top_left + Vector2(533, (game.hud.size.y - 189) * .5 - 12))
 	check(game.mode == "fly" and game.hud.page == "", "fly by map")
 	check(
@@ -95,9 +116,9 @@ func run():
 		"map flight coordinates"
 	)
 	game.hud.panel("map")
-	game.hud.change_map(true)
+	game.hud.change_map("region")
 	click(top_left + Vector2(890, 80))
-	check(not game.hud.regional, "old city button")
+	check(game.hud.sheet_id == "core", "old city button")
 	click(game.hud.placed.thamel.get_global_rect().get_center())
 	check(game.selected == "thamel" and game.mode == "walk" and game.hud.page == "", "Thamel map pin")
 	await physics_frame
@@ -114,6 +135,10 @@ func run():
 			await physics_frame
 		check(game.walker.is_on_floor(), id + " entry stands on ground")
 		check(absf(game.camera.position.y - game.walker.position.y - 1.65) < .001, id + " eye height")
+		if id in game.city.entries:
+			var point = Vector2(game.walker.position.x, game.walker.position.z)
+			check(not game.city.blocked(point), id + " walkable")
+			check(game.city.extent.has_point(point), id + " reachable in flight")
 		var record = game.sites[id]
 		if "target" in record:
 			game.switch_mode("orbit")
@@ -123,7 +148,10 @@ func run():
 		var pair = game.city.models[id]
 		check(record.photo_count >= 10 and record.sources.size() >= 2, id + " references")
 		check(pair.size() == (1 if record.damage_2015 == "unknown" else 2), id + " damage variants")
-		if id in ["kal_bhairav", "dharahara", "maju_dega", "gaddi_baithak", "sundhara", "rani_pokhari"]:
+		if (
+			id in game.city.entries
+			or id in ["kal_bhairav", "dharahara", "maju_dega", "gaddi_baithak", "sundhara", "rani_pokhari"]
+		):
 			var hit = game.city.pick(game.camera, root.get_visible_rect().size * .5)
 			check(hit == id, id + " centre pick returned " + hit)
 		var viewpoint = game.camera.transform

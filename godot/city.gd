@@ -28,6 +28,10 @@ var districts = preload("res://districts.gd").new()
 var grid: Dictionary
 var ground = ShaderMaterial.new()
 var facade = ShaderMaterial.new()
+var landmarks = PINS.duplicate()
+var neighborhoods := {}
+var entries := {}
+var overview: Rect2
 var pins := {}
 var models := {}
 var after := false
@@ -48,6 +52,18 @@ func _ready():
 	bounds = Rect2(grid.bounds[0], grid.bounds[1], grid.bounds[2], grid.bounds[3])
 	var limits = grid.extent
 	extent = Rect2(limits[0], -limits[3], limits[2] - limits[0], limits[3] - limits[1])
+	var view = grid.overview
+	overview = Rect2(view[0], view[1], view[2], view[3])
+	var regions = PackedVector4Array()
+	for key in data.valley:
+		var patch = data.valley[key]
+		landmarks[key] = patch.pin
+		entries[key] = patch.spawn
+		var r = patch.bounds
+		regions.append(Vector4(r[0], r[1], r[2], r[3]))
+		neighborhoods[key] = Rect2(r[0], r[1], r[2], r[3])
+		extent = extent.merge(neighborhoods[key])
+		data.buildings.append_array(patch.buildings)
 	for id in data.water:
 		var ring = PackedVector2Array()
 		for point in data.water[id]:
@@ -57,6 +73,8 @@ func _ready():
 		bridge.append(Vector2(point[0], -point[1]))
 	facade.shader = FACADE
 	ground.shader = GROUND
+	ground.set_shader_parameter("site_cover", preload("res://map/sites_cover.png"))
+	ground.set_shader_parameter("sites", regions)
 	ground.set_shader_parameter("cover", preload("res://map/cover.png"))
 	ground.set_shader_parameter("shade", preload("res://map/shade.png"))
 	add_child(districts)
@@ -74,8 +92,8 @@ func _ready():
 	count = districts.building_count
 	terrain()
 	var replaced = {"way/194744621": true}
-	for key in PINS:
-		var p = PINS[key]
+	for key in landmarks:
+		var p = landmarks[key]
 		pins[key] = Vector3(p[0], height_at(p[0], -p[1]), -p[1])
 		var pair = []
 		picks[key] = []
@@ -123,6 +141,17 @@ func _ready():
 	obstacle(pins.taleju, Vector3(40., 13., 40.), PINS.taleju[2])
 	obstacle(pins.kal_bhairav, Vector3(5.3, 4., 3.45), PINS.kal_bhairav[2])
 	obstacle(pins.sundhara, Vector3(26., 1., 26.), PINS.sundhara[2])
+	obstacle(pins.bhaktapur, Vector3(9.6, 4, 9.6), landmarks.bhaktapur[2])
+	obstacle(
+		pins.bhaktapur + Vector3(0, 0, -7.7).rotated(Vector3.UP, deg_to_rad(landmarks.bhaktapur[2])),
+		Vector3(8, 5, 5.8),
+		landmarks.bhaktapur[2]
+	)
+	obstacle(
+		pins.patan + Vector3(13.68, 0, 0).rotated(Vector3.UP, deg_to_rad(landmarks.patan[2])),
+		Vector3(1.4, 7, 1.4),
+		landmarks.patan[2]
+	)
 	add_child(collider(wall_faces))
 	wall_faces.clear()
 	forest(data.trees)
@@ -153,6 +182,9 @@ func blocked(pos):
 				return true
 			var deck = Geometry2D.get_closest_point_to_segment(pos, bridge[0], bridge[1])
 			return pos.distance_to(deck) > 1.05
+	for key in neighborhoods:
+		if neighborhoods[key].has_point(pos):
+			return key == "boudha" and pos.distance_to(Vector2(pins.boudha.x, pins.boudha.z)) < 49.
 	return districts.blocked(pos)
 
 

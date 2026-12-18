@@ -1,6 +1,6 @@
 [b]April 2015 street map[/b]
 [url=https://www.openstreetmap.org/copyright]© OpenStreetMap contributors[/url]
-Map database under [url=https://opendatacommons.org/licenses/odbl/1-0/]ODbL 1.0[/url]. The release includes osm.json, extension.json and boundary.json with matching documentation. District blocks, tree placement and channel widths are estimates. The April map has gaps.
+Map database under [url=https://opendatacommons.org/licenses/odbl/1-0/]ODbL 1.0[/url]. The release includes osm.json, extension.json, boundary.json and valley.json with matching documentation. District blocks, tree placement and channel widths are estimates. The April map has gaps.
 
 [b]Elevation[/b]
 [url=https://registry.opendata.aws/copernicus-dem/]Copernicus DEM GLO-30[/url], N27 E085
@@ -9,6 +9,9 @@ The terrain has been modified. The original providers are not responsible for th
 
 [b]Photos and evidence[/b]
 Select a landmark for the photograph, photographer, license, date and historical references. The Kal Bhairav shrine uses a cropped view of [url=https://commons.wikimedia.org/wiki/File:Basantapur_Kathmandu_Nepal_(65)_(5119546168).jpg]Basantapur Kathmandu Nepal (65)[/url] by S Pakhrin, [url=https://creativecommons.org/licenses/by/2.0/]CC BY 2.0[/url]. Damage models illustrate reported outcomes. Supports, crack patterns and debris are estimates. A missing damage record does not imply survival.
+
+[b]Valley heritage[/b]
+The four landmark areas cover 480 m on each side. Terrain connects these areas. The historical map has gaps between them. In Bhaktapur, the temple site follows the [url=https://danam.cats.uni-heidelberg.de/report/75171568-d049-4c63-9fce-ddf40dc4e157]Vatsala plan[/url]. The 2015 map gives this footprint a different name.
 
 [b]Old city walks[/b]
 Market stalls, street shrines, the rickshaw and Ghantaghar are estimates. The clock hands are fixed. The April map shows Ratna Park while it was [url=https://kathmandupost.com/editorial/2015/08/11/space-and-the-city]closed for renovation[/url]. Walking access is illustrative. Sundhara's spout positions and the water level at Rani Pokhari are estimates. The island temple's dome is visible in [url=https://commons.wikimedia.org/wiki/File:Ranipokhari1.jpg]a photograph from 29 April[/url].

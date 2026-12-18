@@ -11,7 +11,9 @@ var DISPLAY = preload("res://fonts/NotoSerif-Medium.ttf")
 const DEV = preload("res://fonts/NotoSansDevanagari-Regular.ttf")
 const PLAN = preload("res://map/plan.png")
 const REGION = preload("res://map/regional_plan.png")
-var regional := false
+const VALLEY = preload("res://map/valley.png")
+const SITES = preload("res://map/sites_plan.png")
+var sheet_id = "core"
 const MODES = {
 	"fly": ["Fly", "उडान", "F"],
 	"walk": ["Walk", "पैदल", "G"],
@@ -128,7 +130,13 @@ func panel(key):
 	page = key if page != key else ""
 	if page == "map":
 		var pos = game.camera.position
-		regional = not game.city.bounds.has_point(Vector2(pos.x, pos.z))
+		var here = Vector2(pos.x, pos.z)
+		sheet_id = "core" if game.city.bounds.has_point(here) else "region"
+		if (
+			not game.city.districts.bounds.has_point(here)
+			or (game.selected in game.city.entries and game.city.neighborhoods[game.selected].has_point(here))
+		):
+			sheet_id = "valley"
 	game.dragging = false
 	refresh()
 
@@ -302,8 +310,8 @@ func refresh():
 	queue_redraw()
 
 
-func change_map(wide):
-	regional = wide
+func change_map(id):
+	sheet_id = id
 	refresh()
 
 
@@ -313,7 +321,11 @@ func map_uv(pos, bounds):
 
 func full_map():
 	var base = rect(self, size.x / 2 - 525, 91, 1050, size.y - 189, INK, 12, LINE)
+	var regional = sheet_id == "region"
+	var valley = sheet_id == "valley"
 	var title = lang("Inside Ring Road", "चक्रपथभित्र") if regional else lang("Landmarks", "सम्पदा")
+	if valley:
+		title = lang("Valley heritage", "उपत्यकाका सम्पदा")
 	label(base, 25, 10, 275, 40, title, 22, PAPER, true)
 	label(
 		base,
@@ -321,7 +333,11 @@ func full_map():
 		10,
 		222,
 		40,
-		lang("City map", "सहरको नक्सा") if regional else lang("Old city walks", "पुरानो सहरको यात्रा"),
+		(
+			lang("City map", "सहरको नक्सा")
+			if regional
+			else ("" if valley else lang("Old city walks", "पुरानो सहरको यात्रा"))
+		),
 		22,
 		PAPER,
 		true
@@ -329,8 +345,12 @@ func full_map():
 	button(base, 994, 8, 40, 38, "×", close)
 	var sheet = REGION if regional else PLAN
 	var bounds = game.city.districts.bounds if regional else game.city.bounds
-	var dim = sheet.get_size() * minf((base.size.y - 62.) / sheet.get_height(), 423. / sheet.get_width())
-	var origin = Vector2(533, base.size.y * .5 - 12) - dim * .5
+	if valley:
+		sheet = VALLEY
+		bounds = game.city.overview
+	var max_width = 681. if valley else 423.
+	var dim = sheet.get_size() * minf((base.size.y - 62.) / sheet.get_height(), max_width / sheet.get_width())
+	var origin = Vector2(662 if valley else 533, base.size.y * .5 - 12) - dim * .5
 	var plan = image_rect(base, sheet, origin.x, origin.y, dim.x, dim.y)
 	if regional:
 		plan.mouse_filter = MOUSE_FILTER_STOP
@@ -342,12 +362,16 @@ func full_map():
 		)
 	var landmarks = game.City.PINS.size()
 	var keys = game.stops.keys()
+	var districts_end = keys.size() - game.city.entries.size()
 	var first = game.SPAWNS.size() if regional else 0
-	var end = keys.size() if regional else game.SPAWNS.size()
+	var end = districts_end if regional else game.SPAWNS.size()
+	if valley:
+		first = districts_end
+		end = keys.size()
 	for idx in range(first, end):
 		var key = keys[idx]
-		var walk = not regional and key not in game.City.PINS
-		var gap = 45 if walk or regional else (base.size.y - 71.) / landmarks
+		var walk = sheet_id == "core" and key not in game.City.PINS
+		var gap = 45 if walk or regional or valley else (base.size.y - 71.) / landmarks
 		var row = idx - first - (landmarks if walk else 0)
 		var t = button(
 			base,
@@ -372,20 +396,40 @@ func full_map():
 					game.visit(key)
 		)
 		placed[key] = mark
+		if valley:
+			var caption = site_name(key)
+			var length = TYPE.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 16
+			var x = clampf(pt.x - length * .5, origin.x, origin.x + dim.x - length)
+			var tag = button(base, x, pt.y - 37, length, 27, caption, game.visit.bind(key), false, INK)
+			tag.add_theme_font_size_override("font_size", 14)
+			tag.mouse_entered.connect(highlight.bind(key))
 	var here = map_uv(game.camera.position, bounds)
 	if Rect2(Vector2.ZERO, Vector2.ONE).has_point(here):
 		here = origin + here * dim
 		var dot = rect(base, here.x - 5, here.y - 5, 10, 10, Color("218fe0"), 5, Color.WHITE)
 		dot.mouse_filter = MOUSE_FILTER_IGNORE
+	var x = 24 if valley else 765
+	var y = 245 if valley else (58 if regional else 290)
+	var zoom = "core" if regional or valley else "region"
 	var switch_label = (
 		lang("Old city and landmarks", "पुरानो सहर र सम्पदा")
-		if regional
+		if zoom == "core"
 		else lang("Explore inside Ring Road", "चक्रपथभित्र घुम्नुहोस्")
 	)
-	button(base, 765, 292 if not regional else 59, 258, 43, switch_label, change_map.bind(not regional), true)
-	var y = 123 if regional else 351
-	rect(base, 772, y + 13, 10, 10, Color("218fe0"), 5, Color.WHITE)
-	label(base, 794, y, 225, 35, lang("Your viewpoint", "तपाईंको स्थान"), 15)
+	button(base, x, y, 258, 41, switch_label, change_map.bind(zoom), false, Color("354443"))
+	button(
+		base,
+		x,
+		y + 48,
+		258,
+		41,
+		lang("Inside Ring Road", "चक्रपथभित्र") if valley else lang("Valley heritage", "उपत्यकाका सम्पदा"),
+		change_map.bind("region" if valley else "valley"),
+		true
+	)
+	y += 97
+	rect(base, x + 7, y + 13, 10, 10, Color("218fe0"), 5, Color.WHITE)
+	label(base, x + 29, y, 225, 35, lang("Your viewpoint", "तपाईंको स्थान"), 15)
 	var tips = lang(
 		"Choose a walk to start at street level. Select a landmark to orbit it. Press I for details.",
 		"पैदल हिँड्न गन्तव्य छान्नुहोस्। परिक्रमा गर्न सम्पदा छान्नुहोस्। थप विवरणका लागि I थिच्नुहोस्।"
@@ -395,8 +439,13 @@ func full_map():
 			"Click land inside the outline to fly there. Choose a neighbourhood to walk its streets. Press I for details.",
 			"उड्नका लागि सीमाभित्रको जमिनमा क्लिक गर्नुहोस्। हिँड्नका लागि टोल छान्नुहोस्। थप विवरणका लागि I थिच्नुहोस्।"
 		)
-	label(base, 773, y + 39, 249, 124, tips, 15, MUTE).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label(base, 312, base.size.y - 37, 442, 26, lang("North up    /    1 Apr 2015    ·    © OpenStreetMap contributors", "उत्तर माथि     ·     © OpenStreetMap contributors"), 13, MUTE).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if valley:
+		tips = lang(
+			"Choose a landmark to orbit it. Press G to walk nearby or C to compare the two dates.",
+			"परिक्रमा गर्न सम्पदा छान्नुहोस्। वरपर हिँड्न G र दुवै समयका दृश्य तुलना गर्न C थिच्नुहोस्।"
+		)
+	label(base, x + 8, y + 33, 249, 104, tips, 15, MUTE).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label(base, 441 if valley else 312, base.size.y - 37, 442, 26, lang("North up    /    1 Apr 2015    ·    © OpenStreetMap contributors", "उत्तर माथि     ·     © OpenStreetMap contributors"), 13, MUTE).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	highlight(game.selected)
 
 
@@ -628,7 +677,7 @@ func _process(_delta):
 	var total = 0
 	for key in order:
 		var item = labels[key]
-		var height = game.City.PINS[key][3] if key in game.City.PINS else 10.
+		var height = game.city.landmarks[key][3] if key in game.city.landmarks else 10.
 		if game.city.after and game.sites[key].get("damage_2015") == "collapsed":
 			height = 11. if key == "dharahara" else 2.
 		var world = game.city.pins[key] + Vector3.UP * (height + 1.6)
@@ -655,6 +704,13 @@ func _process(_delta):
 		total += 1
 
 
+func clip_minimap(circle, bounds):
+	var a = bounds.position
+	var b = bounds.end
+	var tile = PackedVector2Array([a, Vector2(b.x, a.y), b, Vector2(a.x, b.y)])
+	return Geometry2D.intersect_polygons(circle, tile)[0]
+
+
 func _draw():
 	if page == "split" and frames.size() == 2:
 		var x = size.x * split
@@ -679,14 +735,34 @@ func _draw():
 	var pos = game.camera.position
 	var wide = not game.city.bounds.grow(-157).has_point(Vector2(pos.x, pos.z))
 	var bounds = game.city.districts.bounds if wide else game.city.bounds
-	var origin = map_uv(pos, bounds)
+	var sheet = REGION if wide else PLAN
+	var tile = -1
+	var here = Vector2(pos.x, pos.z)
+	if not bounds.has_point(here):
+		sheet = VALLEY
+		bounds = game.city.overview
+	for key in game.city.neighborhoods:
+		var area = game.city.neighborhoods[key]
+		if area.has_point(here):
+			tile = game.city.neighborhoods.keys().find(key)
+			bounds = area
+			sheet = SITES
+			break
+	var radius = 1100. if sheet == VALLEY else 157.
+	var circle = PackedVector2Array()
+	for i in 80:
+		circle.append(here + Vector2.from_angle(i * TAU / 80.) * radius)
+	if tile >= 0 and not bounds.grow(-radius).has_point(here):
+		circle = clip_minimap(circle, bounds)
 	var pts = PackedVector2Array()
 	var tex = PackedVector2Array()
-	for i in 80:
-		var unit = Vector2.from_angle(i * TAU / 80.)
-		pts.append(center + unit * 73.)
-		tex.append(origin + unit * 157. / bounds.size)
-	draw_colored_polygon(pts, Color.WHITE, tex, REGION if wide else PLAN)
+	for point in circle:
+		pts.append(center + (point - here) * (73. / radius))
+		var uv = (point - bounds.position) / bounds.size
+		if tile >= 0:
+			uv = (uv.clampf(.002, .998) + Vector2(tile % 2, tile / 2)) * .5
+		tex.append(uv)
+	draw_colored_polygon(pts, Color.WHITE, tex, sheet)
 	draw_arc(center, 74, 0, TAU, 100, GOLD, 1.5, true)
 	draw_circle(center + Vector2(0, -72), 12, INK)
 	draw_string(TYPE, center + Vector2(-5, -67), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, PAPER)

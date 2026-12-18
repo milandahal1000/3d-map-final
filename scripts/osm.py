@@ -205,7 +205,7 @@ def building_class(tags, shape):
 
 
 def classify(record, shape):
-    seed = int(record["id"].split("/")[1])
+    seed = int(record["id"].split("/")[1].split("#")[0])
     tags = record["tags"]
     kind = building_class(tags, shape)
     floor = FLOOR[kind]

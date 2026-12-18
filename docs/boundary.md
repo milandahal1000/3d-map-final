@@ -1,6 +1,6 @@
 # Phase 3 coverage
 
-The playable area is the **33.983 km² intersection** of the Kathmandu municipal boundary and the area enclosed by the Ring Road on OpenStreetMap at 00:00 UTC on 1 April 2015. This includes the entire Phase 2 map. Patan is inside the road loop but outside the municipality. Boudha is in the municipality but beyond the loop. Both are outside the expansion.
+The Phase 3 playable area is the **33.983 km² intersection** of the Kathmandu municipal boundary and the area enclosed by the Ring Road on OpenStreetMap at 00:00 UTC on 1 April 2015. This includes the entire Phase 2 map. Patan is inside the road loop but outside the municipality. Boudha is in the municipality but beyond the loop. Both are outside this boundary. Phase 4 includes them as [separate heritage visits](valley.md).
 
 | Feature in [boundary.json](../data/processed/boundary.json) | Source and interpretation | Area |
 |---|---|---:|

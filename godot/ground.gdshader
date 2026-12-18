@@ -4,6 +4,8 @@ uniform sampler2D cover : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D shade : filter_linear_mipmap, repeat_disable;
 uniform sampler2D regional_cover : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 region;
+uniform sampler2D site_cover : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec4 sites[4];
 uniform float monsoon = 0.0;
 varying vec3 world;
 
@@ -27,6 +29,19 @@ void fragment() {
     float blend = smoothstep(.46,.48,edge);
     roads=mix(roads,outer.rgb,blend);
     occlusion=mix(occlusion,1.-outer.a,blend);
+    float border=smoothstep(.479,.51,max(abs(city_uv.x-.5),abs(city_uv.y-.5)));
+    for(int i=0;i<4;i++) {
+        vec2 uv=(p-sites[i].xy)/sites[i].zw;
+        float edge_distance=max(abs(uv.x-.5),abs(uv.y-.5));
+        if(edge_distance<.5) {
+            vec2 offset=vec2(i%2,i/2);
+            vec4 site=texture(site_cover,(uv+offset)*.5);
+            float weight=1.-smoothstep(.462,.5,edge_distance);
+            roads=mix(roads,site.rgb,weight);
+            occlusion=mix(occlusion,1.-site.a,weight);
+            border*=1.-weight;
+        }
+    }
     float river = smoothstep(.16,.32,outer.b)*(1.-smoothstep(.8,.98,outer.b));
     float paved=smoothstep(.13,.20,roads.r)*(1.-smoothstep(.31,.53,roads.r));
     float d=length(VERTEX);
@@ -63,7 +78,6 @@ void fragment() {
     float coursing=min(1.,2.2*abs(fract(block.x*.34)-.5));
     base-=square*step(.88,roads.r)*fade*(.125*(1.-smoothstep(.01,.052,coursing)));
     base*=1.-.63*occlusion;
-    float border=smoothstep(.479,.51,max(abs(city_uv.x-.5),abs(city_uv.y-.5)));
     vec3 hills=mix(vec3(.51,.53,.36),vec3(.27,.396,.347),smoothstep(18.,240.,world.y));
     hills+=.10*(noise(p*.006)-.5);
     base=mix(base,hills,border);
