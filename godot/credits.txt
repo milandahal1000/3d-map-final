@@ -10,6 +10,9 @@ The terrain has been modified. The original providers are not responsible for th
 [b]Photos and evidence[/b]
 Select a landmark for the photograph, photographer, license, date and historical references. The Kal Bhairav shrine uses a cropped view of [url=https://commons.wikimedia.org/wiki/File:Basantapur_Kathmandu_Nepal_(65)_(5119546168).jpg]Basantapur Kathmandu Nepal (65)[/url] by S Pakhrin, [url=https://creativecommons.org/licenses/by/2.0/]CC BY 2.0[/url]. Damage models illustrate reported outcomes. Supports, crack patterns and debris are estimates. A missing damage record does not imply survival.
 
+[b]Old city walks[/b]
+Market stalls, street shrines, the rickshaw and Ghantaghar are estimates. The clock hands are fixed. The April map shows Ratna Park while it was [url=https://kathmandupost.com/editorial/2015/08/11/space-and-the-city]closed for renovation[/url]. Walking access is illustrative. Sundhara's spout positions and the water level at Rani Pokhari are estimates. The island temple's dome is visible in [url=https://commons.wikimedia.org/wiki/File:Ranipokhari1.jpg]a photograph from 29 April[/url].
+
 [b]Software and lettering[/b]
 [url=https://godotengine.org/license/]Godot Engine[/url] • MIT
 Noto Sans, Noto Serif and Noto Sans Devanagari © 2022 The Noto Project Authors • SIL Open Font License 1.1

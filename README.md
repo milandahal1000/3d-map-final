@@ -1,8 +1,10 @@
 # Kathmandu 2071
 
-Explore Kathmandu Durbar Square, Basantapur and the old Dharahara in Sundhara at full scale. The map uses OpenStreetMap as it stood on **1 April 2015**. Compare 12 landmarks with reported earthquake damage through May 2015. The app runs offline. Selecting a source link opens a browser.
+Explore central Kathmandu at full scale on **1 April 2015**. Walk from Durbar Square through Indra Chowk to Asan, visit the southern edge of Thamel or cross the bridge to Rani Pokhari’s island temple. The Phase 2 map covers 2.97 km² with 14 landmarks and five street walks. The app runs offline. Selecting a source link opens a browser.
 
-![A comparison of Durbar Square before and after the 2015 earthquakes](docs/comparison.png)
+![The 2015 Rani Pokhari island temple and its west bridge in the Phase 2 model](docs/old-core.png)
+
+[View the comparison of Durbar Square before and after the 2015 earthquakes](docs/comparison.png)
 
 ## Start the app
 
@@ -18,16 +20,18 @@ From the project root on this laptop, run `./build/linux/Kathmandu2071.x86_64`. 
 | Fly down / up / change speed | Q / E / mouse wheel |
 | Orbit around a site / zoom | Drag or A and D / wheel or W and S |
 | Choose a site | Click a model or label, open the map with M, or use [ and ] |
-| History, photograph and sources | I |
+| Stop details and sources | I |
 | Switch dates / compare side by side | B / C, then drag or use the arrow keys |
 | Hide interface / fullscreen | H / F11 |
 | Close a panel / return to the square | Esc / Home |
 
-Walk places you at the selected landmark's street viewpoint. A guided tour continues from the selected site through Dharahara. Use the language button for Nepali. Settings includes time of day, dry or monsoon appearance, graphics quality, labels and credits.
+Press **M** for the map. Choose a landmark on the left to orbit it, or a walk on the right to start at street level in Ratna Park, Tundikhel, Indra Chowk, Asan or Thamel. The blue dot marks the camera. Use **G** at Rani Pokhari to stand on the bridge or at Sundhara to look down into the stepped courtyard. The 19-stop tour starts at the selected destination and ends in Thamel.
+
+Use the language button for Nepali. Settings includes time of day, dry or monsoon appearance, graphics quality, labels and credits.
 
 ## Historical limits
 
-The 2,241 mapped building records cover only part of the ground that was built up in 2015. Most heights, façades and street details are estimates. Eleven landmarks have separate damage models. Kal Bhairav retains its original appearance because its condition is unverified. Compare the model with the dated photographs in each site panel. See [accuracy notes](docs/ACCURACY_LOG.md), [map coverage](docs/osm.md) and [sources](docs/SOURCES.md).
+The 4,216 mapped building records cover only part of the ground that was built up in 2015. Most heights, façades and street details are estimates. Twelve landmarks show reported damage through May 2015. Kal Bhairav and Sundhara retain their original appearance because their condition is unverified. Compare the model with the dated photographs in each site panel. See [accuracy notes](docs/ACCURACY_LOG.md), [map coverage](docs/osm.md) and [sources](docs/SOURCES.md).
 
 ## Run from source
 
@@ -43,7 +47,7 @@ Use `.tools/godot` in place of `godot` on the development machine. The renderer 
 
 ## Reproduce the map and models
 
-The optional pipeline runs on Python 3.12. Map and terrain fetches cache downloads under data/raw. Keep those local. The included reference logs list 169 distinct photographs. Add `--fetch` to the references check to restore missing reference thumbnails.
+The optional pipeline runs on Python 3.12. Map and terrain fetches cache downloads under data/raw. Keep those local. The included reference logs list 191 distinct downloadable photographs. Two additional Sundhara photographs are linked for research only. Add `--fetch` to the references check to restore missing reference thumbnails.
 
 ```sh
 uv venv --python 3.12
@@ -53,6 +57,7 @@ uv pip install -r scripts/requirements.txt
 .venv/bin/python scripts/references.py
 .venv/bin/python scripts/landmark_models.py
 .venv/bin/python scripts/palace.py
+.venv/bin/python scripts/old_core_models.py
 .venv/bin/python -m unittest discover -s tests -v
 ```
 

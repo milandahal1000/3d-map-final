@@ -26,7 +26,7 @@ var game
 var page := ""
 var labels := {}
 var show_names = true
-var placed := []
+var placed := {}
 var frames = []
 var split := .5
 var frame
@@ -237,11 +237,11 @@ func refresh():
 		button(nav, 5, 8, 36, 50, "‹", game.step_site.bind(-1))
 		button(nav, 247, 8, 36, 50, "›", game.step_site.bind(1))
 		var no = game.SPAWNS.keys().find(game.selected) + 1
-		label(nav, 44, 5, 202, 22, lang("LANDMARK  %02d / 12", "सम्पदा  %02d / 12") % no, 12, GOLD).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label(nav, 44, 5, 202, 22, lang("STOP  %02d / %02d", "गन्तव्य  %02d / %02d") % [no, game.SPAWNS.size()], 12, GOLD).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var jump = button(nav, 41, 26, 206, 34, site_name(game.selected), game.visit.bind(game.selected, true))
 		jump.add_theme_font_size_override("font_size", 15)
 		jump.clip_text = true
-		jump.tooltip_text = lang("View history and photos  [I]", "विवरण र तस्बिर  [I]")
+		jump.tooltip_text = lang("About this stop  [I]", "थप विवरण  [I]")
 		var hint = lang(
 			"WASD  move     ·     Drag  look     ·     Q / E  down / up     ·     Scroll  speed",
 			"WASD  चाल     ·     माउस  दृश्य     ·     Q / E  तल / माथि"
@@ -296,34 +296,40 @@ func refresh():
 	queue_redraw()
 
 
+func map_point(pos):
+	return Vector2(pos.x, pos.z) - game.city.bounds.position
+
+
 func full_map():
 	var base = rect(self, size.x / 2 - 525, 91, 1050, size.y - 189, INK, 12, LINE)
-	label(base, 26, 10, 292, 44, lang("Choose a landmark", "सम्पदा छान्नुहोस्"), 22, PAPER, true)
+	label(base, 25, 10, 275, 40, lang("Landmarks", "सम्पदा"), 22, PAPER, true)
+	label(base, 770, 10, 222, 40, lang("Old city walks", "पुरानो सहरको यात्रा"), 22, PAPER, true)
 	button(base, 994, 8, 40, 38, "×", close)
+	var scale_factor = minf((base.size.y - 62.) / PLAN.get_height(), 423. / PLAN.get_width())
+	var dim = PLAN.get_size() * scale_factor
+	var origin = Vector2(533, base.size.y * .5 - 12) - dim * .5
+	image_rect(base, PLAN, origin.x, origin.y, dim.x, dim.y)
+	var landmarks = game.City.PINS.size()
 	var idx = 0
 	for key in game.SPAWNS:
-		var gap = (base.size.y - 85.) / 12.
+		var walk = key not in game.City.PINS
+		var gap = 45 if walk else (base.size.y - 71.) / landmarks
+		var row = idx - landmarks if walk else idx
 		var t = button(
 			base,
-			18,
-			57 + idx * gap,
-			315,
+			763 if walk else 18,
+			54 + row * gap,
+			268 if walk else 286,
 			gap - 2,
 			"%02d    %s" % [idx + 1, site_name(key)],
 			game.visit.bind(key),
 			key == game.selected
 		)
 		t.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		t.add_theme_constant_override("h_separation", 8)
 		idx += 1
-		t.mouse_entered.connect(highlight.bind(idx))
-	var mh = minf(base.size.y - 65., 540.)
-	var mw = mh * 1440. / 1160.
-	var lx = 350. + (680. - mw) * .5
-	image_rect(base, PLAN, lx, 27, mw, mh)
-	for key in game.SPAWNS:
-		var p = game.city.pins[key]
-		var pt = Vector2(lx, 27) + Vector2(p.x + 400, p.z + 480) * mw / 1440.
+		t.mouse_entered.connect(highlight.bind(key))
+		t.focus_entered.connect(highlight.bind(key))
+		var pt = origin + map_point(game.city.pins[key]) * scale_factor
 		var mark = rect(base, pt.x - 4, pt.y - 4, 8, 8, INK, 4, GOLD)
 		mark.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		mark.tooltip_text = site_name(key)
@@ -332,17 +338,29 @@ func full_map():
 				if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 					game.visit(key)
 		)
-		placed.append(mark)
-	label(base, 352, base.size.y - 36, 671, 25, lang("North up    /    1 April 2015     ·     © OpenStreetMap contributors", "उत्तर माथि     ·     © OpenStreetMap contributors"), 13, MUTE).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	highlight(game.SPAWNS.keys().find(game.selected) + 1)
+		placed[key] = mark
+	var here = origin + map_point(game.camera.position) * scale_factor
+	var dot = rect(base, here.x - 5, here.y - 5, 10, 10, Color("218fe0"), 5, Color.WHITE)
+	dot.mouse_filter = MOUSE_FILTER_IGNORE
+	rect(base, 771, 302, 251, 1, LINE, 0)
+	rect(base, 772, 333, 10, 10, Color("218fe0"), 5, Color.WHITE)
+	label(base, 794, 320, 225, 35, lang("Your viewpoint", "तपाईंको स्थान"), 15)
+	var tips = lang(
+		"Choose a walk to start at street level. Select a landmark to orbit it. Press I for details.",
+		"पैदल हिँड्न गन्तव्य छान्नुहोस्। परिक्रमा गर्न सम्पदा छान्नुहोस्। थप विवरणका लागि I थिच्नुहोस्।"
+	)
+	label(base, 773, 365, 249, 124, tips, 15, MUTE).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label(base, 312, base.size.y - 37, 442, 26, lang("North up    /    1 Apr 2015    ·    © OpenStreetMap contributors", "उत्तर माथि     ·     © OpenStreetMap contributors"), 13, MUTE).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	highlight(game.selected)
 
 
-func highlight(index):
-	for i in 12:
-		var dot = placed[placed.size() - 12 + i]
-		dot.add_theme_stylebox_override("panel", style(Color("f35426") if i == index - 1 else INK, 6, PAPER))
+func highlight(selected):
+	for key in placed:
+		var dot = placed[key]
+		dot.add_theme_stylebox_override("panel", style(Color("ee5526") if key == selected else INK, 6, PAPER))
 		dot.pivot_offset = Vector2(4, 4)
-		dot.scale = Vector2.ONE * (1.9 if i == index - 1 else 1.)
+		dot.scale = Vector2.ONE * (1.9 if key == selected else 1.)
+		dot.z_index = 1 if key == selected else 0
 
 
 func settings():
@@ -392,7 +410,7 @@ func settings():
 		Color("354443")
 	)
 	var tips = lang(
-		"B    Compare dates       H    Hide interface\nI     Site history               M    Map\n[  ]  Previous / next     Home    Start view\nF11   Fullscreen           Esc    Back",
+		"B    Compare dates       H    Hide interface\nI     About this stop               M    Map\n[  ]  Previous / next     Home    Start view\nF11   Fullscreen           Esc    Back",
 		"B   तुलना     H   मेनु लुकाउनुहोस्\nI    सम्पदा     M   नक्सा\n[  ]   अघि / पछि     Home   सुरुको दृश्य\nF11   पूर्ण स्क्रिन     Esc    फर्कनुहोस्"
 	)
 	label(frame, 24, 329, 347, 124, tips, 15, MUTE)
@@ -451,40 +469,60 @@ func link(title, url):
 func information():
 	var site = game.sites[game.selected]
 	label(frame, 20, 11, 313, 37, site_name(game.selected), 21, PAPER, true)
-	var grade = site.accuracy if game.selected in game.city.models else "D"
-	if game.city.after and site.accuracy_after:
-		grade = site.accuracy_after
-	var status = STATUS[site.damage_2015][int(game.nepali)]
-	label(frame, 21, 49, 345, 23, lang("Accuracy ", "शुद्धता ") + grade + "    /    " + status, 14, GOLD)
-	rect(frame, 21, 83, 345, 172, Color("101918"))
-	image_rect(frame, load("res://photos/" + site.id + ".jpg"), 21, 83, 345, 172)
 	var text = article(268, frame.size.y - 342)
-	var photo = site.photo
 	var detail = description() + "\n\n"
-	if site.built:
-		detail += str(site.built) + "  "
-	if site.built_by:
-		detail += str(site.built_by)
-	if site.built or site.built_by:
-		detail += "\n\n"
-	if game.city.after and game.city.models.get(game.selected, []).size() < 2:
+	if "target" in site:
+		label(
+			frame,
+			21,
+			49,
+			345,
+			23,
+			lang("Old city walk  /  Estimated scenery", "पुरानो सहर  /  अनुमानित दृश्य"),
+			14,
+			GOLD
+		)
+		var detail_map = AtlasTexture.new()
+		detail_map.atlas = PLAN
+		var center = map_point(game.city.pins[game.selected])
+		detail_map.region = Rect2(center - Vector2(172, 86), Vector2(345, 172))
+		image_rect(frame, detail_map, 21, 83, 345, 172)
+		rect(frame, 188, 164, 10, 10, Color("ee5526"), 5, INK)
 		detail += (
-			lang(
-				"The original model remains visible. Damage geometry is unavailable.",
-				"क्षतिको छुट्टै नमुना उपलब्ध छैन।"
+			link("© OpenStreetMap contributors", "https://www.openstreetmap.org/" + site.osm_id + "/history") + "\n"
+		)
+	else:
+		var grade = site.accuracy if game.selected in game.city.models else "D"
+		if game.city.after and site.accuracy_after:
+			grade = site.accuracy_after
+		var status = STATUS[site.damage_2015][int(game.nepali)]
+		label(frame, 21, 49, 345, 23, lang("Accuracy ", "शुद्धता ") + grade + "    /    " + status, 14, GOLD)
+		rect(frame, 21, 83, 345, 172, Color("101918"))
+		image_rect(frame, load("res://photos/" + site.id + ".jpg"), 21, 83, 345, 172)
+		var photo = site.photo
+		if site.built:
+			detail += str(site.built) + "  "
+		if site.built_by:
+			detail += str(site.built_by)
+		if site.built or site.built_by:
+			detail += "\n\n"
+		if game.city.after and game.city.models.get(game.selected, []).size() < 2:
+			detail += (
+				lang(
+					"The original model remains visible. Damage geometry is unavailable.",
+					"क्षतिको छुट्टै नमुना उपलब्ध छैन।"
+				)
+				+ "\n\n"
 			)
+		detail += (
+			link(photo.author, photo.url)
+			+ "  ·  "
+			+ photo.date
+			+ "\n"
+			+ link(photo.license, photo.license_url)
 			+ "\n\n"
 		)
-	detail += (
-		link(photo.author, photo.url)
-		+ "  ·  "
-		+ photo.date
-		+ "\n"
-		+ link(photo.license, photo.license_url)
-		+ "\n\n"
-		+ lang("Sources", "स्रोत")
-		+ "\n"
-	)
+	detail += lang("Sources", "स्रोत") + "\n"
 	for source in site.sources:
 		detail += link(source.title, source.url) + "\n"
 	text.text = detail
@@ -543,8 +581,8 @@ func _process(_delta):
 	var total = 0
 	for key in order:
 		var item = labels[key]
-		var height = game.City.PINS[key][3]
-		if game.city.after and game.sites[key].damage_2015 == "collapsed":
+		var height = game.City.PINS[key][3] if key in game.City.PINS else 10.
+		if game.city.after and game.sites[key].get("damage_2015") == "collapsed":
 			height = 11. if key == "dharahara" else 2.
 		var world = game.city.pins[key] + Vector3.UP * (height + 1.6)
 		var dist = world.distance_to(game.camera.position)
@@ -592,7 +630,7 @@ func _draw():
 	var center = Vector2(104, size.y - 119)
 	draw_circle(center, 81., PANEL, true, -1., true)
 	var pos = game.camera.position
-	var origin = Vector2(pos.x + 400, pos.z + 480)
+	var origin = map_point(pos)
 	var pts = PackedVector2Array()
 	var tex = PackedVector2Array()
 	for i in 80:

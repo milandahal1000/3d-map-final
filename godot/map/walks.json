@@ -1,0 +1,52 @@
+[
+  {
+    "id": "ratna_park",
+    "name_en": "Ratna Park",
+    "name_ne": "रत्नपार्क",
+    "osm_id": "way/28523872",
+    "target": [847.57, -263.35],
+    "description_en": "Follow the curving paths south of Rani Pokhari. The park was closed for renovation in April 2015. This walk shows the mapped paths with estimated planting.",
+    "description_ne": "रानीपोखरीको दक्षिणमा रत्नपार्कका घुमाउरा बाटा छन्। २०७१ चैतमा मर्मतका लागि पार्क बन्द थियो। यहाँ बाटा नक्साअनुसार र रुखहरू अनुमानका आधारमा राखिएका छन्।",
+    "sources": [{"title":"The Kathmandu Post • Park reopening", "url":"https://kathmandupost.com/editorial/2015/08/11/space-and-the-city"}]
+  },
+  {
+    "id": "tundikhel",
+    "name_en": "Tundikhel",
+    "name_ne": "टुँडिखेल",
+    "osm_id": "way/184884797",
+    "target": [777, 339],
+    "description_en": "Look west across the open ground towards Dharahara. The 2015 map divides the field in two. The northern part is marked for military use.",
+    "description_ne": "खुला चौरबाट पश्चिमतिर धरहरा देखिन्छ। सन् २०१५ को नक्सामा चौर दुई भागमा बाँडिएको छ। उत्तरी भागलाई सैनिक क्षेत्र जनाइएको छ।",
+    "sources": [{"title":"OpenStreetMap • Northern field", "url":"https://www.openstreetmap.org/way/81148059/history"}]
+  },
+  {
+    "id": "indra_chowk",
+    "name_en": "Indra Chowk",
+    "name_ne": "इन्द्रचोक",
+    "osm_id": "node/1803523644",
+    "target": [287.5, -235],
+    "description_en": "Face the Akash Bhairab shrine, then turn around for Pote Bazar. The stalls suggest the bead and textile trade at this junction.",
+    "description_ne": "आकाशभैरव मन्दिरतिर फर्केर हेर्नुहोस्। पछिल्तिर पोते बजार छ। यहाँका पसलले चोकको पोते र कपडाको व्यापार झल्काउँछन्।",
+    "sources": [{"title":"Nepali Times • February 2001, p. 16", "url":"https://himalaya.socanth.cam.ac.uk/collections/journals/nepalitimes/pdf/Nepali_Times_029.pdf#page=16"}]
+  },
+  {
+    "id": "asan",
+    "name_en": "Asan",
+    "name_ne": "असन",
+    "osm_id": "node/31019262",
+    "target": [573.5, -389.8],
+    "description_en": "The market lanes converge near the Annapurna and Ganesh shrines. Head southwest along Yogbir Singh Marg to reach Indra Chowk.",
+    "description_ne": "अन्नपूर्ण र गणेश मन्दिरनजिक असनका गल्लीहरू भेटिन्छन्। योगवीरसिंह मार्ग हुँदै दक्षिणपश्चिम लागेपछि इन्द्रचोक पुगिन्छ।",
+    "sources": [{"title":"OpenStreetMap • Marketplace", "url":"https://www.openstreetmap.org/way/326105495/history"}]
+  },
+  {
+    "id": "thamel",
+    "name_en": "Thamel edge",
+    "name_ne": "ठमेलको छेउ",
+    "osm_id": "node/724167289",
+    "target": [486, -1131],
+    "description_en": "Look south from Tridevi Sadak down the street past the rickshaw stand. The lane leads towards Thahity and the markets of the old city.",
+    "description_ne": "त्रिदेवी सडकबाट दक्षिणतिर हेर्दा रिक्सा स्ट्यान्ड देखिन्छ। यही बाटोबाट ठहिटी हुँदै पुरानो सहरका बजारतिर जान सकिन्छ।",
+    "sources": [{"title":"OpenStreetMap • Rickshaw stand", "url":"https://www.openstreetmap.org/node/1349664592/history"}]
+  }
+]

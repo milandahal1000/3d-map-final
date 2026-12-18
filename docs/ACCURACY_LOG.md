@@ -1,6 +1,6 @@
 # What the reconstruction shows
 
-The city is a full-scale model of approximately 1.53 km², running from the old royal square towards Sundhara. The **before** map uses 1 April 2015 at 00:00 UTC. **After** combines documented outcomes of the 25 April earthquake and aftershocks through May. It does not represent a single day.
+The city is a full-scale model of approximately 2.97 km², from Sundhara and Tundikhel to the edge of Thamel. The **before** map uses 1 April 2015 at 00:00 UTC. **After** combines documented outcomes of the 25 April earthquake and aftershocks through May. It does not represent a single day.
 
 ## Confidence
 
@@ -20,13 +20,19 @@ A means measured geometry, B uses photo-based estimates, C shows the general for
 | Taleju | B | Approximate 40 m terraced base centred on the inner temple outline. The 36.6 m study loses its pinnacle in the May aftershock. |
 | Jagannath | B | Two roofs and a raised base. The damage view uses temporary supports to illustrate the need for structural repairs. |
 | Kal Bhairav | C | A dated photograph covers the front of the shrine. Relief depth is missing. Damage is unverified, so both dates use the same model. |
+| Rani Pokhari | B | A 12 m domed temple sits on a stepped island. The arched bridge follows the mapped line. The 21 spans, 2.65 m water drop and bank railings are estimates. |
+| Sundhara | B | The 26 m square opening, 4.4 m depth and positions of the two outer spouts are estimates. The damp courtyard shows standing water. The flow on 1 April and earthquake damage are unverified. |
+
+The draft lists the island temple as collapsed. [Janak Bhatta’s 29 April photo](https://commons.wikimedia.org/wiki/File:Ranipokhari1.jpg) shows the dome and columns standing above broken walls. The damage model retains them and shows estimated wall loss on the southwest side. The shape and quantity of fallen masonry are illustrative. The two new cards omit construction years because the sites and the structures visible in 2015 have different histories.
 
 The app links to individual records, photo credits and reports. The supplied landmark JSON contains those URLs and the model assignments.
 
 ## Limits of the map
 
-- Early OSM coverage leaves gaps, especially in the central and southern blocks. Open areas may have held buildings. Of 2,241 retained building records, 2,166 use height fallbacks. Several records describe parts of one site. Ordinary buildings keep the same geometry for both dates because individual damage is unverified.
-- Terrain is a smoothed surface model. The 10 m grid interpolates 30 m elevation data. The linked plazas and tower forecourt were levelled. Tree placement, wires, finishes, windows, road edges and shop fronts are mostly estimates. The four mapped trees are supplemented by procedural vegetation.
-- The northern boundary cuts through Rani Pokhari. Water and road surfaces are painted onto the terrain. The monsoon setting changes light, haze, dampness and water appearance. It does not model rainfall runoff or river hydraulics. The wider terrain supplies a horizon without city blocks.
-- Walking uses conservative exterior footprints at both dates. Plinths and ruins remain obstacles. Furniture, wires and trees are decorative. Visitors cannot enter buildings. Orbits can pass through adjacent architecture at close range.
+- Early OSM coverage leaves gaps, especially in the central and southern blocks. Open areas may have held buildings. Of 4,216 retained building records, 4,028 use height fallbacks. Several records describe parts of one site. Ordinary buildings keep the same geometry for both dates because individual damage is unverified.
+- Terrain is a smoothed surface model. The 10 m grid interpolates 30 m elevation data. The linked plazas, market sites, Tundikhel, tower forecourt and water surfaces were levelled. Tree placement, wires, finishes, windows, road edges and shop fronts are mostly estimates. The six mapped trees are supplemented by procedural vegetation.
+- Rani Pokhari has a recessed water surface. The other ponds and roads use painted terrain masks. The monsoon setting changes light, haze, dampness and water appearance. It does not model rainfall runoff or river hydraulics. The wider terrain supplies a horizon without city blocks.
+- The street walks use illustrative scenery. Market stalls, textiles, the rickshaw and street shrines are estimates. The Annapurna base is shifted about 2.4 m from its node to clear Siddhidas Marga. The estimated 37 m Ghantaghar backdrop has fixed clock hands. None of these street details has a separate damage model.
+- Ratna Park was [closed for renovation](https://kathmandupost.com/editorial/2015/08/11/space-and-the-city) at the snapshot date. The paths are mapped, the planting is illustrative, and the walk does not simulate construction or access rules. Part of Tundikhel was marked for military use.
+- Walking uses conservative exterior footprints at both dates. Plinths, ruins and the Sundhara pit remain obstacles. The west bridge crosses the pond up to the temple steps. Furniture, wires and trees are decorative. Visitors cannot enter buildings. Orbits can pass through adjacent architecture at close range.
 - The app uses a stylized real-time presentation. Repeated timber details do not reproduce historical carvings. No modern reconstruction layer, architectural survey or on-site verification is included.

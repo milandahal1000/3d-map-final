@@ -27,6 +27,22 @@ def check_site(site, session):
     urls = {row["url"] for row in rows}
     if len(rows) != len(urls) or len(urls) != site["photo_count"] or len(urls) < 10:
         raise ValueError(f"Check distinct photo count for {folder.name}")
+    # Setting views help placement. Only direct views count toward the modelling minimum.
+    direct = {row["url"] for row in rows if not row.get("view", "").startswith("setting")}
+    for source in site["sources"]:
+        if source["type"] != "photo":
+            continue
+        taken = source["date"]
+        if (
+            not source["author"]
+            or not source["license"]
+            or not source["url"].startswith("https://")
+            or date.fromisoformat(taken + "-01" if len(taken) == 7 else taken) >= date(2015, 4, 1)
+        ):
+            raise ValueError(f"Check linked photograph for {folder.name}")
+        direct.add(source["url"])
+    if len(direct) < 10:
+        raise ValueError(f"Too few direct reference photographs for {folder.name}")
     cover = ROOT / "godot/photos" / (folder.name + ".jpg")
     check_image(cover.read_bytes())
     if not any(site["photo"].items() <= row.items() for row in rows):
@@ -69,9 +85,11 @@ if __name__ == "__main__":
     fetch = parser.parse_args().fetch
     if sites != json.loads((ROOT / "godot/map/landmarks.json").read_text(encoding="utf-8")):
         raise ValueError("Rebuild the map to update the app's landmark records")
-    if len(sites) != 12 or len({site["id"] for site in sites}) != 12:
-        raise ValueError("Expected all 12 Phase 1 landmarks")
+    if len(sites) != 14 or len({site["id"] for site in sites}) != len(sites):
+        raise ValueError("Expected all 14 landmarks through Phase 2")
     with requests.Session() as http:
         http.headers["User-Agent"] = "Kathmandu2071/0.1 (+https://github.com/milandahal1000/3d-map-final)"
         urls = set().union(*(check_site(site, http if fetch else None) for site in sites))
-    print(f"{len(sites)} landmarks, {len(urls)} distinct source photographs, 12 credited panels")
+    print(
+        f"{len(sites)} landmarks, {len(urls)} distinct downloadable photographs, {len(sites)} credited panels"
+    )

@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CFG = yaml.safe_load((ROOT / "scripts/config.yaml").read_text())
 DATE = CFG["snapshot_date"]
 WEST, SOUTH, EAST, NORTH = CFG["bbox_wgs84"]
-RAW = ROOT / f"data/raw/osm-{DATE[:10]}.json"
+RAW = ROOT / f"data/raw/osm-{DATE[:10]}-{WEST}-{SOUTH}-{EAST}-{NORTH}.json"
 OUTPUT = ROOT / "data/processed/osm.json"
 PROJECT = Transformer.from_crs(CFG["crs_source"], CFG["crs_work"], always_xy=True)
 X0, Y0 = PROJECT.transform(*CFG["origin_wgs84"])
@@ -171,6 +171,10 @@ def number(value):
         pass
 
 
+# Approximate the smaller house fronts along Indra Chowk, Ason and Thahity.
+MARKET_ROUTE = LineString([(140, 145), (296, 232), (563, 392), (456, 642), (426, 715)])
+
+
 def building_class(tags, shape):
     kind = tags.get("building")
     if tags.get("man_made") == "tower" or kind == "tower":
@@ -191,6 +195,8 @@ def building_class(tags, shape):
     if "concrete" in structure or kind in ("school", "hospital", "office", "commercial"):
         return "rcc_modern"
     if "brick" in structure or shape.distance(Point(0, 0)) < 225:
+        return "newari_traditional"
+    if kind == "yes" and "name" not in tags and shape.area < 180 and shape.distance(MARKET_ROUTE) < 50:
         return "newari_traditional"
     return "rcc_modern"
 
@@ -280,7 +286,7 @@ def prepare_buildings(records, shapes, roads):
 
 def project(elements):
     ways = {obj["id"]: obj for obj in elements if obj["type"] == "way"}
-    # The five multipolygons in this snapshot each have one closed outer way.
+    # The multipolygons in this snapshot each have one closed outer way.
     relations = {}
     for obj in elements:
         if obj["type"] == "relation":

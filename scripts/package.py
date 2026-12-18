@@ -19,6 +19,8 @@ def package(system, extension):
     paths = [player, pack]
     for file in [
         "data/processed/osm.json",
+        "scripts/config.yaml",
+        "godot/map/walks.json",
         "data/landmarks/landmarks.json",
         "docs/osm.md",
         "docs/SOURCES.md",
@@ -30,7 +32,8 @@ def package(system, extension):
         target = folder / Path(file).name
         if file.endswith(".md"):
             text = (ROOT / file).read_text(encoding="utf-8")
-            text = text.replace("../data/processed/", "").replace("../data/landmarks/", "")
+            for prefix in ("../data/processed/", "../data/landmarks/", "../scripts/", "../godot/map/"):
+                text = text.replace(prefix, "")
             target.write_text(text, encoding="utf-8")
         else:
             shutil.copyfile(ROOT / file, target)

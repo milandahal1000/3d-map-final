@@ -19,7 +19,14 @@ const SPAWNS = {
 	"basantapur_tower": [96, 33, 13],
 	"gaddi_baithak": [25, 29, 6],
 	"kumari_ghar": [-5, -9, 5],
-	"dharahara": [472, 341, 26]
+	"dharahara": [472, 341, 26],
+	"sundhara": [578, 357.8, -2.8],
+	"rani_pokhari": [848, -427.68, 4.2],
+	"ratna_park": [859.34, -285.15, 1.6],
+	"tundikhel": [895, 317, 18],
+	"indra_chowk": [299.6, -232.5, 3.7],
+	"asan": [561.25, -392.1, 4.7],
+	"thamel": [490.29, -1154.43, 2.8]
 }
 var walker = CharacterBody3D.new()
 var hud = Hud.new()
@@ -77,6 +84,11 @@ func _ready():
 	camera.look_at(Vector3(-51, 8, -31))
 	for item in JSON.parse_string(FileAccess.get_file_as_string("res://map/landmarks.json")):
 		sites[item.id] = item
+	for item in JSON.parse_string(FileAccess.get_file_as_string("res://map/walks.json")):
+		sites[item.id] = item
+		var x = item.target[0]
+		var z = item.target[1]
+		city.pins[item.id] = Vector3(x, city.height_at(x, z), z)
 	var collision = CollisionShape3D.new()
 	collision.shape = CapsuleShape3D.new()
 	collision.shape.radius = .32
@@ -148,15 +160,32 @@ func switch_mode(next):
 			target = Vector3(25, 6, -6)
 		camera.look_at(target)
 	if next == "orbit" or next == "tour":
-		var h = City.PINS[selected][3]
+		var h = City.PINS[selected][3] if selected in City.PINS else 10.
 		radius = clampf(h * 1.94, 28., 122.)
 		radius = (
-			{"kal_bhairav": 11., "gaddi_baithak": 58., "hanuman_dhoka": 157., "kumari_ghar": 39., "jagannath": 33.}
+			{
+				"kal_bhairav": 11.,
+				"gaddi_baithak": 58.,
+				"hanuman_dhoka": 157.,
+				"kumari_ghar": 39.,
+				"jagannath": 33.,
+				"rani_pokhari": 34.,
+				"sundhara": 26.,
+				"ratna_park": 105.,
+				"tundikhel": 205.,
+				"thamel": 53.
+			}
 			. get(selected, radius)
 		)
 		orbit_angle = (
 			{
 				"dharahara": -1.15,
+				"rani_pokhari": -.78,
+				"sundhara": .28,
+				"tundikhel": 1.37,
+				"thamel": 3.1,
+				"asan": -1.69,
+				"indra_chowk": 1.25,
 				"kal_bhairav": 2.79,
 				"kasthamandap": 1.28,
 				"gaddi_baithak": .11,
@@ -167,7 +196,20 @@ func switch_mode(next):
 			. get(selected, .59)
 		)
 		elevation = (
-			{"dharahara": .26, "hanuman_dhoka": .78, "kal_bhairav": .24, "kumari_ghar": .43, "gaddi_baithak": .42}
+			{
+				"dharahara": .26,
+				"hanuman_dhoka": .78,
+				"kal_bhairav": .24,
+				"kumari_ghar": .43,
+				"gaddi_baithak": .42,
+				"rani_pokhari": .3,
+				"sundhara": .9,
+				"ratna_park": .94,
+				"tundikhel": .52,
+				"thamel": .81,
+				"asan": .92,
+				"indra_chowk": .9
+			}
 			. get(selected, .48)
 		)
 		tour_time = 0.
@@ -179,7 +221,7 @@ func switch_mode(next):
 
 func visit(key, info = false):
 	selected = key
-	switch_mode("orbit")
+	switch_mode("orbit" if key in City.PINS else "walk")
 	if info:
 		hud.panel("info")
 
@@ -340,14 +382,17 @@ func _physics_process(delta):
 			tour_time += delta
 			orbit_angle += delta * .091
 			if tour_time > 10.:
-				if selected == "dharahara":
+				if selected == SPAWNS.keys().back():
 					switch_mode("orbit")
 				else:
 					step_site(1)
 		else:
 			orbit_angle += move.x * delta
 			radius = clampf(radius * (1. + move.z * delta), 8., 300.)
-		var focus = city.pins[selected] + Vector3.UP * City.PINS[selected][3] * .39
+		var aim = City.PINS[selected][3] * .39 if selected in City.PINS else 2.
+		if selected == "sundhara":
+			aim = -2.2
+		var focus = city.pins[selected] + Vector3.UP * aim
 		var dir = Vector3(sin(orbit_angle) * cos(elevation), sin(elevation), cos(orbit_angle) * cos(elevation))
 		var pos = focus + dir * radius
 		if mode == "tour" and tour_time < 2.8:
@@ -361,8 +406,8 @@ func _physics_process(delta):
 	if mode == "fly":
 		var velocity = (camera.basis.x * move.x + camera.basis.z * move.z + Vector3.UP * move.y).normalized()
 		camera.position += velocity * delta * speed * (3. if boost else 1.)
-		camera.position.x = clampf(camera.position.x, -381., 1025.)
-		camera.position.z = clampf(camera.position.z, -461., 660.)
+		camera.position.x = clampf(camera.position.x, city.extent.position.x, city.extent.end.x)
+		camera.position.z = clampf(camera.position.z, city.extent.position.y, city.extent.end.y)
 		camera.position.y = clampf(
 			camera.position.y, city.height_at(camera.position.x, camera.position.z) + 1., 650.
 		)
@@ -373,7 +418,7 @@ func _physics_process(delta):
 		var old = walker.position
 		walker.move_and_slide()
 		var point = Vector2(walker.position.x, walker.position.z)
-		if not Rect2(-370, -450, 1380, 1095).has_point(point) or city.in_pond(point):
+		if not city.extent.grow(-10).has_point(point) or city.in_pond(point):
 			walker.position = old
 		camera.position = walker.position + Vector3.UP * 1.65
 

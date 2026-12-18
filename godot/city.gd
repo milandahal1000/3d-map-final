@@ -7,7 +7,10 @@ const BRICK = ["a65940", "b66647", "964c39", "b97457", "975842", "b06a50"]
 const RCC = ["dfbe94", "cfa898", "ded1b4", "a9b5ac", "c7bb9d", "bea392", "d5987e", "cfb985", "9aafb1"]
 const WOOD = Color("4d3026")
 const ROOF = Color("994832")
+const RANI = "way/21565774"
 const PINS = {
+	"rani_pokhari": [874.46, 426.61, -2.32, 12., "way/112448570"],
+	"sundhara": [581.4, -342.9, -13.43, 1., "way/70954208"],
 	"dharahara": [522.77, -370.86, -4., 61.88, "way/196249779"],
 	"kasthamandap": [-75.84, 11.65, -11.09, 17.2, "way/183558418"],
 	"maju_dega": [-35.67, 45.75, -17.5, 23.54, "way/183562980"],
@@ -27,7 +30,10 @@ var facade = ShaderMaterial.new()
 var pins := {}
 var models := {}
 var after := false
-var water = PackedVector2Array()
+var water = {}
+var bridge = PackedVector2Array()
+var bounds: Rect2
+var extent: Rect2
 var picks := {}
 var blocks := {}
 var wall_faces := PackedVector3Array()
@@ -38,14 +44,22 @@ var count := 0
 func _ready():
 	var data = JSON.parse_string(FileAccess.get_file_as_string("res://map/city.json"))
 	grid = data.grid
-	for point in data.water[0]:
-		water.append(Vector2(point[0], -point[1]))
+	bounds = Rect2(grid.bounds[0], grid.bounds[1], grid.bounds[2], grid.bounds[3])
+	var limits = grid.extent
+	extent = Rect2(limits[0], -limits[3], limits[2] - limits[0], limits[3] - limits[1])
+	for id in data.water:
+		var ring = PackedVector2Array()
+		for point in data.water[id]:
+			ring.append(Vector2(point[0], -point[1]))
+		water[id] = ring
+	for point in data.bridge:
+		bridge.append(Vector2(point[0], -point[1]))
 	facade.shader = FACADE
 	ground.shader = GROUND
 	ground.set_shader_parameter("cover", preload("res://map/cover.png"))
 	ground.set_shader_parameter("shade", preload("res://map/shade.png"))
 	terrain()
-	var replaced = {}
+	var replaced = {"way/194744621": true}
 	for key in PINS:
 		var p = PINS[key]
 		pins[key] = Vector3(p[0], height_at(p[0], -p[1]), -p[1])
@@ -82,6 +96,8 @@ func _ready():
 		building(b, replaced.has(b.id))
 		count += 1
 	utilities(data.poles)
+	preload("res://markets.gd").build(self)
+	pond_edge()
 	for group in blocks.values():
 		var node = MeshInstance3D.new()
 		node.mesh = group.commit()
@@ -92,6 +108,7 @@ func _ready():
 	# The mapped temple is the tower at the top of the much larger Taleju plinth.
 	obstacle(pins.taleju, Vector3(40., 13., 40.), PINS.taleju[2])
 	obstacle(pins.kal_bhairav, Vector3(5.3, 4., 3.45), PINS.kal_bhairav[2])
+	obstacle(pins.sundhara, Vector3(26., 1., 26.), PINS.sundhara[2])
 	collider(wall_faces)
 	wall_faces.clear()
 	forest(data.trees)
@@ -116,11 +133,45 @@ func pick(camera, screen):
 
 
 func in_pond(pos):
-	# Preserve the bridge to the shrine shown on the 2015 map.
-	if pos.x < 760. or pos.y > -330.:
-		return false
-	var bridge = Geometry2D.get_closest_point_to_segment(pos, Vector2(789.789, -430.04), Vector2(867.558, -427.17))
-	return Geometry2D.is_point_in_polygon(pos, water) and pos.distance_to(bridge) > 1.25
+	for id in water:
+		if Geometry2D.is_point_in_polygon(pos, water[id]):
+			if id != RANI:
+				return true
+			var deck = Geometry2D.get_closest_point_to_segment(pos, bridge[0], bridge[1])
+			return pos.distance_to(deck) > 1.05
+	return false
+
+
+func pond_edge():
+	var ring = water[RANI]
+	var level = pins.rani_pokhari.y
+	select_block(pins.rani_pokhari)
+	for i in range(1, ring.size()):
+		var a = Vector3(ring[i - 1].x, level, ring[i - 1].y)
+		var b = Vector3(ring[i].x, level, ring[i].y)
+		quad(a - Vector3.UP * 2.7, a, b, b - Vector3.UP * 2.7, Color("8a5943"))
+		var out = (b - a).normalized().cross(Vector3.UP) * .4
+		var lip = Vector3.UP * .11
+		quad(a, a + lip, b + lip, b, Color("bbab92"))
+		quad(a + lip, a + out + lip, b + out + lip, b + lip, Color("ded5c4"))
+		# Leave the bridge entrance open in the white railing around the bank.
+		var start = a + out
+		var end = b + out
+		var direction = (b - a).normalized()
+		if ring[i - 1] == bridge[0]:
+			start += direction * 2.
+		if ring[i] == bridge[0]:
+			end -= direction * 2.
+		var plaster = Color("eee7d6")
+		for rise in [.24, .56, .88]:
+			var base = Vector3.UP * rise
+			quad(start + base, start + base + lip, end + base + lip, end + base, plaster)
+		var bays = ceili(start.distance_to(end) / .87)
+		for j in bays + 1:
+			box(start.lerp(end, float(j) / bays) + Vector3.UP * .48, Vector3(.061, .57, .061), plaster)
+		for drop in [.25, 2.17]:
+			var offset = Vector3.DOWN * drop - out * .06
+			quad(a + offset, a + offset + lip, b + offset + lip, b + offset, Color("bfad90"))
 
 
 func height_at(x: float, z: float) -> float:
@@ -163,21 +214,53 @@ func terrain():
 	var width = grid.east.size()
 	var floor_faces = PackedVector3Array()
 	var verts = PackedVector3Array()
+	var openings = []
+	for cut in grid.cuts:
+		var first = cut.rim[0]
+		var last = cut.rim[2]
+		openings.append(Rect2(first[0], first[1], last[0] - first[0], last[1] - first[1]))
 	for j in grid.south.size():
 		for i in width:
 			var x = grid.east[i]
 			var z = grid.south[j]
 			var v = Vector3(x, grid.y[j][i], z)
 			verts.append(v)
-			tool.set_uv(Vector2((x - grid.bounds[0]) / grid.bounds[2], (z - grid.bounds[1]) / grid.bounds[3]))
+			tool.set_uv((Vector2(x, z) - bounds.position) / bounds.size)
+			tool.set_uv2(Vector2.ZERO)
 			tool.add_vertex(v)
 			if i == 0 or j == 0:
 				continue
 			var a = j * width + i
+			var center = Vector2(x, z) - Vector2.ONE * grid.step * .5
+			var cut_out = false
+			for opening in openings:
+				if opening.has_point(center):
+					cut_out = true
+					break
+			var playable = bounds.has_point(center)
 			for index in [a - width - 1, a - width, a - 1, a - 1, a - width, a]:
-				tool.add_index(index)
-				if x >= grid.bounds[0] and x <= 1040 and z >= grid.bounds[1] and z <= 680:
+				if not cut_out:
+					tool.add_index(index)
+				if playable:
 					floor_faces.append(verts[index])
+	# Keep the walking floor at bridge level. Water and pit access are blocked separately.
+	var offset = verts.size()
+	for cut in grid.cuts:
+		var level = height_at(cut.rim[0][0], cut.rim[0][1])
+		for point in cut.rim:
+			tool.set_uv((Vector2(point[0], point[1]) - bounds.position) / bounds.size)
+			tool.set_uv2(Vector2.ZERO)
+			tool.add_vertex(Vector3(point[0], level, point[1]))
+		for index in cut.faces:
+			tool.add_index(offset + int(index))
+		offset += cut.rim.size()
+		if cut.site == "rani_pokhari":
+			for point in cut.rim.slice(0, 4):
+				tool.set_uv2(Vector2.ONE)
+				tool.add_vertex(Vector3(point[0], level - 2.65, point[1]))
+			for index in [0, 1, 3, 3, 1, 2]:
+				tool.add_index(offset + index)
+			offset += 4
 	tool.generate_normals()
 	var node = MeshInstance3D.new()
 	node.mesh = tool.commit()
@@ -310,6 +393,8 @@ func building(b: Dictionary, replaced: bool):
 				WOOD if wood else tint.darkened(.25)
 			)
 	if replaced:
+		if b.id == "way/194744621":
+			preload("res://clock_tower.gd").build(self, pivot + Vector3.UP * low)
 		return
 	var roof_color = ROOF.lightened((seed_id % 8) * .032) if wood else tint.darkened(.19)
 	var cap = ridge
@@ -354,45 +439,52 @@ func building(b: Dictionary, replaced: bool):
 
 
 func forest(points: Array):
-	# Shared meshes keep the entire canopy to a few draw calls.
+	# Cull by district and keep the six smaller leaf clusters only on nearby trees.
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 2071
+	var groups = {}
+	for p in points:
+		var tile = Vector2i(floor(p[0] / 175.), floor(p[1] / 175.))
+		if not tile in groups:
+			groups[tile] = []
+		var color = Color("9264a6") if rng.randf() < .09 else Color("526835").lerp(Color("899749"), rng.randf())
+		groups[tile].append([Vector3(p[0], height_at(p[0], -p[1]), -p[1]), p[2], color])
 	var leaves = SphereMesh.new()
 	leaves.radial_segments = 7
 	leaves.rings = 3
 	var trunk = CylinderMesh.new()
 	trunk.radial_segments = 6
 	trunk.rings = 1
-	for part in 2:
-		var node = MultiMeshInstance3D.new()
-		var mm = MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = true
-		mm.mesh = leaves if part else trunk
-		var copies = 7 if part else 1
-		mm.instance_count = points.size() * copies
-		var mat = StandardMaterial3D.new()
-		mat.vertex_color_use_as_albedo = true
-		node.material_override = mat
-		var i = 0
-		for p in points:
-			var h = p[2]
-			var pos = Vector3(p[0], height_at(p[0], -p[1]), -p[1])
-			var color = Color("9264a6") if rng.randf() < .09 else Color("526835").lerp(Color("899749"), rng.randf())
-			for j in copies:
-				var offset = Vector3.UP * .30
-				var size = Vector3(.043, .34, .043)
-				if part:
-					var angle = j * TAU / 6.
-					offset = (
-						Vector3(cos(angle) * .174, rng.randf_range(.53, .72), sin(angle) * .174)
-						if j
-						else Vector3.UP * .78
-					)
-					size = Vector3(.396, rng.randf_range(.158, .26), .387)
-				var basis = Basis.IDENTITY.scaled(size * h).rotated(Vector3.UP, rng.randf() * TAU)
-				mm.set_instance_transform(i, Transform3D(basis, pos + offset * h))
-				mm.set_instance_color(i, color.lightened(rng.randf() * .084) if part else Color("594333"))
-				i += 1
-		node.multimesh = mm
-		add_child(node)
+	var mat = StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	for group in groups.values():
+		for part in 3:
+			var node = MultiMeshInstance3D.new()
+			var mm = MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_colors = true
+			mm.mesh = leaves if part else trunk
+			var copies = 6 if part == 2 else 1
+			mm.instance_count = group.size() * copies
+			node.visibility_range_end = 280. if part == 2 else 1050.
+			node.material_override = mat
+			var i = 0
+			for p in group:
+				var pos = p[0]
+				var h = p[1]
+				for j in copies:
+					var offset = Vector3.UP * .30
+					var size = Vector3(.043, .34, .043)
+					if part == 1:
+						offset = Vector3.UP * .69
+						size = Vector3(.456, .307, .45)
+					elif part == 2:
+						var angle = j * TAU / 6.
+						offset = Vector3(cos(angle) * .174, rng.randf_range(.53, .72), sin(angle) * .174)
+						size = Vector3(.396, rng.randf_range(.158, .26), .387)
+					var basis = Basis.IDENTITY.scaled(size * h).rotated(Vector3.UP, rng.randf() * TAU)
+					mm.set_instance_transform(i, Transform3D(basis, pos + offset * h))
+					mm.set_instance_color(i, p[2].lightened(rng.randf() * .084) if part else Color("594333"))
+					i += 1
+			node.multimesh = mm
+			add_child(node)

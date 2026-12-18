@@ -582,5 +582,118 @@
     "model_before": "models/kal_bhairav.glb",
     "model_after": null,
     "accuracy_after": null
+  },
+  {
+    "id": "sundhara",
+    "name_en": "Sundhara",
+    "name_ne": "सुन्धारा",
+    "type": "water_spout",
+    "osm_id": "way/70954208",
+    "lat": 27.7008777,
+    "lon": 85.3125422,
+    "built": null,
+    "built_by": null,
+    "height_m": null,
+    "damage_2015": "unknown",
+    "description_en": "Steps lead down to the five spouts of Sundhara beside Dharahara. The golden spout gave this neighbourhood its name.",
+    "description_ne": "धरहराछेउका सिँढी ओर्लेपछि सुन्धाराका पाँचवटा धारा भेटिन्छन्। यहीँको सुनको धाराबाट यस ठाउँको नाम सुन्धारा रह्यो।",
+    "photo_count": 10,
+    "photo": {
+      "title": "Sundhara KTM.jpg",
+      "author": "Krish Dulal",
+      "date": "2013-10-12",
+      "license": "CC BY-SA 3.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Sundhara_KTM.jpg",
+      "view": "spouts"
+    },
+    "sources": [
+      {
+        "type": "reference",
+        "title": "Onlinekhabar • The golden spout",
+        "url": "https://english.onlinekhabar.com/sundhara-once-the-celebrated-monument-the-golden-spout-is-shrouded-in-apathy.html"
+      },
+      {
+        "type": "reference",
+        "title": "Republica • Stone spouts in Kathmandu",
+        "url": "https://myrepublica.nagariknetwork.com/index.php/news/stone-water-spouts-in-capital-going-dry-1"
+      },
+      {
+        "type": "photo",
+        "title": "Deejay2005 • 2005 view (link only)",
+        "url": "https://www.flickr.com/photos/randomexpressions/37566220/",
+        "author": "Deejay2005",
+        "date": "2005-08-27",
+        "license": "CC BY-NC-ND 2.0",
+        "license_url": "https://creativecommons.org/licenses/by-nc-nd/2.0/"
+      },
+      {
+        "type": "photo",
+        "title": "Daniel Biays • 1977 view (link only)",
+        "url": "https://www.flickr.com/photos/76336014@N05/53315463606/",
+        "author": "Daniel Biays",
+        "date": "1977-10",
+        "license": "All rights reserved"
+      },
+      {
+        "type": "map",
+        "title": "© OpenStreetMap contributors • 2015-04-01",
+        "url": "https://www.openstreetmap.org/way/70954208"
+      }
+    ],
+    "accuracy": "B",
+    "model_before": "models/sundhara.glb",
+    "model_after": null,
+    "accuracy_after": null
+  },
+  {
+    "id": "rani_pokhari",
+    "name_en": "Rani Pokhari",
+    "name_ne": "रानीपोखरी",
+    "type": "pond",
+    "osm_id": "way/112448570",
+    "lat": 27.7078578,
+    "lon": 85.3154066,
+    "built": null,
+    "built_by": null,
+    "height_m": null,
+    "damage_2015": "major",
+    "description_en": "A bridge crosses the pond to Balgopaleshwor Temple. The April earthquake damaged its walls. A photo from 29 April shows the dome still standing.",
+    "description_ne": "रानीपोखरीको बीचमा रहेको बालगोपालेश्वर मन्दिरसम्म पुग्न पुल छ। भूकम्पले मन्दिरका भित्ता भत्काए पनि वैशाख १६ को तस्बिरमा गुम्बज ठडिएकै देखिन्छ।",
+    "photo_count": 12,
+    "photo": {
+      "title": "Rani-Pokhari.jpg",
+      "author": "Solundir",
+      "date": "2013-10-07",
+      "license": "CC BY-SA 3.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Rani-Pokhari.jpg"
+    },
+    "sources": [
+      {
+        "type": "reference",
+        "title": "The Kathmandu Post • Balgopaleshwor restoration",
+        "url": "https://kathmandupost.com/valley/2016/10/22/doa-takes-over-balgopaleshwor-restoration-project"
+      },
+      {
+        "type": "reference",
+        "title": "Janak Bhatta • 29 April 2015",
+        "url": "https://commons.wikimedia.org/wiki/File:Ranipokhari1.jpg"
+      },
+      {
+        "type": "reference",
+        "title": "Nirajan pant • 27 April 2015",
+        "url": "https://commons.wikimedia.org/wiki/File:Earthquake_affected_temple_at_Ranipokhari.jpg"
+      },
+      {
+        "type": "map",
+        "title": "© OpenStreetMap contributors • 2015-04-01",
+        "url": "https://www.openstreetmap.org/way/112448570"
+      }
+    ],
+    "accuracy": "B",
+    "model_before": "models/rani_pokhari.glb",
+    "model_after": "models/rani_pokhari_after.glb",
+    "accuracy_after": "C"
   }
 ]

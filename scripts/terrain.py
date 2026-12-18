@@ -8,11 +8,12 @@ import mapbox_earcut
 import numpy as np
 import rasterio
 import requests
-from osm import CFG, OUTPUT, PROJECT, ROOT, X0, Y0, save
+from osm import BOUNDS, CFG, OUTPUT, PROJECT, ROOT, X0, Y0, save
 from PIL import Image, ImageDraw, ImageFilter
 from rasterio.warp import Resampling, reproject
 from scipy.ndimage import gaussian_filter, map_coordinates
-from shapely import LineString, Point, Polygon, STRtree, contains_xy
+from shapely import LineString, Point, Polygon, STRtree, box, contains_xy
+from shapely.affinity import rotate
 
 TILE = "Copernicus_DSM_COG_10_N27_00_E085_00_DEM"
 URL = f"https://copernicus-dem-30m.s3.amazonaws.com/{TILE}/{TILE}.tif"
@@ -20,7 +21,7 @@ DIGEST = "5a0ec09cda62bcacfccacae0724e6493bee8f3f6fe11fb0ef47ccf3fa3716194"
 MAP = ROOT / "godot/map"
 STEP = CFG["terrain_resolution_m"]
 # East and south offsets. Keep (0,0) exactly on a sample in both grids.
-LEFT, TOP, WIDTH, DEPTH = -400, -480, 1440, 1160
+LEFT, TOP, WIDTH, DEPTH = -400, -1280, 1740, 2000
 SIZE = 1025
 CX, CZ = LEFT + WIDTH // 2, TOP + DEPTH // 2
 DEM = ROOT / "data/raw/dem.tif"
@@ -49,6 +50,19 @@ def shape(row):
     return Polygon(row["outer"], row["holes"])
 
 
+def openings(sites):
+    # Remove complete grid cells, then triangulate the level rim right up to each surveyed or modelled edge.
+    pit = rotate(box(568.4, -355.9, 594.4, -329.9), -13.43)
+    for name, outline in [("sundhara", pit), ("rani_pokhari", sites["way/21565774"])]:
+        x1, y1, x2, y2 = outline.bounds
+        left, top = np.floor([x1 / STEP, -y2 / STEP]) * STEP
+        right, bottom = np.ceil([x2 / STEP, -y1 / STEP]) * STEP
+        rim = [[left, top], [right, top], [right, bottom], [left, bottom]]
+        rim += [[x, -n] for x, n in list(outline.exterior.coords)[:-1]]
+        indices = mapbox_earcut.triangulate_float64(np.array(rim), np.array([4, len(rim)], "uint32"))
+        yield {"site": name, "rim": rim, "faces": indices.tolist()}
+
+
 def terrain(areas):
     with rasterio.open(DEM) as src:
         dem = np.empty((SIZE, SIZE), np.float32)
@@ -67,9 +81,14 @@ def terrain(areas):
         v, u = np.indices(dem.shape)
         x = CX + (u - SIZE // 2) * STEP
         z = CZ + (v - SIZE // 2) * STEP
+        sites = {a["id"]: shape(a) for a in areas}
         for region in [
             Polygon([(-104, -39), (143, -53), (172, 118), (52, 153), (-114, 59)]),
             Point(523, -371).buffer(24),
+            sites["way/70954208"].buffer(7),  # Sundhara steps
+            sites["way/136526480"].union(sites["way/246827162"]).convex_hull,  # Indra Chowk
+            sites["way/326105495"],  # Asan
+            sites["way/81148059"].union(sites["way/184884797"]),  # Both halves of Tundikhel
             *(
                 shape(a)
                 for a in areas
@@ -82,6 +101,11 @@ def terrain(areas):
             if mask.any():
                 weight = gaussian_filter(contains_xy(region.buffer(20), x, -z).astype("f"), 1.25)
                 dem += (np.median(dem[mask]) - dem) * np.minimum(1, weight * 1.1)
+        cuts = list(openings(sites))
+        for cut in cuts:
+            (x1, z1), _, (x2, z2), _ = cut["rim"][:4]
+            patch = (x >= x1) & (x <= x2) & (z >= z1) & (z <= z2)
+            dem[patch] = np.median(dem[patch])
         assert 1200 < dem.min() and dem.max() < 2800
         lo, hi = float(dem.min()), float(dem.max())
         processed = OUTPUT.parent
@@ -117,6 +141,8 @@ def terrain(areas):
             "south": south.tolist(),
             "y": grid.tolist(),
             "bounds": [LEFT, TOP, WIDTH, DEPTH],
+            "cuts": cuts,
+            "extent": list(BOUNDS.bounds),
             "start": 76,
             "step": STEP,
             "origin_height_m": height,
@@ -145,7 +171,12 @@ def paint(data):
             or row["id"] == "way/81148060"
         ):
             colors = "#00ff00", "#8d9a6b"
-        elif tags.get("surface") in ("brick", "cobblestone") or "Chowk" in tags.get("name", ""):
+        elif (
+            tags.get("surface") in ("brick", "cobblestone")
+            or tags.get("amenity") == "marketplace"
+            or row["id"] in {"way/70954208", "way/136526480"}
+            or "Chowk" in tags.get("name", "")
+        ):
             colors = "#380000", "#ead3b7"
         else:
             continue
@@ -155,8 +186,10 @@ def paint(data):
         points = pos(row["line"])
         wide = row["width_m"] * SCALE
         road = row["tags"]["highway"] not in ("footway", "steps", "pedestrian", "living_street")
-        layers[0].line(points, "#960000" if road else "#510000", round(wide + 1.6), joint="curve")
-        layers[0].line(points, "#ff0000" if road else "#2a0000", round(wide), joint="curve")
+        # The separate footbridge mesh spans open water.
+        if row["id"] != "way/169116990":
+            layers[0].line(points, "#960000" if road else "#510000", round(wide + 1.6), joint="curve")
+            layers[0].line(points, "#ff0000" if road else "#2a0000", round(wide), joint="curve")
         layers[1].line(points, "#fff6da", round(max(5, wide)), joint="curve")
     for b in data["buildings"]:
         shadow.polygon(pos(b["outer"]), 200)
@@ -180,8 +213,13 @@ def paint(data):
 
 def trees(data, mask):
     rng = random.Random(2071)
-    occupied = STRtree([shape(b) for b in data["buildings"]])
+    occupied = STRtree(
+        [shape(b) for b in data["buildings"]]
+        + [shape(a) for a in data["areas"] if a["id"] in ("way/70954208", "way/193705373")]
+    )
     result = [r["point"] + [11.0] for r in data["points"] if r["tags"].get("natural") == "tree"]
+
+    tower_view = LineString([(472, -341), (522.77, -370.86)]).buffer(4)
 
     def plant(x, n):
         i, j = int((x - LEFT) * SCALE), int((-n - TOP) * SCALE)
@@ -189,6 +227,7 @@ def trees(data, mask):
             return
         if (
             mask.getpixel((i, j))[::2] == (0, 0)
+            and not tower_view.contains(Point(x, n))
             and not occupied.query(Point(x, n), predicate="dwithin", distance=2.5).size
         ):
             result.append([round(x, 2), round(n, 2), round(rng.uniform(4, 10), 2)])
@@ -209,6 +248,11 @@ def trees(data, mask):
                 for d in np.arange(6, edge.length, 18):
                     p = edge.interpolate(d + rng.uniform(-4, 4))
                     plant(p.x, p.y)
+    shore = next(shape(a) for a in data["areas"] if a["id"] == "way/21565774").buffer(4).exterior
+    for d in np.arange(0, shore.length, 16):
+        p = shore.interpolate(d + rng.uniform(-3, 3))
+        if p.distance(Point(789.789, 430.04)) > 6:
+            plant(p.x, p.y)
     return result
 
 
@@ -254,7 +298,8 @@ def export(data):
             "buildings": data["buildings"],
             "trees": vegetation,
             "poles": poles(data),
-            "water": [a["outer"] for a in data["areas"] if a["tags"].get("natural") == "water"],
+            "water": {a["id"]: a["outer"] for a in data["areas"] if a["tags"].get("natural") == "water"},
+            "bridge": next(r["line"] for r in data["roads"] if r["id"] == "way/169116990"),
         },
     )
     print(

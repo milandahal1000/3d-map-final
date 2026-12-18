@@ -35,7 +35,14 @@ void fragment() {
     vec3 base=mix(stone,mix(vec3(.362,.347,.336),vec3(.5,.434,.38),square)+stain*.6,smoothstep(.24,.96,roads.r));
     base=mix(base,grass,roads.g);
     float rip=noise(p*vec2(1.,4.)+vec2(TIME*.44,TIME*.18));
-    base=mix(base,vec3(.152,.346,.341)+.13*rip+monsoon*vec3(.04,0.,-.025),roads.b);
+    if (UV2.x > .5) {
+        roads.b=1.;
+        occlusion=0.;
+        float wave=noise(p*vec2(.63,3.7)-vec2(TIME*.32,TIME*.41));
+        NORMAL=normalize(NORMAL+vec3(rip-.5,wave-.5,0.)*.066);
+    }
+    vec3 water=mix(vec3(.17,.33,.29),vec3(.48,.61,.61),pow(1.-max(dot(NORMAL,VIEW),0.),3.));
+    base=mix(base,water+.10*rip+monsoon*vec3(.04,0.,-.025),roads.b);
     float coursing=min(1.,2.2*abs(fract(block.x*.34)-.5));
     base-=square*step(.88,roads.r)*fade*(.125*(1.-smoothstep(.01,.052,coursing)));
     base*=1.-.63*occlusion;

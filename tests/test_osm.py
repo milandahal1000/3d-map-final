@@ -43,6 +43,26 @@ class MapTest(unittest.TestCase):
         self.assertNotIn("way/111984923", self.features)
         self.assertEqual(self.features["way/218439407"]["width_m"], 4)
 
+    def test_old_core(self):
+        pond = Polygon(self.features["way/21565774"]["outer"])
+        temple = Polygon(self.features["way/112448570"]["outer"])
+        bridge = LineString(self.features["way/169116990"]["line"])
+        self.assertTrue(pond.contains(temple) and pond.covers(bridge))
+        self.assertTrue(bridge.touches(temple) and bridge.intersects(pond.boundary))
+        self.assertTrue(osm.BOUNDS.contains(pond))
+        for node in ("node/724167289", "node/31019262", "node/1803523644"):
+            self.assertTrue(osm.BOUNDS.contains(Point(self.features[node]["point"])))
+        self.assertEqual(self.features["way/28523872"]["tags"]["leisure"], "park")
+        self.assertEqual(self.features["way/70954208"]["tags"]["name"], "Sundhara")
+        for field in ("way/81148059", "way/184884797"):
+            self.assertEqual(self.features[field]["tags"]["surface"], "grass")
+
+    def test_market_house_fallback_respects_structure(self):
+        house = self.features["way/203433672"]
+        self.assertEqual(house["class"], "newari_traditional")
+        concrete = house["tags"] | {"building:structure": "concrete"}
+        self.assertEqual(osm.building_class(concrete, Polygon(house["outer"])), "rcc_modern")
+
     def test_geometry(self):
         self.assertEqual(len(self.features), sum(map(len, self.data.values())))
         for f in self.data["buildings"] + self.data["areas"]:

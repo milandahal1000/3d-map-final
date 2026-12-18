@@ -26,6 +26,24 @@ func click(pos):
 		root.push_input(e, true)
 
 
+func walk_route(game, stops):
+	key(KEY_SHIFT, true)
+	key(KEY_W, true)
+	for stop in stops:
+		var target = Vector2(stop[0], stop[1])
+		var start = Vector2(game.walker.position.x, game.walker.position.z)
+		game.camera.look_at(Vector3(target.x, game.camera.position.y, target.y))
+		for tick in ceili(start.distance_to(target) * 13) + 20:
+			await physics_frame
+			if Vector2(game.walker.position.x, game.walker.position.z).distance_to(target) < .25:
+				break
+		if Vector2(game.walker.position.x, game.walker.position.z).distance_to(target) >= .25:
+			check(false, "Walking to %s stopped at %s" % [target, game.walker.position])
+			break
+	key(KEY_W, false)
+	key(KEY_SHIFT, false)
+
+
 func _initialize():
 	run.call_deferred()
 
@@ -35,8 +53,10 @@ func run():
 	root.add_child(game)
 	await physics_frame
 	await physics_frame
-	check(game.city.count == 2241 and game.city.models.size() == 12, "city loads")
+	check(game.city.count == 4216 and game.city.models.size() == 14, "city loads")
 	check(game.city.in_pond(Vector2(870, -420)) and not game.city.in_pond(Vector2(830, -428.55)), "pond and bridge")
+	check(game.sites.size() == 19 and game.SPAWNS.size() == 19, "all destinations")
+	check(game.city.in_pond(Vector2(220, -685)), "Ikha Pokhari blocks walking")
 	var mid = game.hud.size.x * .5
 	click(Vector2(mid + 113, 46))
 	check(game.city.after, "after button")
@@ -44,14 +64,16 @@ func run():
 	check(not game.city.after, "before button")
 	click(Vector2(game.hud.size.x - 148, 46))
 	check(game.hud.page == "map", "map button")
+	check(game.hud.placed.size() == 19, "every stop has a pin")
+	click(game.hud.placed.thamel.get_global_rect().get_center())
+	check(game.selected == "thamel" and game.mode == "walk" and game.hud.page == "", "Thamel map pin")
+	await physics_frame
+	check(game.walker.position.z < -1100., "walking beyond the original bounds")
+	game.hud.panel("map")
 	key(KEY_ESCAPE, true)
 	key(KEY_ESCAPE, false)
 	check(game.hud.page == "", "dismiss map")
 	for id in game.SPAWNS:
-		var pair = game.city.models[id]
-		var record = game.sites[id]
-		check(record.photo_count >= 10 and record.sources.size() >= 2, id + " references")
-		check(pair.size() == (1 if record.damage_2015 == "unknown" else 2), id + " damage variants")
 		game.visit(id, true)
 		check(game.hud.page == "info", id + " panel")
 		game.switch_mode("walk")
@@ -59,7 +81,16 @@ func run():
 			await physics_frame
 		check(game.walker.is_on_floor(), id + " entry stands on ground")
 		check(absf(game.camera.position.y - game.walker.position.y - 1.65) < .001, id + " eye height")
-		if id in ["kal_bhairav", "dharahara", "maju_dega", "gaddi_baithak"]:
+		var record = game.sites[id]
+		if "target" in record:
+			game.switch_mode("orbit")
+			await physics_frame
+			check(game.camera.position.distance_to(game.city.pins[id]) > 20, id + " orbit")
+			continue
+		var pair = game.city.models[id]
+		check(record.photo_count >= 10 and record.sources.size() >= 2, id + " references")
+		check(pair.size() == (1 if record.damage_2015 == "unknown" else 2), id + " damage variants")
+		if id in ["kal_bhairav", "dharahara", "maju_dega", "gaddi_baithak", "sundhara", "rani_pokhari"]:
 			var hit = game.city.pick(game.camera, root.get_visible_rect().size * .5)
 			check(hit == id, id + " centre pick returned " + hit)
 		var viewpoint = game.camera.transform
@@ -89,9 +120,47 @@ func run():
 	key(KEY_SHIFT, false)
 	var distance = game.walker.position.distance_to(game.city.pins.maju_dega)
 	check(distance > 12. and distance < 15., "temple wall collision, distance " + str(distance))
+	game.visit("sundhara")
+	game.switch_mode("walk")
+	key(KEY_W, true)
+	for tick in 150:
+		await physics_frame
+	key(KEY_W, false)
+	check(game.walker.position.distance_to(game.city.pins.sundhara) > 13., "pit rim collision")
+	game.visit("rani_pokhari")
+	game.switch_mode("walk")
+	await walk_route(game, [[790, -430], [782, -430]])
+	game.home()
+	game.switch_mode("walk")
+	# Follow the historic Yogbir Singh Marg from the square, keeping left through narrow bends.
+	await walk_route(
+		game,
+		[
+			[-47, -13],
+			[-31.6, -22.5],
+			[-30, -26.4],
+			[-18.5, -25.9],
+			[2.7, -43.1],
+			[39.7, -95.45],
+			[64.7, -121.2],
+			[100.2, -147.5],
+			[114, -149.8],
+			[164, -146.3],
+			[178, -153.2],
+			[253, -201.6],
+			[282.4, -220.5],
+			[296, -231],
+			[317, -241.5],
+			[401.8, -291.2],
+			[424.2, -306.2],
+			[507.6, -358.7],
+			[546.7, -383.4],
+			[561.25, -392.1]
+		]
+	)
 	game.home()
 	game.switch_mode("tour")
-	for i in 12:
+	for i in game.SPAWNS.size():
 		check(game.selected == game.SPAWNS.keys()[i], "tour stop " + str(i))
 		game.tour_time = 10.
 		await physics_frame
