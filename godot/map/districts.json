@@ -1,0 +1,162 @@
+[
+  {
+    "id": "chamati",
+    "name_en": "Chamati",
+    "name_ne": "चमती",
+    "osm_id": "way/302562635",
+    "spawn": [-855.43, -1792.37, 4.8],
+    "target": [-920.07, -1799.19],
+    "radius": 210,
+    "description_en": "Ropeway Sadak crosses Shobha Bhagwati Marg ahead. Turn around and walk east for about 170 metres to reach the bridge over the Bishnumati.",
+    "description_ne": "अगाडि रोपवे सडक र शोभाभगवती मार्ग जोडिन्छन्। फर्केर करिब १७० मिटर पूर्वतिर हिँड्दा विष्णुमतीको पुल पुगिन्छ।",
+    "sources": [
+      {
+        "title": "OpenStreetMap • Shobha Bhagwati Marg",
+        "url": "https://www.openstreetmap.org/way/136447076/history"
+      },
+      {
+        "title": "OpenStreetMap • Ropeway Sadak bridge",
+        "url": "https://www.openstreetmap.org/way/184708634/history"
+      }
+    ]
+  },
+  {
+    "id": "chabahil",
+    "name_en": "Chabahil",
+    "name_ne": "चाबहिल",
+    "osm_id": "way/303580912",
+    "spawn": [3897.27, -1396.05, 3.8],
+    "target": [3835.87, -1375.19],
+    "radius": 180,
+    "description_en": "With the Ring Road behind you, follow Chandra Binayak Marg west. Beyond the bend, Charu Mati Marg branches left as a footpath between the houses.",
+    "description_ne": "चक्रपथलाई पछाडि पारेर चन्द्रविनायक मार्गमा पश्चिमतिर लाग्नुहोस्। घुम्ती कटेपछि बायाँतिर घरहरू बीचबाट चारुमती मार्गको पैदल बाटो छुट्टिन्छ।",
+    "sources": [
+      {
+        "title": "OpenStreetMap • Charu Mati Marg",
+        "url": "https://www.openstreetmap.org/way/112144566/history"
+      }
+    ]
+  },
+  {
+    "id": "sinamangal",
+    "name_en": "Sinamangal",
+    "name_ne": "सिनामंगल",
+    "osm_id": "way/232104795",
+    "spawn": [4171.52, 690.4, 3.6],
+    "target": [4133.43, 666.5],
+    "radius": 250,
+    "description_en": "Sinamangal Road reaches a fork. Take Pashupati Marg northwest to the Bagmati. A second bridge carries the footpath across the river just to the south.",
+    "description_ne": "सिनामंगल सडकको दोबाटोबाट उत्तरपश्चिमतिर पशुपति मार्ग हुँदै बागमती पुगिन्छ। त्यहाँबाट अलि दक्षिणमा पैदलयात्रीका लागि अर्को पुल छ।",
+    "sources": [
+      {
+        "title": "OpenStreetMap • Pashupati Marga",
+        "url": "https://www.openstreetmap.org/way/120105828/history"
+      },
+      {
+        "title": "OpenStreetMap • Footbridge",
+        "url": "https://www.openstreetmap.org/way/27034027/history"
+      }
+    ]
+  },
+  {
+    "id": "kalimati",
+    "name_en": "Kalimati",
+    "name_ne": "कालीमाटी",
+    "osm_id": "way/172481630",
+    "spawn": [-840.49, 637.22, 4.4],
+    "target": [-778.76, 616.88],
+    "radius": 245,
+    "description_en": "Follow Ganeshman Singh Path east to the junction with University Path. The 2015 map places Kalimati’s vegetable market on the left, just beyond the junction.",
+    "description_ne": "गणेशमान सिंह पथबाट पूर्वतिर जाँदा विश्वविद्यालय पथसँगको चोक पुगिन्छ। सन् २०१५ को नक्सामा चोक कटेपछि बायाँतिर कालीमाटी तरकारी बजार छ।",
+    "sources": [
+      {
+        "title": "OpenStreetMap • University Path",
+        "url": "https://www.openstreetmap.org/way/44384567/history"
+      },
+      {
+        "title": "OpenStreetMap • Kalimati Vegetable Market",
+        "url": "https://www.openstreetmap.org/way/84035029/history"
+      }
+    ]
+  },
+  {
+    "id": "swayambhu",
+    "name_en": "Swayambhu",
+    "name_ne": "स्वयम्भू",
+    "osm_id": "way/44105702",
+    "spawn": [-1670.89, -1067.09, 3.2],
+    "target": [-1708.01, -1134.12],
+    "radius": 255,
+    "description_en": "Manjushree Marg climbs away from the Swayambhu circuit road. Follow it uphill for about 380 metres to a sharp bend where the road turns back east.",
+    "description_ne": "स्वयम्भू परिक्रमा सडकबाट छुट्टिएको मञ्जुश्री मार्गमा उकालो लाग्नुहोस्। करिब ३८० मिटरपछि बाटो दायाँ घुमेर पूर्वतिर फर्किन्छ।",
+    "sources": [
+      {
+        "title": "OpenStreetMap • Swayambhu circuit road",
+        "url": "https://www.openstreetmap.org/way/233087384/history"
+      }
+    ]
+  },
+  {
+    "id": "maharajgunj",
+    "name_en": "Maharajgunj",
+    "name_ne": "महाराजगञ्ज",
+    "osm_id": "way/215506635",
+    "spawn": [2190.58, -3154.2, 4.2],
+    "target": [2241.05, -3198.25],
+    "radius": 240,
+    "description_en": "Follow Maharajgunj Road northeast. The 2015 map shows the Office of the President on the left. At the junction, Thirbam Sadak branches right towards Baluwatar.",
+    "description_ne": "महाराजगञ्ज सडकमा उत्तरपूर्वतिर लाग्नुहोस्। सन् २०१५ को नक्सामा बायाँतिर राष्ट्रपतिको कार्यालय छ। अगाडिको चोकबाट दायाँतिर बालुवाटार जाने थिरबम सडक छुट्टिन्छ।",
+    "sources": [
+      {
+        "title": "OpenStreetMap • Office of the President",
+        "url": "https://www.openstreetmap.org/way/181427327/history"
+      },
+      {
+        "title": "OpenStreetMap • Thirbam Sadak",
+        "url": "https://www.openstreetmap.org/way/166186938/history"
+      }
+    ]
+  },
+  {
+    "id": "kamal_pokhari",
+    "name_en": "Kamal Pokhari",
+    "name_ne": "कमलपोखरी",
+    "osm_id": "way/28598477",
+    "spawn": [1942.51, -723.92, 1.0],
+    "target": [1854.21, -734.82],
+    "radius": 215,
+    "description_en": "Look west across Kamal Pokhari from Sama Marg. Turn left and walk about 75 metres to Pashupati Marg, which runs along the south side of the pond.",
+    "description_ne": "सम मार्गबाट पश्चिमतिर कमलपोखरी हेर्नुहोस्। बायाँ मोडिएर करिब ७५ मिटर हिँड्दा पोखरीको दक्षिणतिरको पशुपति मार्ग पुगिन्छ।",
+    "sources": [
+      {
+        "title": "OpenStreetMap • Sama Marg",
+        "url": "https://www.openstreetmap.org/way/27033017/history"
+      },
+      {
+        "title": "OpenStreetMap • Pashupati Marg",
+        "url": "https://www.openstreetmap.org/way/232661480/history"
+      }
+    ]
+  },
+  {
+    "id": "new_baneshwor",
+    "name_en": "New Baneshwor",
+    "name_ne": "नयाँ बानेश्वर",
+    "osm_id": "way/221323019",
+    "spawn": [2757.57, 1749.47, 4.2],
+    "target": [2829.89, 1769.33],
+    "radius": 250,
+    "description_en": "Follow Madan Bhandari Path east to the crossroads. Turn left onto New Baneshwor Road or right onto Shankhamul Road.",
+    "description_ne": "मदन भण्डारी पथमा पूर्वतिर लाग्दा अगाडि चौबाटो पुगिन्छ। त्यहाँबाट बायाँतिर नयाँ बानेश्वर सडक र दायाँतिर शङ्खमूल सडक छुट्टिन्छन्।",
+    "sources": [
+      {
+        "title": "OpenStreetMap • New Baneshwor Road",
+        "url": "https://www.openstreetmap.org/way/215506637/history"
+      },
+      {
+        "title": "OpenStreetMap • Shankhamul Road",
+        "url": "https://www.openstreetmap.org/way/182984267/history"
+      }
+    ]
+  }
+]

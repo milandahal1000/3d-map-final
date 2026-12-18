@@ -10,6 +10,8 @@ var TYPE = preload("res://fonts/NotoSans-Medium.ttf")
 var DISPLAY = preload("res://fonts/NotoSerif-Medium.ttf")
 const DEV = preload("res://fonts/NotoSansDevanagari-Regular.ttf")
 const PLAN = preload("res://map/plan.png")
+const REGION = preload("res://map/regional_plan.png")
+var regional := false
 const MODES = {
 	"fly": ["Fly", "उडान", "F"],
 	"walk": ["Walk", "पैदल", "G"],
@@ -110,6 +112,7 @@ func image_rect(parent, texture, x, y, w, h):
 	item.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	item.mouse_filter = MOUSE_FILTER_IGNORE
 	parent.add_child(item)
+	return item
 
 
 func close():
@@ -123,6 +126,9 @@ func close():
 
 func panel(key):
 	page = key if page != key else ""
+	if page == "map":
+		var pos = game.camera.position
+		regional = not game.city.bounds.has_point(Vector2(pos.x, pos.z))
 	game.dragging = false
 	refresh()
 
@@ -236,8 +242,8 @@ func refresh():
 		var nav = rect(self, w - 312, h - 90, 288, 66, PANEL, 10, LINE)
 		button(nav, 5, 8, 36, 50, "‹", game.step_site.bind(-1))
 		button(nav, 247, 8, 36, 50, "›", game.step_site.bind(1))
-		var no = game.SPAWNS.keys().find(game.selected) + 1
-		label(nav, 44, 5, 202, 22, lang("STOP  %02d / %02d", "गन्तव्य  %02d / %02d") % [no, game.SPAWNS.size()], 12, GOLD).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var no = game.stops.keys().find(game.selected) + 1
+		label(nav, 44, 5, 202, 22, lang("STOP  %02d / %02d", "गन्तव्य  %02d / %02d") % [no, game.stops.size()], 12, GOLD).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var jump = button(nav, 41, 26, 206, 34, site_name(game.selected), game.visit.bind(game.selected, true))
 		jump.add_theme_font_size_override("font_size", 15)
 		jump.clip_text = true
@@ -296,25 +302,53 @@ func refresh():
 	queue_redraw()
 
 
-func map_point(pos):
-	return Vector2(pos.x, pos.z) - game.city.bounds.position
+func change_map(wide):
+	regional = wide
+	refresh()
+
+
+func map_uv(pos, bounds):
+	return (Vector2(pos.x, pos.z) - bounds.position) / bounds.size
 
 
 func full_map():
 	var base = rect(self, size.x / 2 - 525, 91, 1050, size.y - 189, INK, 12, LINE)
-	label(base, 25, 10, 275, 40, lang("Landmarks", "सम्पदा"), 22, PAPER, true)
-	label(base, 770, 10, 222, 40, lang("Old city walks", "पुरानो सहरको यात्रा"), 22, PAPER, true)
+	var title = lang("Inside Ring Road", "चक्रपथभित्र") if regional else lang("Landmarks", "सम्पदा")
+	label(base, 25, 10, 275, 40, title, 22, PAPER, true)
+	label(
+		base,
+		770,
+		10,
+		222,
+		40,
+		lang("City map", "सहरको नक्सा") if regional else lang("Old city walks", "पुरानो सहरको यात्रा"),
+		22,
+		PAPER,
+		true
+	)
 	button(base, 994, 8, 40, 38, "×", close)
-	var scale_factor = minf((base.size.y - 62.) / PLAN.get_height(), 423. / PLAN.get_width())
-	var dim = PLAN.get_size() * scale_factor
+	var sheet = REGION if regional else PLAN
+	var bounds = game.city.districts.bounds if regional else game.city.bounds
+	var dim = sheet.get_size() * minf((base.size.y - 62.) / sheet.get_height(), 423. / sheet.get_width())
 	var origin = Vector2(533, base.size.y * .5 - 12) - dim * .5
-	image_rect(base, PLAN, origin.x, origin.y, dim.x, dim.y)
+	var plan = image_rect(base, sheet, origin.x, origin.y, dim.x, dim.y)
+	if regional:
+		plan.mouse_filter = MOUSE_FILTER_STOP
+		plan.mouse_default_cursor_shape = Control.CURSOR_CROSS
+		plan.gui_input.connect(
+			func(event):
+				if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+					game.fly_to(bounds.position + event.position / dim * bounds.size)
+		)
 	var landmarks = game.City.PINS.size()
-	var idx = 0
-	for key in game.SPAWNS:
-		var walk = key not in game.City.PINS
-		var gap = 45 if walk else (base.size.y - 71.) / landmarks
-		var row = idx - landmarks if walk else idx
+	var keys = game.stops.keys()
+	var first = game.SPAWNS.size() if regional else 0
+	var end = keys.size() if regional else game.SPAWNS.size()
+	for idx in range(first, end):
+		var key = keys[idx]
+		var walk = not regional and key not in game.City.PINS
+		var gap = 45 if walk or regional else (base.size.y - 71.) / landmarks
+		var row = idx - first - (landmarks if walk else 0)
 		var t = button(
 			base,
 			763 if walk else 18,
@@ -326,10 +360,9 @@ func full_map():
 			key == game.selected
 		)
 		t.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		idx += 1
 		t.mouse_entered.connect(highlight.bind(key))
 		t.focus_entered.connect(highlight.bind(key))
-		var pt = origin + map_point(game.city.pins[key]) * scale_factor
+		var pt = origin + map_uv(game.city.pins[key], bounds) * dim
 		var mark = rect(base, pt.x - 4, pt.y - 4, 8, 8, INK, 4, GOLD)
 		mark.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		mark.tooltip_text = site_name(key)
@@ -339,17 +372,30 @@ func full_map():
 					game.visit(key)
 		)
 		placed[key] = mark
-	var here = origin + map_point(game.camera.position) * scale_factor
-	var dot = rect(base, here.x - 5, here.y - 5, 10, 10, Color("218fe0"), 5, Color.WHITE)
-	dot.mouse_filter = MOUSE_FILTER_IGNORE
-	rect(base, 771, 302, 251, 1, LINE, 0)
-	rect(base, 772, 333, 10, 10, Color("218fe0"), 5, Color.WHITE)
-	label(base, 794, 320, 225, 35, lang("Your viewpoint", "तपाईंको स्थान"), 15)
+	var here = map_uv(game.camera.position, bounds)
+	if Rect2(Vector2.ZERO, Vector2.ONE).has_point(here):
+		here = origin + here * dim
+		var dot = rect(base, here.x - 5, here.y - 5, 10, 10, Color("218fe0"), 5, Color.WHITE)
+		dot.mouse_filter = MOUSE_FILTER_IGNORE
+	var switch_label = (
+		lang("Old city and landmarks", "पुरानो सहर र सम्पदा")
+		if regional
+		else lang("Explore inside Ring Road", "चक्रपथभित्र घुम्नुहोस्")
+	)
+	button(base, 765, 292 if not regional else 59, 258, 43, switch_label, change_map.bind(not regional), true)
+	var y = 123 if regional else 351
+	rect(base, 772, y + 13, 10, 10, Color("218fe0"), 5, Color.WHITE)
+	label(base, 794, y, 225, 35, lang("Your viewpoint", "तपाईंको स्थान"), 15)
 	var tips = lang(
 		"Choose a walk to start at street level. Select a landmark to orbit it. Press I for details.",
 		"पैदल हिँड्न गन्तव्य छान्नुहोस्। परिक्रमा गर्न सम्पदा छान्नुहोस्। थप विवरणका लागि I थिच्नुहोस्।"
 	)
-	label(base, 773, 365, 249, 124, tips, 15, MUTE).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if regional:
+		tips = lang(
+			"Click land inside the outline to fly there. Choose a neighbourhood to walk its streets. Press I for details.",
+			"उड्नका लागि सीमाभित्रको जमिनमा क्लिक गर्नुहोस्। हिँड्नका लागि टोल छान्नुहोस्। थप विवरणका लागि I थिच्नुहोस्।"
+		)
+	label(base, 773, y + 39, 249, 124, tips, 15, MUTE).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label(base, 312, base.size.y - 37, 442, 26, lang("North up    /    1 Apr 2015    ·    © OpenStreetMap contributors", "उत्तर माथि     ·     © OpenStreetMap contributors"), 13, MUTE).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	highlight(game.selected)
 
@@ -478,13 +524,14 @@ func information():
 			49,
 			345,
 			23,
-			lang("Old city walk  /  Estimated scenery", "पुरानो सहर  /  अनुमानित दृश्य"),
+			lang("City walk  /  Estimated scenery", "सहरको यात्रा  /  अनुमानित दृश्य"),
 			14,
 			GOLD
 		)
 		var detail_map = AtlasTexture.new()
-		detail_map.atlas = PLAN
-		var center = map_point(game.city.pins[game.selected])
+		detail_map.atlas = REGION if "spawn" in site else PLAN
+		var bounds = game.city.districts.bounds if "spawn" in site else game.city.bounds
+		var center = map_uv(game.city.pins[game.selected], bounds) * detail_map.atlas.get_size()
 		detail_map.region = Rect2(center - Vector2(172, 86), Vector2(345, 172))
 		image_rect(frame, detail_map, 21, 83, 345, 172)
 		rect(frame, 188, 164, 10, 10, Color("ee5526"), 5, INK)
@@ -630,14 +677,16 @@ func _draw():
 	var center = Vector2(104, size.y - 119)
 	draw_circle(center, 81., PANEL, true, -1., true)
 	var pos = game.camera.position
-	var origin = map_point(pos)
+	var wide = not game.city.bounds.grow(-157).has_point(Vector2(pos.x, pos.z))
+	var bounds = game.city.districts.bounds if wide else game.city.bounds
+	var origin = map_uv(pos, bounds)
 	var pts = PackedVector2Array()
 	var tex = PackedVector2Array()
 	for i in 80:
 		var unit = Vector2.from_angle(i * TAU / 80.)
 		pts.append(center + unit * 73.)
-		tex.append((origin + unit * 157.) / PLAN.get_size())
-	draw_colored_polygon(pts, Color.WHITE, tex, PLAN)
+		tex.append(origin + unit * 157. / bounds.size)
+	draw_colored_polygon(pts, Color.WHITE, tex, REGION if wide else PLAN)
 	draw_arc(center, 74, 0, TAU, 100, GOLD, 1.5, true)
 	draw_circle(center + Vector2(0, -72), 12, INK)
 	draw_string(TYPE, center + Vector2(-5, -67), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, PAPER)

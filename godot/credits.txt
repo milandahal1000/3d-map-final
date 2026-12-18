@@ -1,6 +1,6 @@
 [b]April 2015 street map[/b]
 [url=https://www.openstreetmap.org/copyright]© OpenStreetMap contributors[/url]
-Map database under [url=https://opendatacommons.org/licenses/odbl/1-0/]ODbL 1.0[/url]. See osm.json and osm.md in the release folder for the underlying map and transformations.
+Map database under [url=https://opendatacommons.org/licenses/odbl/1-0/]ODbL 1.0[/url]. The release includes osm.json, extension.json and boundary.json with matching documentation. District blocks, tree placement and channel widths are estimates. The April map has gaps.
 
 [b]Elevation[/b]
 [url=https://registry.opendata.aws/copernicus-dem/]Copernicus DEM GLO-30[/url], N27 E085

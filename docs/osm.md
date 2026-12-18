@@ -1,6 +1,8 @@
-# Kathmandu street map, 1 April 2015
+# Kathmandu old city street map, 1 April 2015
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The derived database in [osm.json](../data/processed/osm.json) is available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+
+This file covers the detailed core. See [the district extract](extension.md) for the wider map.
 
 ## Rebuild
 

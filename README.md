@@ -1,6 +1,8 @@
 # Kathmandu 2071
 
-Explore central Kathmandu at full scale on **1 April 2015**. Walk from Durbar Square through Indra Chowk to Asan, visit the southern edge of Thamel or cross the bridge to Rani Pokhari’s island temple. The Phase 2 map covers 2.97 km² with 14 landmarks and five street walks. The app runs offline. Selecting a source link opens a browser.
+Explore Kathmandu at full scale on **1 April 2015**. Phase 3 covers the **33.98 km²** of Kathmandu Metropolitan City inside Ring Road. Walk from Durbar Square to Asan, cross the bridge to Rani Pokhari or fly out to Chabahil. The map contains 49,127 building footprints, 14 landmark models and 13 street walks. The app runs offline. Selecting a source link opens a browser.
+
+![Looking west across Kamal Pokhari in the Phase 3 model](docs/districts.png)
 
 ![The 2015 Rani Pokhari island temple and its west bridge in the Phase 2 model](docs/old-core.png)
 
@@ -25,13 +27,15 @@ From the project root on this laptop, run `./build/linux/Kathmandu2071.x86_64`. 
 | Hide interface / fullscreen | H / F11 |
 | Close a panel / return to the square | Esc / Home |
 
-Press **M** for the map. Choose a landmark on the left to orbit it, or a walk on the right to start at street level in Ratna Park, Tundikhel, Indra Chowk, Asan or Thamel. The blue dot marks the camera. Use **G** at Rani Pokhari to stand on the bridge or at Sundhara to look down into the stepped courtyard. The 19-stop tour starts at the selected destination and ends in Thamel.
+Press **M** for the map. Choose a landmark on the left to orbit it, or a walk on the right to start at street level in Ratna Park, Tundikhel, Indra Chowk, Asan or Thamel. The blue dot marks the camera. Use **G** at Rani Pokhari to stand on the bridge or at Sundhara to look down into the stepped courtyard. The 27-stop tour starts at the selected destination and ends in New Baneshwor.
+
+On the old city map, choose **Explore inside Ring Road**. Click land inside the outline for an aerial view, or select one of eight street walks in Chamati, Chabahil, Sinamangal, Kalimati, Swayambhu, Maharajgunj, Kamal Pokhari and New Baneshwor. Use **O** for an orbit. Choose **Old city and landmarks** on the city map to return to the detailed plan.
 
 Use the language button for Nepali. Settings includes time of day, dry or monsoon appearance, graphics quality, labels and credits.
 
 ## Historical limits
 
-The 4,216 mapped building records cover only part of the ground that was built up in 2015. Most heights, façades and street details are estimates. Twelve landmarks show reported damage through May 2015. Kal Bhairav and Sundhara retain their original appearance because their condition is unverified. Compare the model with the dated photographs in each site panel. See [accuracy notes](docs/ACCURACY_LOG.md), [map coverage](docs/osm.md) and [sources](docs/SOURCES.md).
+The 2015 map has gaps. Empty areas may have contained buildings. The 2.97 km² old city has the most detail. Outside it, the model uses simple extruded blocks. Most heights, façades and street details are estimates. Twelve landmarks show reported damage through May 2015. Kal Bhairav and Sundhara retain their original appearance because their condition is unverified. Compare the model with the dated photographs in each site panel. See [accuracy notes](docs/ACCURACY_LOG.md), [map coverage](docs/boundary.md), [building data](docs/extension.md) and [sources](docs/SOURCES.md).
 
 ## Run from source
 
@@ -43,7 +47,7 @@ godot --path godot
 godot --headless --fixed-fps 60 --path godot --script ../tests/scene.gd
 ```
 
-Use `.tools/godot` in place of `godot` on the development machine. The renderer uses OpenGL compatibility mode. Engine coordinates are metres, with X east, Y up and Z south. The reference origin is 85.3066° E, 27.7039° N at 1302.22 m in the processed terrain.
+Use `.tools/godot` in place of `godot` on the development machine. The renderer uses OpenGL compatibility mode. See [desktop checks and performance](docs/VERIFICATION.md). Engine coordinates are metres, with X east, Y up and Z south. The reference origin is 85.3066° E, 27.7039° N at 1302.22 m in the processed terrain.
 
 ## Reproduce the map and models
 
@@ -53,6 +57,8 @@ The optional pipeline runs on Python 3.12. Map and terrain fetches cache downloa
 uv venv --python 3.12
 uv pip install -r scripts/requirements.txt
 .venv/bin/python scripts/osm.py
+.venv/bin/python scripts/boundary.py
+.venv/bin/python scripts/city_data.py
 .venv/bin/python scripts/terrain.py
 .venv/bin/python scripts/references.py
 .venv/bin/python scripts/landmark_models.py

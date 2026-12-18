@@ -1,1 +1,1 @@
-{"minH":1269.648193359375,"maxH":2095.257568359375,"origin_height_m":1302.222900390625,"origin_utm":[333033.84163478925,3065549.867562026],"size":1025,"step_m":10,"crs":"EPSG:32645","northwest_sample_utm":[328383.84163478925,3070949.867562026],"format":"uint16 little-endian, north first"}
+{"minH":1269.0137939453125,"maxH":2087.1318359375,"origin_height_m":1302.2225341796875,"origin_utm":[333033.84163478925,3065549.867562026],"size":1025,"step_m":10,"crs":"EPSG:32645","northwest_sample_utm":[329063.84163478925,3071039.867562026],"format":"uint16 little-endian, north first"}

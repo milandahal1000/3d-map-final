@@ -28,6 +28,7 @@ const SPAWNS = {
 	"asan": [561.25, -392.1, 4.7],
 	"thamel": [490.29, -1154.43, 2.8]
 }
+var stops = SPAWNS.duplicate()
 var walker = CharacterBody3D.new()
 var hud = Hud.new()
 var sites = {}
@@ -84,11 +85,15 @@ func _ready():
 	camera.look_at(Vector3(-51, 8, -31))
 	for item in JSON.parse_string(FileAccess.get_file_as_string("res://map/landmarks.json")):
 		sites[item.id] = item
-	for item in JSON.parse_string(FileAccess.get_file_as_string("res://map/walks.json")):
-		sites[item.id] = item
-		var x = item.target[0]
-		var z = item.target[1]
-		city.pins[item.id] = Vector3(x, city.height_at(x, z), z)
+	for path in ["res://map/walks.json", "res://map/districts.json"]:
+		for item in JSON.parse_string(FileAccess.get_file_as_string(path)):
+			sites[item.id] = item
+			if "spawn" in item:
+				stops[item.id] = item.spawn
+			var x = item.target[0]
+			var z = item.target[1]
+			city.pins[item.id] = Vector3(x, city.height_at(x, z), z)
+	city.districts.stream(camera.position)
 	var collision = CollisionShape3D.new()
 	collision.shape = CapsuleShape3D.new()
 	collision.shape.radius = .32
@@ -149,10 +154,11 @@ func switch_mode(next):
 	dragging = false
 	hud.close()
 	if next == "walk":
-		var p = SPAWNS[selected]
+		var p = stops[selected]
 		walker.position = Vector3(p[0], city.height_at(p[0], p[1]) + .02, p[1])
 		walker.velocity = Vector3.ZERO
 		camera.position = walker.position + Vector3.UP * 1.65
+		city.districts.stream(walker.position)
 		var target = city.pins[selected] + Vector3.UP * p[2]
 		if selected == "hanuman_dhoka":
 			target = Vector3(54, 5, -65)
@@ -212,6 +218,9 @@ func switch_mode(next):
 			}
 			. get(selected, .48)
 		)
+		if "radius" in sites[selected]:
+			radius = sites[selected].radius
+			elevation = .68
 		tour_time = 0.
 		tour_start = camera.position
 		tour_focus = camera.position - camera.basis.z * radius
@@ -226,8 +235,17 @@ func visit(key, info = false):
 		hud.panel("info")
 
 
+func fly_to(point: Vector2):
+	if city.blocked(point):
+		return
+	switch_mode("fly")
+	camera.position = Vector3(point.x, city.height_at(point.x, point.y) + 180., point.y + 105.)
+	camera.look_at(Vector3(point.x, city.height_at(point.x, point.y), point.y))
+	city.districts.stream(camera.position)
+
+
 func step_site(amount):
-	var keys = SPAWNS.keys()
+	var keys = stops.keys()
 	var dest = keys[posmod(keys.find(selected) + amount, keys.size())]
 	if mode == "tour":
 		selected = dest
@@ -382,7 +400,7 @@ func _physics_process(delta):
 			tour_time += delta
 			orbit_angle += delta * .091
 			if tour_time > 10.:
-				if selected == SPAWNS.keys().back():
+				if selected == stops.keys().back():
 					switch_mode("orbit")
 				else:
 					step_site(1)
@@ -401,6 +419,7 @@ func _physics_process(delta):
 			focus = tour_focus.lerp(focus, t)
 		camera.position = pos
 		camera.look_at(focus)
+		city.districts.stream(pos)
 		return
 	var boost = Input.is_key_pressed(KEY_SHIFT)
 	if mode == "fly":
@@ -418,9 +437,10 @@ func _physics_process(delta):
 		var old = walker.position
 		walker.move_and_slide()
 		var point = Vector2(walker.position.x, walker.position.z)
-		if not city.extent.grow(-10).has_point(point) or city.in_pond(point):
+		if city.blocked(point):
 			walker.position = old
 		camera.position = walker.position + Vector3.UP * 1.65
+	city.districts.stream(camera.position)
 
 
 func capture():
@@ -444,6 +464,9 @@ func capture():
 			"ne":
 				nepali = true
 				hud.refresh()
+			"region":
+				hud.panel("map")
+				hud.change_map(true)
 			"map", "info", "settings", "credits":
 				hud.panel(action)
 			_:

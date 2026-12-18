@@ -38,10 +38,10 @@ way(bn.nodes)->.ways;
 out meta geom;"""
 
 
-def validate(data):
-    if DATE != "2015-04-01T00:00:00Z" or data["query"] != QUERY:
+def validate(data, query=QUERY):
+    if DATE != "2015-04-01T00:00:00Z" or f'[date:"{DATE}"]' not in query or data.get("query") != query:
         raise ValueError("Unexpected date or map extent in snapshot")
-    if not data["elements"] or data.get("remark"):
+    if not data.get("elements") or data.get("remark"):
         raise ValueError(data.get("remark") or "Empty Overpass response")
     cutoff = datetime.fromisoformat(DATE)
     seen = set()
@@ -59,31 +59,34 @@ def save(path, data):
     tmp.replace(path)
 
 
-def read():
-    if RAW.exists():
-        cached = json.loads(RAW.read_text())
-        validate(cached)
+ENDPOINTS = (
+    "https://overpass-api.de/api/interpreter",
+    "https://maps.vk.com/osm/tools/overpass/api/interpreter",
+)
+
+
+def read(raw=RAW, query=QUERY, endpoints=ENDPOINTS):
+    if raw.exists():
+        cached = json.loads(raw.read_text())
+        validate(cached, query)
         return cached["elements"]
     headers = {"User-Agent": "Kathmandu2071/0.1 (+https://github.com/milandahal1000/3d-map-final)"}
-    for endpoint in (
-        "https://overpass-api.de/api/interpreter",
-        "https://maps.vk.com/osm/tools/overpass/api/interpreter",
-    ):
+    for endpoint in endpoints:
         try:
-            response = requests.get(endpoint, params={"data": QUERY}, headers=headers, timeout=(10, 120))
+            response = requests.get(endpoint, params={"data": query}, headers=headers, timeout=(10, 150))
             response.raise_for_status()
             data = response.json()
-            data.update(query=QUERY, endpoint=endpoint)
-            validate(data)
+            data.update(query=query, endpoint=endpoint)
+            validate(data, query)
         except (requests.RequestException, ValueError, KeyError) as error:
             print(f"{endpoint} failed: {error}")
             continue
         for element in data["elements"]:
             element.pop("user", None)
             element.pop("uid", None)
-        save(RAW, {key: data[key] for key in ("query", "endpoint", "elements")})
+        save(raw, {key: data[key] for key in ("query", "endpoint", "elements")})
         return data["elements"]
-    raise RuntimeError("No valid historical Overpass data received")
+    raise RuntimeError(f"No valid historical Overpass data for {raw.name}")
 
 
 # Only retain tags used for display, placement, or classification. The survey also

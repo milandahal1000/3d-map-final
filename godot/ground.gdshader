@@ -2,6 +2,8 @@ shader_type spatial;
 render_mode cull_disabled;
 uniform sampler2D cover : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D shade : filter_linear_mipmap, repeat_disable;
+uniform sampler2D regional_cover : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec4 region;
 uniform float monsoon = 0.0;
 varying vec3 world;
 
@@ -19,6 +21,13 @@ void fragment() {
     vec2 p=world.xz;
     vec3 roads=texture(cover,UV).rgb;
     float occlusion=texture(shade,UV).r;
+    vec2 city_uv = (p-region.xy)/region.zw;
+    vec4 outer=texture(regional_cover,city_uv);
+    float edge = max(abs(UV.x-.5),abs(UV.y-.5));
+    float blend = smoothstep(.46,.48,edge);
+    roads=mix(roads,outer.rgb,blend);
+    occlusion=mix(occlusion,1.-outer.a,blend);
+    float river = smoothstep(.16,.32,outer.b)*(1.-smoothstep(.8,.98,outer.b));
     float paved=smoothstep(.13,.20,roads.r)*(1.-smoothstep(.31,.53,roads.r));
     float d=length(VERTEX);
     float stain=noise(p*.24)*.103+noise(p*.036)*.109+noise(p*.72)*.044-.14;
@@ -42,11 +51,19 @@ void fragment() {
         NORMAL=normalize(NORMAL+vec3(rip-.5,wave-.5,0.)*.066);
     }
     vec3 water=mix(vec3(.17,.33,.29),vec3(.48,.61,.61),pow(1.-max(dot(NORMAL,VIEW),0.),3.));
+    if (river>0. && UV2.x<.5) {
+        float angle=(outer.g*2.-1.)*PI;
+        vec2 flow=vec2(cos(angle),sin(angle));
+        float current = noise(vec2(dot(p,flow)-TIME*(.7+monsoon),dot(p,vec2(-flow.y,flow.x)))*vec2(.7,3.));
+        base=mix(base,vec3(.53,.465,.385)+stain,river);
+        water=mix(water,vec3(.286,.308,.25)+.06*current,river);
+        roads.b=smoothstep(.60-monsoon*.26,.73-monsoon*.26,outer.b);
+    }
     base=mix(base,water+.10*rip+monsoon*vec3(.04,0.,-.025),roads.b);
     float coursing=min(1.,2.2*abs(fract(block.x*.34)-.5));
     base-=square*step(.88,roads.r)*fade*(.125*(1.-smoothstep(.01,.052,coursing)));
     base*=1.-.63*occlusion;
-    float border=smoothstep(.46,.51,max(abs(UV.x-.5),abs(UV.y-.5)));
+    float border=smoothstep(.479,.51,max(abs(city_uv.x-.5),abs(city_uv.y-.5)));
     vec3 hills=mix(vec3(.51,.53,.36),vec3(.27,.396,.347),smoothstep(18.,240.,world.y));
     hills+=.10*(noise(p*.006)-.5);
     base=mix(base,hills,border);

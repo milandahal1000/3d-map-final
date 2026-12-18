@@ -3,6 +3,7 @@
 import ast
 import json
 import unittest
+import zlib
 
 import numpy as np
 from PIL import Image
@@ -39,8 +40,14 @@ class TerrainTest(unittest.TestCase):
         x, z = self.x[start:-start], self.z[start:-start]
         left, top, width, depth = self.grid["bounds"]
         step = self.grid["step"]
-        np.testing.assert_array_equal(x, np.arange(left, left + width + 1, step))
-        np.testing.assert_array_equal(z, np.arange(top, top + depth + 1, step))
+        west, north, w, h = self.grid["region"]
+        for values, a, d, start_at, end_at in [
+            (x, left, width, west, west + w),
+            (z, top, depth, north, north + h),
+        ]:
+            self.assertEqual((values[0], values[-1]), (start_at, end_at))
+            inside = (values[:-1] >= a) & (values[:-1] < a + d)
+            np.testing.assert_array_equal(np.diff(values), np.where(inside, step, 2 * step))
         self.assertEqual(self.y[self.z == 0, self.x == 0].item(), 0)
         self.assertAlmostEqual(self.grid["origin_height_m"], 1302.22, places=1)
 
@@ -54,6 +61,63 @@ class TerrainTest(unittest.TestCase):
         heights = raw[np.ix_(rows, cols)] * quantum + meta["minH"]
         floor = self.y[start:-start, start:-start] + self.grid["origin_height_m"]
         np.testing.assert_allclose(floor, heights, rtol=0, atol=quantum / 2 + 0.001)
+
+    def test_district_meshes(self):
+        offset = count = 0
+        with (MAP / "blocks.bin").open("rb") as stream:
+            for x1, z1, x2, z2, at, length, raw, buildings in self.city["tiles"]:
+                self.assertEqual(offset, at)
+                values = np.frombuffer(zlib.decompress(stream.read(length)), dtype="<f4")
+                self.assertEqual(values.nbytes, raw)
+                self.assertEqual(values.size % (14 * 3), 0)
+                self.assertTrue(np.isfinite(values).all())
+                n = values.size // 14
+                xyz = values[: 3 * n].reshape(-1, 3)
+                normals = values[3 * n : 6 * n].reshape(-1, 3)
+                np.testing.assert_allclose(np.linalg.norm(normals, axis=1), 1, atol=1e-5)
+                np.testing.assert_allclose(xyz.min(axis=0)[[0, 2]], [x1, z1], atol=0.001)
+                np.testing.assert_allclose(xyz.max(axis=0)[[0, 2]], [x2, z2], atol=0.001)
+                self.assertGreaterEqual((normals[:, 1] == 1).sum(), 3 * buildings)
+                count += buildings
+                offset += length
+            self.assertFalse(stream.read(1))
+        self.assertEqual(count, 44911)
+
+    def test_district_walks(self):
+        data = json.loads((OUTPUT.parent / "extension.json").read_text())
+        roads = STRtree([LineString(r["line"]) for r in data["roads"]])
+        buildings = STRtree([Polygon(r["outer"], r["holes"]) for r in data["buildings"]])
+        ids = {r["id"] for records in data.values() for r in records}
+        w, h = self.city["mask_size"]
+        with Image.open(MAP / "regional_cover.png") as cover:
+            self.assertEqual(cover.size, (w, h))
+        left, top, width, depth = self.grid["region"]
+        mask = np.unpackbits(
+            np.frombuffer(zlib.decompress((MAP / "blocked.bin").read_bytes()), "u1")
+        ).reshape(h, -1)
+
+        def blocked(x, z):
+            return mask[int((z - top) * h / depth), int((x - left) * w / width)]
+
+        self.assertTrue(blocked(left + 5, top + 5))
+        self.assertTrue(blocked(1854, -735) and blocked(1767, -1038))
+        self.assertFalse(blocked(0, 0))
+        stops = json.loads((MAP / "districts.json").read_text())
+        self.assertEqual(len({s["id"] for s in stops}), 8)
+        for site in stops:
+            name = site["id"]
+            self.assertIn(site["osm_id"], ids)
+            self.assertTrue(
+                all(site[k] for k in ["name_en", "name_ne", "description_en", "description_ne", "sources"])
+            )
+            x, z, _ = site["spawn"]
+            tx, tz = site["target"]
+            self.assertFalse(blocked(x, z), name)
+            self.assertTrue(roads.query(Point(x, -z), predicate="dwithin", distance=0.01).size, name)
+            self.assertFalse(buildings.query(Point(x, -z), predicate="dwithin", distance=1).size, name)
+            self.assertFalse(
+                buildings.query(LineString([(x, -z), (tx, -tz)]), predicate="intersects").size, name
+            )
 
     def test_roofs_and_courtyards(self):
         source = {b["id"]: b for b in self.osm["buildings"]}

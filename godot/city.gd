@@ -24,6 +24,7 @@ const PINS = {
 	"jagannath": [67.77, 88.93, -11.33, 12.6, "way/169429518"],
 	"kal_bhairav": [55.94, 102.24, -20.2, 5.8, "way/196261745"]
 }
+var districts = preload("res://districts.gd").new()
 var grid: Dictionary
 var ground = ShaderMaterial.new()
 var facade = ShaderMaterial.new()
@@ -58,6 +59,19 @@ func _ready():
 	ground.shader = GROUND
 	ground.set_shader_parameter("cover", preload("res://map/cover.png"))
 	ground.set_shader_parameter("shade", preload("res://map/shade.png"))
+	add_child(districts)
+	districts.setup(data)
+	ground.set_shader_parameter("regional_cover", preload("res://map/regional_cover.png"))
+	ground.set_shader_parameter(
+		"region",
+		Vector4(
+			districts.bounds.position.x,
+			districts.bounds.position.y,
+			districts.bounds.size.x,
+			districts.bounds.size.y
+		)
+	)
+	count = districts.building_count
 	terrain()
 	var replaced = {"way/194744621": true}
 	for key in PINS:
@@ -109,7 +123,7 @@ func _ready():
 	obstacle(pins.taleju, Vector3(40., 13., 40.), PINS.taleju[2])
 	obstacle(pins.kal_bhairav, Vector3(5.3, 4., 3.45), PINS.kal_bhairav[2])
 	obstacle(pins.sundhara, Vector3(26., 1., 26.), PINS.sundhara[2])
-	collider(wall_faces)
+	add_child(collider(wall_faces))
 	wall_faces.clear()
 	forest(data.trees)
 
@@ -132,14 +146,14 @@ func pick(camera, screen):
 	return hit.collider.get_meta("landmark") if hit else ""
 
 
-func in_pond(pos):
+func blocked(pos):
 	for id in water:
 		if Geometry2D.is_point_in_polygon(pos, water[id]):
 			if id != RANI:
 				return true
 			var deck = Geometry2D.get_closest_point_to_segment(pos, bridge[0], bridge[1])
 			return pos.distance_to(deck) > 1.05
-	return false
+	return districts.blocked(pos)
 
 
 func pond_edge():
@@ -175,10 +189,10 @@ func pond_edge():
 
 
 func height_at(x: float, z: float) -> float:
-	var u: float = (x - grid.bounds[0]) / grid.step + grid.start
-	var v: float = (z - grid.bounds[1]) / grid.step + grid.start
-	var i := int(u)
-	var j := int(v)
+	var i = clampi(grid.east.bsearch(x, false) - 1, 0, grid.east.size() - 2)
+	var j = clampi(grid.south.bsearch(z, false) - 1, 0, grid.south.size() - 2)
+	var u: float = i + (x - grid.east[i]) / (grid.east[i + 1] - grid.east[i])
+	var v: float = j + (z - grid.south[j]) / (grid.south[j + 1] - grid.south[j])
 	var a = grid.y[j]
 	var b = grid.y[j + 1]
 	# Same diagonal as the rendered triangles.
@@ -205,49 +219,26 @@ func collider(faces: PackedVector3Array):
 	col.shape.backface_collision = true
 	col.shape.set_faces(faces)
 	body.add_child(col)
-	add_child(body)
+	return body
 
 
 func terrain():
-	var tool = SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var width = grid.east.size()
-	var floor_faces = PackedVector3Array()
-	var verts = PackedVector3Array()
 	var openings = []
 	for cut in grid.cuts:
 		var first = cut.rim[0]
 		var last = cut.rim[2]
 		openings.append(Rect2(first[0], first[1], last[0] - first[0], last[1] - first[1]))
-	for j in grid.south.size():
-		for i in width:
-			var x = grid.east[i]
-			var z = grid.south[j]
-			var v = Vector3(x, grid.y[j][i], z)
-			verts.append(v)
-			tool.set_uv((Vector2(x, z) - bounds.position) / bounds.size)
-			tool.set_uv2(Vector2.ZERO)
-			tool.add_vertex(v)
-			if i == 0 or j == 0:
-				continue
-			var a = j * width + i
-			var center = Vector2(x, z) - Vector2.ONE * grid.step * .5
-			var cut_out = false
-			for opening in openings:
-				if opening.has_point(center):
-					cut_out = true
-					break
-			var playable = bounds.has_point(center)
-			for index in [a - width - 1, a - width, a - 1, a - 1, a - width, a]:
-				if not cut_out:
-					tool.add_index(index)
-				if playable:
-					floor_faces.append(verts[index])
-	# Keep the walking floor at bridge level. Water and pit access are blocked separately.
-	var offset = verts.size()
+	# Let the renderer cull terrain behind the camera and outside the view.
+	for z in range(0, grid.south.size() - 1, 64):
+		for x in range(0, grid.east.size() - 1, 64):
+			terrain_patch(x, z, openings)
+	var tool = SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var offset = 0
 	for cut in grid.cuts:
 		var level = height_at(cut.rim[0][0], cut.rim[0][1])
 		for point in cut.rim:
+			tool.set_uv2(Vector2.ZERO)
 			tool.set_uv((Vector2(point[0], point[1]) - bounds.position) / bounds.size)
 			tool.set_uv2(Vector2.ZERO)
 			tool.add_vertex(Vector3(point[0], level, point[1]))
@@ -261,13 +252,54 @@ func terrain():
 			for index in [0, 1, 3, 3, 1, 2]:
 				tool.add_index(offset + index)
 			offset += 4
+	ground_surface(tool)
+
+
+func terrain_patch(x0, z0, openings):
+	var tool = SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var width = mini(65, grid.east.size() - x0)
+	var depth = mini(65, grid.south.size() - z0)
+	var floor_faces = PackedVector3Array()
+	var verts = PackedVector3Array()
+	var playable = extent.grow(40.)
+	for j in depth:
+		for i in width:
+			var x = grid.east[x0 + i]
+			var z = grid.south[z0 + j]
+			var v = Vector3(x, grid.y[z0 + j][x0 + i], z)
+			verts.append(v)
+			tool.set_uv((Vector2(x, z) - bounds.position) / bounds.size)
+			tool.set_uv2(Vector2.ZERO)
+			tool.add_vertex(v)
+			if i == 0 or j == 0:
+				continue
+			var a = j * width + i
+			var center = Vector2(x + grid.east[x0 + i - 1], z + grid.south[z0 + j - 1]) * .5
+			var cut_out = false
+			for opening in openings:
+				if opening.has_point(center):
+					cut_out = true
+					break
+			# Keep the walking floor at bridge level even where the visual surface has a cutout.
+			var on_map = playable.has_point(center)
+			for index in [a - width - 1, a - width, a - 1, a - 1, a - width, a]:
+				if not cut_out:
+					tool.add_index(index)
+				if on_map:
+					floor_faces.append(verts[index])
+	ground_surface(tool)
+	if not floor_faces.is_empty():
+		add_child(collider(floor_faces))
+
+
+func ground_surface(tool):
 	tool.generate_normals()
 	var node = MeshInstance3D.new()
 	node.mesh = tool.commit()
 	node.material_override = ground
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
-	collider(floor_faces)
 
 
 func vertex(a: Vector3, uv: Vector2):

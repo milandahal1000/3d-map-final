@@ -4,11 +4,13 @@ import hashlib
 import json
 import random
 
+import city_data
 import mapbox_earcut
 import numpy as np
 import rasterio
+import region
 import requests
-from osm import BOUNDS, CFG, OUTPUT, PROJECT, ROOT, X0, Y0, save
+from osm import CFG, OUTPUT, PROJECT, ROOT, X0, Y0, save
 from PIL import Image, ImageDraw, ImageFilter
 from rasterio.warp import Resampling, reproject
 from scipy.ndimage import gaussian_filter, map_coordinates
@@ -23,7 +25,6 @@ STEP = CFG["terrain_resolution_m"]
 # East and south offsets. Keep (0,0) exactly on a sample in both grids.
 LEFT, TOP, WIDTH, DEPTH = -400, -1280, 1740, 2000
 SIZE = 1025
-CX, CZ = LEFT + WIDTH // 2, TOP + DEPTH // 2
 DEM = ROOT / "data/raw/dem.tif"
 SCALE = 2
 
@@ -40,10 +41,16 @@ def fetch():
         raise ValueError("Wrong DEM tile checksum")
 
 
-def rectangle(a, b, step):
-    # Progressively reduce resolution beyond the city without cracks at the join.
-    rim = np.cumsum(np.geomspace(step, 1200, 76)).round()
-    return np.r_[a - rim[::-1], np.arange(a, b + 1, step), b + rim]
+def axis(a, b, core, length):
+    # 10 m under the original model, 20 m in the extension, then a coarser horizon.
+    rim = np.cumsum(np.geomspace(STEP * 2, 1200, 76)).round()
+    return np.r_[
+        a - rim[::-1],
+        np.arange(a, core, 2 * STEP),
+        np.arange(core, core + length, STEP),
+        np.arange(core + length, b + 1, 2 * STEP),
+        b + rim,
+    ]
 
 
 def shape(row):
@@ -63,11 +70,14 @@ def openings(sites):
         yield {"site": name, "rim": rim, "faces": indices.tolist()}
 
 
-def terrain(areas):
+def terrain(areas, extension, outline):
+    left, top, width, depth = region.bounds(outline)
+    cx, cz = left + width // 2, top + depth // 2
+    assert max(width, depth) < (SIZE - 1) * STEP
     with rasterio.open(DEM) as src:
         dem = np.empty((SIZE, SIZE), np.float32)
         origin = rasterio.transform.from_origin(
-            X0 + CX - STEP * SIZE / 2, Y0 - CZ + STEP * SIZE / 2, STEP, STEP
+            X0 + cx - STEP * SIZE / 2, Y0 - cz + STEP * SIZE / 2, STEP, STEP
         )
         reproject(
             rasterio.band(src, 1),
@@ -79,10 +89,35 @@ def terrain(areas):
         dem = gaussian_filter(dem, 3.2)
         # A single level for the linked open squares. Feather the transition into the streets.
         v, u = np.indices(dem.shape)
-        x = CX + (u - SIZE // 2) * STEP
-        z = CZ + (v - SIZE // 2) * STEP
+        x = cx + (u - SIZE // 2) * STEP
+        z = cz + (v - SIZE // 2) * STEP
+        # Shallow incisions follow open channels, including where a bridge masks the water.
+        channels = Image.new("L", (SIZE, SIZE))
+        draw = ImageDraw.Draw(channels)
+        for channel in extension["rivers"]:
+            path = [
+                (round((e - cx) / STEP) + SIZE // 2, round((-n - cz) / STEP) + SIZE // 2)
+                for e, n in channel["line"]
+            ]
+            draw.line(path, 255, max(1, round(channel["width_m"] / STEP)))
+        dem -= gaussian_filter(np.asarray(channels, dtype="f") / 255, 0.65) * 2.6
         sites = {a["id"]: shape(a) for a in areas}
-        for region in [
+        # Restrict flattening to bounded ponds. Riverbanks slope with the local ground.
+        for area in extension["areas"]:
+            tags = area["tags"]
+            if area["id"] in sites or tags.get("natural") != "water" or tags.get("water") == "river":
+                continue
+            pond = shape(area)
+            x1, n1, x2, n2 = pond.bounds
+            window = (
+                slice(max(0, int(SIZE // 2 + (-n2 - cz) / STEP) - 4), int(SIZE // 2 + (-n1 - cz) / STEP) + 6),
+                slice(max(0, int(SIZE // 2 + (x1 - cx) / STEP) - 4), int(SIZE // 2 + (x2 - cx) / STEP) + 6),
+            )
+            mask = contains_xy(pond.buffer(8), x[window], -z[window])
+            if mask.any():
+                patch = dem[window]
+                patch[mask] = np.median(patch[mask])
+        for surface in [
             Polygon([(-104, -39), (143, -53), (172, 118), (52, 153), (-114, 59)]),
             Point(523, -371).buffer(24),
             sites["way/70954208"].buffer(7),  # Sundhara steps
@@ -97,9 +132,9 @@ def terrain(areas):
                 and shape(a).area < 4000
             ),
         ]:
-            mask = contains_xy(region, x, -z)
+            mask = contains_xy(surface, x, -z)
             if mask.any():
-                weight = gaussian_filter(contains_xy(region.buffer(20), x, -z).astype("f"), 1.25)
+                weight = gaussian_filter(contains_xy(surface.buffer(20), x, -z).astype("f"), 1.25)
                 dem += (np.median(dem[mask]) - dem) * np.minimum(1, weight * 1.1)
         cuts = list(openings(sites))
         for cut in cuts:
@@ -112,7 +147,7 @@ def terrain(areas):
         ((dem - lo) * 65535 / (hi - lo)).round().clip(0, 65535).astype("<u2").tofile(
             processed / "terrain.raw"
         )
-        height = float(dem[SIZE // 2 - CZ // STEP, SIZE // 2 - CX // STEP])
+        height = float(dem[SIZE // 2 - cz // STEP, SIZE // 2 - cx // STEP])
         meta = {
             "minH": lo,
             "maxH": hi,
@@ -125,16 +160,16 @@ def terrain(areas):
             "format": "uint16 little-endian, north first",
         }
         save(processed / "terrain_meta.json", meta)
-        east = rectangle(LEFT, LEFT + WIDTH, STEP)
-        south = rectangle(TOP, TOP + DEPTH, STEP)
+        east = axis(left, left + width, LEFT, WIDTH)
+        south = axis(top, top + depth, TOP, DEPTH)
         gx, gz = np.meshgrid(east, south)
         lon, lat = PROJECT.transform(gx + X0, Y0 - gz, direction="INVERSE")
         cols, rows = (~src.transform) * (lon, lat)
         hills = map_coordinates(src.read(1), [rows - 0.5, cols - 0.5], order=1, mode="nearest")
         local = map_coordinates(
-            dem, [(gz - CZ) / STEP + SIZE // 2, (gx - CX) / STEP + SIZE // 2], order=1, mode="nearest"
+            dem, [(gz - cz) / STEP + SIZE // 2, (gx - cx) / STEP + SIZE // 2], order=1, mode="nearest"
         )
-        blend = np.clip((np.maximum(abs(gx - CX), abs(gz - CZ)) - 2400) / 2200, 0, 1)
+        blend = np.clip(np.maximum(abs(gx - cx) - width / 2, abs(gz - cz) - depth / 2) / 950, 0, 1)
         grid = np.round(local * (1 - blend) + hills * blend - height, 3)
         return {
             "east": east.tolist(),
@@ -142,7 +177,8 @@ def terrain(areas):
             "y": grid.tolist(),
             "bounds": [LEFT, TOP, WIDTH, DEPTH],
             "cuts": cuts,
-            "extent": list(BOUNDS.bounds),
+            "extent": list(outline.bounds),
+            "region": [left, top, width, depth],
             "start": 76,
             "step": STEP,
             "origin_height_m": height,
@@ -211,18 +247,21 @@ def paint(data):
     return mask
 
 
-def trees(data, mask):
+def trees(data, mask, region_bounds=None):
+    left, top, width, depth = region_bounds or [LEFT, TOP, WIDTH, DEPTH]
     rng = random.Random(2071)
     occupied = STRtree(
         [shape(b) for b in data["buildings"]]
         + [shape(a) for a in data["areas"] if a["id"] in ("way/70954208", "way/193705373")]
     )
-    result = [r["point"] + [11.0] for r in data["points"] if r["tags"].get("natural") == "tree"]
+    result = [r["point"] + [11.0] for r in data.get("points", []) if r["tags"].get("natural") == "tree"]
 
     tower_view = LineString([(472, -341), (522.77, -370.86)]).buffer(4)
 
     def plant(x, n):
-        i, j = int((x - LEFT) * SCALE), int((-n - TOP) * SCALE)
+        if region_bounds and LEFT <= x <= LEFT + WIDTH and TOP <= -n <= TOP + DEPTH:
+            return
+        i, j = int((x - left) * mask.width / width), int((-n - top) * mask.height / depth)
         if not (0 <= i < mask.width and 0 <= j < mask.height):
             return
         if (
@@ -233,7 +272,7 @@ def trees(data, mask):
             result.append([round(x, 2), round(n, 2), round(rng.uniform(4, 10), 2)])
 
     for row in data["areas"]:
-        if row["tags"].get("leisure") == "park":
+        if row["tags"].get("leisure") == "park" or (region_bounds and row["tags"].get("natural") == "wood"):
             poly = shape(row)
             x, y, u, v = poly.bounds
             for _ in range(int((u - x) * (v - y) / 98)):
@@ -241,13 +280,15 @@ def trees(data, mask):
                 if poly.contains(Point(px, pn)):
                     plant(px, pn)
     for r in data["roads"]:
-        if r["width_m"] >= 6:
+        if r["width_m"] >= (8 if region_bounds else 6):
             path = LineString(r["line"])
             for side in [-1, 1]:
                 edge = path.offset_curve(side * (r["width_m"] / 2 + 2))
-                for d in np.arange(6, edge.length, 18):
+                for d in np.arange(6, edge.length, 30 if region_bounds else 18):
                     p = edge.interpolate(d + rng.uniform(-4, 4))
                     plant(p.x, p.y)
+    if region_bounds:
+        return result
     shore = next(shape(a) for a in data["areas"] if a["id"] == "way/21565774").buffer(4).exterior
     for d in np.arange(0, shore.length, 16):
         p = shore.interpolate(d + rng.uniform(-3, 3))
@@ -281,9 +322,18 @@ def poles(data):
 def export(data):
     MAP.mkdir(exist_ok=True, parents=True)
     (MAP / "landmarks.json").write_bytes((ROOT / "data/landmarks/landmarks.json").read_bytes())
-    grid = terrain(data["areas"])
+    outline = city_data.coverage()
+    extension = json.loads(OUTPUT.with_name("extension.json").read_text())
+    extension["rivers"] = [
+        r
+        for r in extension["rivers"]
+        if r["tags"].get("covered") != "yes" and r["tags"].get("tunnel", "no") == "no"
+    ]
+    grid = terrain(data["areas"], extension, outline)
+    region_cover = region.landscape(extension, data, outline)
+    tiles = region.blocks(extension, grid)
     cover = paint(data)
-    vegetation = trees(data, cover)
+    vegetation = trees(data, cover) + trees(extension, region_cover, grid["region"])
     for row in data["buildings"]:
         rings = [row["outer"], *row["holes"]]
         points = np.vstack([r[:-1] for r in rings])
@@ -295,6 +345,8 @@ def export(data):
         MAP / "city.json",
         {
             "grid": grid,
+            "tiles": tiles,
+            "mask_size": region_cover.size,
             "buildings": data["buildings"],
             "trees": vegetation,
             "poles": poles(data),
@@ -303,7 +355,7 @@ def export(data):
         },
     )
     print(
-        f"{len(data['buildings'])} buildings, {len(vegetation)} trees. Origin {grid['origin_height_m']:.2f} m."
+        f"{len(data['buildings'])} central and {len(extension['buildings'])} outer buildings across {len(tiles)} tiles,  {len(vegetation)} trees. Origin {grid['origin_height_m']:.2f} m."
     )
 
 

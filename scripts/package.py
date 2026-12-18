@@ -19,10 +19,15 @@ def package(system, extension):
     paths = [player, pack]
     for file in [
         "data/processed/osm.json",
+        "data/processed/extension.json",
+        "data/processed/boundary.json",
         "scripts/config.yaml",
         "godot/map/walks.json",
+        "godot/map/districts.json",
         "data/landmarks/landmarks.json",
         "docs/osm.md",
+        "docs/extension.md",
+        "docs/boundary.md",
         "docs/SOURCES.md",
         "docs/ACCURACY_LOG.md",
         "docs/Godot-COPYRIGHT.txt",

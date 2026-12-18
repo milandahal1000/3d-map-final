@@ -53,10 +53,12 @@ func run():
 	root.add_child(game)
 	await physics_frame
 	await physics_frame
-	check(game.city.count == 4216 and game.city.models.size() == 14, "city loads")
-	check(game.city.in_pond(Vector2(870, -420)) and not game.city.in_pond(Vector2(830, -428.55)), "pond and bridge")
-	check(game.sites.size() == 19 and game.SPAWNS.size() == 19, "all destinations")
-	check(game.city.in_pond(Vector2(220, -685)), "Ikha Pokhari blocks walking")
+	check(game.city.count == 49127 and game.city.models.size() == 14, "city loads")
+	check(game.city.blocked(Vector2(870, -420)) and not game.city.blocked(Vector2(830, -428.55)), "pond and bridge")
+	check(game.sites.size() == 27 and game.stops.size() == 27, "all destinations")
+	check(game.city.blocked(Vector2(220, -685)), "Ikha Pokhari blocks walking")
+	check(game.city.blocked(Vector2(1854, -735)) and game.city.blocked(Vector2(1767, -1038)), "district ponds")
+	check(game.city.blocked(Vector2(-2500, -4200)), "outside Ring Road")
 	var mid = game.hud.size.x * .5
 	click(Vector2(mid + 113, 46))
 	check(game.city.after, "after button")
@@ -64,7 +66,38 @@ func run():
 	check(not game.city.after, "before button")
 	click(Vector2(game.hud.size.x - 148, 46))
 	check(game.hud.page == "map", "map button")
-	check(game.hud.placed.size() == 19, "every stop has a pin")
+	check(game.hud.placed.size() == 19, "old city pins")
+	var districts = game.city.districts
+	var old_tiles = districts.active.keys()
+	var top_left = Vector2(mid - 525, 91)
+	click(top_left + Vector2(890, 313))
+	check(game.hud.regional and game.hud.placed.size() == 8, "city map pins")
+	click(game.hud.placed.chabahil.get_global_rect().get_center())
+	await physics_frame
+	check(game.selected == "chabahil" and game.mode == "walk", "Chabahil map pin")
+	check(
+		districts.active.size() < districts.tiles.size() and not districts.active.has(old_tiles[0]),
+		"distant tiles unload"
+	)
+	# Cross the street towards the nearest mapped building wall.
+	await walk_route(game, [[3897.27, -1398.05]])
+	key(KEY_W, true)
+	for tick in 100:
+		await physics_frame
+	key(KEY_W, false)
+	check(absf(game.walker.position.z + 1399.18) < .3, "district wall collision")
+	game.hud.panel("map")
+	check(game.hud.regional, "district map opens outside old city")
+	click(top_left + Vector2(533, (game.hud.size.y - 189) * .5 - 12))
+	check(game.mode == "fly" and game.hud.page == "", "fly by map")
+	check(
+		absf(game.camera.position.x - 1150) < 5. and absf(game.camera.position.z + 265) < 5.,
+		"map flight coordinates"
+	)
+	game.hud.panel("map")
+	game.hud.change_map(true)
+	click(top_left + Vector2(890, 80))
+	check(not game.hud.regional, "old city button")
 	click(game.hud.placed.thamel.get_global_rect().get_center())
 	check(game.selected == "thamel" and game.mode == "walk" and game.hud.page == "", "Thamel map pin")
 	await physics_frame
@@ -73,7 +106,7 @@ func run():
 	key(KEY_ESCAPE, true)
 	key(KEY_ESCAPE, false)
 	check(game.hud.page == "", "dismiss map")
-	for id in game.SPAWNS:
+	for id in game.stops:
 		game.visit(id, true)
 		check(game.hud.page == "info", id + " panel")
 		game.switch_mode("walk")
@@ -160,8 +193,8 @@ func run():
 	)
 	game.home()
 	game.switch_mode("tour")
-	for i in game.SPAWNS.size():
-		check(game.selected == game.SPAWNS.keys()[i], "tour stop " + str(i))
+	for i in game.stops.size():
+		check(game.selected == game.stops.keys()[i], "tour stop " + str(i))
 		game.tour_time = 10.
 		await physics_frame
 	check(game.mode == "orbit", "tour completion")
