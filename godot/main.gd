@@ -31,6 +31,7 @@ const SPAWNS = {
 var stops = SPAWNS.duplicate()
 var walker = CharacterBody3D.new()
 var hud = Hud.new()
+var smoothing = ColorRect.new()
 var sites = {}
 var selected = "kasthamandap"
 var mode = "fly"
@@ -45,7 +46,13 @@ var tour_start = Vector3.ZERO
 var tour_focus = Vector3.ZERO
 var hour = 8.5
 var rain = false
-var quality = 1
+const SCALES = [75, 85, 90, 100]
+const PRESETS = [
+	{"scale": 0, "aa": 0, "shadows": 0, "detail": 0},
+	{"scale": 3, "aa": 1, "shadows": 1, "detail": 1},
+	{"scale": 3, "aa": 3, "shadows": 2, "detail": 2},
+]
+var options: Dictionary
 var nepali = false
 
 
@@ -104,10 +111,16 @@ func _ready():
 	walker.floor_snap_length = .32
 	walker.floor_constant_speed = true
 	add_child(walker)
+	# Smooth the scene before drawing text, map markers and controls.
+	smoothing.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	smoothing.material = ShaderMaterial.new()
+	smoothing.material.shader = preload("res://smooth.gdshader")
+	add_child(smoothing)
+	smoothing.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(hud)
 	hud.setup(self)
 	light()
-	graphics(quality)
+	graphics(1)
 	print(
 		"Loaded ", city.count, " buildings and ", city.models.size(), " landmarks in ", Time.get_ticks_msec(), " ms"
 	)
@@ -136,12 +149,18 @@ func light():
 
 
 func graphics(index):
-	quality = index
-	sun.shadow_enabled = index > 0
-	sun.directional_shadow_max_distance = 175. if index < 2 else 310.
-	get_viewport().msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][index]
-	get_viewport().mesh_lod_threshold = [3., 1.4, .8][index]
-	get_viewport().scaling_3d_scale = [.76, 1., 1.][index]
+	options = PRESETS[index].duplicate()
+	apply_graphics()
+
+
+func apply_graphics():
+	sun.shadow_enabled = options.shadows > 0
+	sun.directional_shadow_max_distance = 310. if options.shadows == 2 else 175.
+	smoothing.visible = options.aa == 1
+	var view = get_viewport()
+	view.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][options.aa]
+	view.mesh_lod_threshold = [3., 1.4, .8][options.detail]
+	view.scaling_3d_scale = SCALES[options.scale] * .01
 
 
 func home():
@@ -365,7 +384,7 @@ func _unhandled_input(event):
 						else DisplayServer.WINDOW_MODE_FULLSCREEN
 					)
 				)
-	if hud.page in ["map", "settings", "credits", "split"]:
+	if hud.page in ["map", "settings", "graphics", "credits", "split"]:
 		return
 	if event is InputEventMouseButton:
 		if event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
@@ -410,7 +429,7 @@ func _physics_process(delta):
 		)
 	):
 		return
-	if hud.page in ["map", "settings", "credits", "split"]:
+	if hud.page in ["map", "settings", "graphics", "credits", "split"]:
 		return
 	var keys = Vector2(
 		int(Input.is_key_pressed(KEY_RIGHT)) - int(Input.is_key_pressed(KEY_LEFT)),
@@ -485,7 +504,7 @@ func capture():
 			"region", "valley":
 				hud.panel("map")
 				hud.change_map(action)
-			"map", "info", "settings", "credits":
+			"map", "info", "settings", "graphics", "credits":
 				hud.panel(action)
 			_:
 				if action in sites:

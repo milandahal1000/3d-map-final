@@ -16,7 +16,7 @@ Ten footprints have explicit heights, including five questionable 0.1 m values. 
 
 ## Rendering and walking
 
-Phase 4 replaces 91 Swayambhunath footprints with their [more detailed versions](valley.md). The remaining 44,820 district footprints occupy 285 tiles. The tiles group footprints by the first vertex on a 360 m grid. Each compressed mesh contains wall and roof triangles. The app loads tiles within 2.3 km of the camera and releases them beyond 2.5 km. It adds collision surfaces within 180 m and removes them beyond 360 m. The [eight walking stops](../godot/map/districts.json) store east and **south** offsets for the Godot camera.
+Phase 4 replaces 91 Swayambhunath footprints with their [more detailed versions](valley.md). The remaining 44,820 district footprints occupy 285 tiles. The tiles group footprints by the first vertex on a 360 m grid. Each compressed mesh contains wall and roof triangles. The app loads tiles within 2.3 km of the camera and releases them beyond 2.5 km. The detailed core and valley buildings also stop drawing at 2.5 km. The terrain continues to the horizon. The app adds district collision surfaces within 180 m and removes them beyond 360 m. The [eight walking stops](../godot/map/districts.json) store east and **south** offsets for the Godot camera.
 
 The ground mask follows mapped roads, bridges, parks and water features. Estimated cuts of up to 2.6 m follow open channels including the Bagmati, Bishnumati, Dhobi Khola and Tukucha. The line direction guides the water animation. Monsoon mode widens the visible channel. Kamal Pokhari and Nag Pokhari use levelled terrain. Roadside and park trees are illustrative.
 

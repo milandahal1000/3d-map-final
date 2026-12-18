@@ -113,6 +113,7 @@ func _ready():
 				body.set_meta("landmark", key)
 				model.add_child(body)
 				for mesh in model.find_children("*", "MeshInstance3D", true, false):
+					mesh.visibility_range_end = districts.VIEW_DISTANCE
 					var shape = CollisionShape3D.new()
 					shape.shape = mesh.mesh.create_trimesh_shape()
 					shape.transform = model.global_transform.affine_inverse() * mesh.global_transform
@@ -133,6 +134,7 @@ func _ready():
 	for group in blocks.values():
 		var node = MeshInstance3D.new()
 		node.mesh = group.commit()
+		node.visibility_range_end = districts.VIEW_DISTANCE
 		node.material_override = facade
 		add_child(node)
 	blocks.clear()

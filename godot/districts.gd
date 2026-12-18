@@ -1,5 +1,7 @@
 extends Node3D
 
+const VIEW_DISTANCE = 2500.
+
 # Outer blocks use the same façade material as the old city. Each compressed tile
 # contains consecutive float32 arrays of positions, normals, colours, UV and UV2.
 var tiles: Array
@@ -67,7 +69,7 @@ func stream(pos: Vector3):
 		var distance = here.distance_to(near)
 		var node = active.get(id)
 		if distance > 2300.:
-			if node and distance > 2500.:
+			if node and distance > VIEW_DISTANCE:
 				node.queue_free()
 				active.erase(id)
 			continue

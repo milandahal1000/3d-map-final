@@ -44,6 +44,34 @@ func walk_route(game, stops):
 	key(KEY_SHIFT, false)
 
 
+func check_graphics(game):
+	var hud = game.hud
+	var view = game.get_viewport()
+	hud.panel("settings")
+	var origin = hud.frame.global_position
+	click(origin + Vector2(250, 200))
+	check(hud.page == "graphics" and game.smoothing.visible, "open graphics options with fast smoothing")
+	click(origin + Vector2(140, 200))
+	check(is_equal_approx(view.scaling_3d_scale, .85), "custom resolution")
+	click(origin + Vector2(230, 300))
+	check(view.msaa_3d == Viewport.MSAA_2X and not game.smoothing.visible, "smoothing modes are exclusive")
+	click(origin + Vector2(75, 390))
+	click(origin + Vector2(310, 480))
+	check(
+		not game.sun.shadow_enabled and is_equal_approx(view.mesh_lod_threshold, .8), "shadow and model overrides"
+	)
+	check(game.PRESETS.find(game.options) == -1, "custom graphics leave presets unchanged")
+	click(origin + Vector2(310, 114))
+	check(view.msaa_3d == Viewport.MSAA_4X and game.sun.directional_shadow_max_distance == 310., "high preset")
+	click(origin + Vector2(75, 114))
+	check(not game.sun.shadow_enabled and view.msaa_3d == Viewport.MSAA_DISABLED, "low preset")
+	click(origin + Vector2(190, hud.frame.size.y - 44))
+	check(hud.page == "settings", "graphics back button")
+	click(origin + Vector2(190, 245))
+	check(game.smoothing.visible and game.sun.shadow_enabled and view.scaling_3d_scale == 1., "medium preset")
+	hud.close()
+
+
 func _initialize():
 	run.call_deferred()
 
@@ -67,6 +95,11 @@ func run():
 	check(clipped.size() >= 20 and clipped.has(edge.position), "minimap clips to the neighbourhood corner")
 	for point in clipped:
 		check(edge.has_point(point), "minimap stays within its atlas tile")
+	check_graphics(game)
+	for pair in game.city.models.values():
+		for model in pair:
+			for mesh in model.find_children("*", "MeshInstance3D", true, false):
+				check(mesh.visibility_range_end == game.city.districts.VIEW_DISTANCE, "landmark draw distance")
 	var mid = game.hud.size.x * .5
 	click(Vector2(mid + 113, 46))
 	check(game.city.after, "after button")
@@ -228,7 +261,7 @@ func run():
 	check(game.mode == "orbit", "tour completion")
 	for ne in [true, false]:
 		game.nepali = ne
-		for page in ["map", "info", "settings", "credits"]:
+		for page in ["map", "info", "settings", "graphics", "credits"]:
 			game.hud.panel(page)
 			await process_frame
 			check(game.hud.page == page, page + " panel")

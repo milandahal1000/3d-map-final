@@ -1,6 +1,6 @@
 # Kathmandu 2071
 
-Explore Kathmandu at full scale on **1 April 2015**. Walk from Durbar Square to Asan, cross the bridge to Rani Pokhari or fly to the stupas at Swayambhunath and Boudhanath. Phase 4 adds four heritage visits to the 33.98 km² city map. There are now **18 landmarks, 13 street walks and 49,907 building footprints**. The app runs offline. Selecting a source link opens a browser.
+Explore Kathmandu at full scale on **1 April 2015**. Walk from Durbar Square to Asan, cross the bridge to Rani Pokhari or fly to the stupas at Swayambhunath and Boudhanath. The map covers 33.98 km² of the city and includes four heritage visits across the valley. There are now **18 landmarks, 13 street walks and 49,907 building footprints**. The app runs offline. Selecting a source link opens a browser.
 
 ![Clockwise from top left, Krishna Mandir in Patan, Vatsala Durga in Bhaktapur, Boudhanath and Swayambhunath](docs/valley.jpg)
 
@@ -31,7 +31,19 @@ On the old city map, choose **Explore inside Ring Road**. Click land inside the 
 
 Choose **Valley heritage** on either map. Select Patan Durbar Square, Bhaktapur Durbar Square, Swayambhunath Stupa or Boudhanath Stupa. Press **G** for a street view, **C** to compare dates or **I** for a dated photo and sources. The Swayambhu street walk on the Ring Road map is a separate stop.
 
-Use the language button for Nepali. Settings includes time of day, dry or monsoon appearance, graphics quality, labels and credits.
+Use the language button for Nepali. Open **Settings** for the time of day, dry or monsoon appearance, graphics, labels and credits.
+
+### Phase 5 graphics controls
+
+Choose **Settings → Adjust graphics** to see the frame rate while changing the current view. Select a preset to reset all four options. The app starts each session on Medium.
+
+| Preset | 3D resolution | Edge smoothing | Shadows | Model detail |
+|---|---:|---|---|---|
+| Low | 75% | Off | Off | Low |
+| Medium | 100% | Fast | 175 m | Medium |
+| High | 100% | 4× MSAA | 310 m | High |
+
+Fast smooths edges before the map and text are drawn. For sharper thin details, try **2×** or **4×**. For a smoother walk, reduce **3D resolution** to 90% or 85%. The interface stays at the window resolution. Model detail controls how quickly imported meshes simplify with distance.
 
 ## Historical limits
 
@@ -47,7 +59,7 @@ godot --path godot
 godot --headless --fixed-fps 60 --path godot --script ../tests/scene.gd
 ```
 
-Use `.tools/godot` in place of `godot` on the development machine. The renderer uses OpenGL compatibility mode. See [desktop checks and performance](docs/VERIFICATION.md). Engine coordinates are metres, with X east, Y up and Z south. The reference origin is 85.3066° E, 27.7039° N at 1302.22 m in the processed terrain.
+Use `.tools/godot` in place of `godot` on the development machine. The renderer uses OpenGL compatibility mode. See [desktop checks and performance](docs/VERIFICATION.md) for the benchmark commands and results. Engine coordinates are metres, with X east, Y up and Z south. The reference origin is 85.3066° E, 27.7039° N at 1302.22 m in the processed terrain.
 
 ## Reproduce the map and models
 

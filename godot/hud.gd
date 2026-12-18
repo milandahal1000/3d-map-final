@@ -34,6 +34,7 @@ var placed := {}
 var frames = []
 var split := .5
 var frame
+var rate: Label
 
 
 func setup(node):
@@ -155,6 +156,7 @@ func refresh():
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
+	rate = null
 	labels.clear()
 	placed.clear()
 	var w = size.x
@@ -236,7 +238,16 @@ func refresh():
 			refresh()
 	)
 	button(tools, 67, 5, 61, 38, lang("Map", "नक्सा"), panel.bind("map"), page == "map")
-	button(tools, 130, 5, 88, 38, lang("Settings", "सेटिङ"), panel.bind("settings"), page == "settings")
+	button(
+		tools,
+		130,
+		5,
+		88,
+		38,
+		lang("Settings", "सेटिङ"),
+		panel.bind("settings"),
+		page in ["settings", "graphics", "credits"]
+	)
 	var dock = rect(self, mid - 208, h - 81, 416, 57, PANEL, 11, LINE)
 	var x = 6
 	for key in MODES:
@@ -303,6 +314,8 @@ func refresh():
 		button(frame, 338, 9, 37, 37, "×", close)
 		if page == "settings":
 			settings()
+		elif page == "graphics":
+			graphics_options()
 		elif page == "info":
 			information()
 		else:
@@ -478,18 +491,18 @@ func settings():
 	update.call(game.hour)
 	button(frame, 20, 138, 170, 37, lang("Dry season", "सुक्खा"), weather.bind(false), not game.rain)
 	button(frame, 196, 138, 170, 37, lang("Monsoon", "वर्षा"), weather.bind(true), game.rain)
-	label(frame, 23, 191, 330, 31, lang("Graphics", "दृश्य गुणस्तर"), 16, GOLD)
-	for i in 3:
-		button(
-			frame,
-			20 + 116 * i,
-			228,
-			111,
-			36,
-			lang(["Low", "Medium", "High"][i], ["न्यून", "मध्यम", "उच्च"][i]),
-			quality.bind(i),
-			game.quality == i
-		)
+	preset_row(191, lang("Graphics", "दृश्य गुणस्तर"))
+	button(
+		frame,
+		201,
+		186,
+		165,
+		34,
+		lang("Adjust graphics", "दृश्य मिलाउनुहोस्"),
+		panel.bind("graphics"),
+		false,
+		Color("354443")
+	)
 	button(
 		frame,
 		21,
@@ -529,9 +542,57 @@ func weather(value):
 	refresh()
 
 
-func quality(index):
-	game.graphics(index)
+func option_row(y, title, choices, selected, key):
+	label(frame, 23, y, 330, 31, title, 16, GOLD)
+	var width = 348. / choices.size()
+	for i in choices.size():
+		button(frame, 20 + width * i, y + 37, width - 5, 36, choices[i], select_option.bind(key, i), selected == i)
+
+
+func preset_row(y, title):
+	var names = lang(["Low", "Medium", "High"], ["न्यून", "मध्यम", "उच्च"])
+	var selected = game.PRESETS.find(game.options)
+	if selected == -1:
+		title += lang("  ·  Custom", "  ·  आफ्नै")
+	option_row(y, title, names, selected, "preset")
+
+
+func select_option(key, index):
+	if key == "preset":
+		game.graphics(index)
+	else:
+		game.options[key] = index
+		game.apply_graphics()
 	refresh()
+
+
+func graphics_options():
+	label(frame, 21, 10, 215, 40, lang("Graphics", "दृश्य गुणस्तर"), 22, PAPER, true)
+	rate = label(frame, 229, 10, 95, 40, "", 16, GOLD)
+	rate.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	preset_row(59, lang("Preset", "पूर्वनिर्धारित"))
+	var opts = game.options
+	var scales = []
+	for scale in game.SCALES:
+		scales.append(str(scale) + "%")
+	option_row(151, lang("3D resolution", "३डी रिजोल्युसन"), scales, opts.scale, "scale")
+	var off = lang("Off", "बन्द")
+	option_row(
+		243, lang("Edge smoothing", "किनारा मिलाउने"), [off, lang("Fast", "छिटो"), "2×", "4×"], opts.aa, "aa"
+	)
+	option_row(335, lang("Shadow distance", "छायाको दूरी"), [off, "175 m", "310 m"], opts.shadows, "shadows")
+	var detail = lang(["Low", "Medium", "High"], ["न्यून", "मध्यम", "उच्च"])
+	option_row(427, lang("Model detail", "नमुनाको विवरण"), detail, opts.detail, "detail")
+	button(
+		frame,
+		21,
+		frame.size.y - 64,
+		345,
+		40,
+		lang("Back to settings", "सेटिङमा फर्कनुहोस्"),
+		panel.bind("settings"),
+		true
+	)
 
 
 func toggle_labels():
@@ -663,6 +724,9 @@ func credits():
 
 func _process(_delta):
 	if not game or not visible:
+		return
+	if rate:
+		rate.text = "%d FPS" % Engine.get_frames_per_second()
 		return
 	queue_redraw()
 	var bounds = []
