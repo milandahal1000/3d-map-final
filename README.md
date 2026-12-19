@@ -4,7 +4,7 @@ Explore Kathmandu at full scale on **1 April 2015**. Walk from Durbar Square to 
 
 ![Clockwise from top left, Krishna Mandir in Patan, Vatsala Durga in Bhaktapur, Boudhanath and Swayambhunath](docs/valley.jpg)
 
-[Explore the expanded city](docs/city.jpg) · [Walk the market streets](docs/markets.jpg) · [See Kathmandu in the rain](docs/monsoon.jpg) · [Compare the two rebuilt landmarks](docs/rebuilt.jpg) · [Explore Asan at night](docs/night.jpg) · [Try photo mode at Boudhanath](docs/photo-mode.jpg) · [View Kamal Pokhari](docs/districts.png) · [Rani Pokhari and its west bridge](docs/old-core.png) · [Compare Durbar Square before and after the earthquakes](docs/comparison.png)
+[See the new trees, grass, stone and water](docs/nature.jpg) · [Explore the expanded city](docs/city.jpg) · [Walk the market streets](docs/markets.jpg) · [See Kathmandu in the rain](docs/monsoon.jpg) · [Compare the two rebuilt landmarks](docs/rebuilt.jpg) · [Explore Asan at night](docs/night.jpg) · [Try photo mode at Boudhanath](docs/photo-mode.jpg) · [View Kamal Pokhari](docs/districts.png) · [Rani Pokhari and its west bridge](docs/old-core.png) · [Compare Durbar Square before and after the earthquakes](docs/comparison.png)
 
 ## Start the app
 
@@ -20,6 +20,7 @@ From the project root on this laptop, run `./build/linux/Kathmandu2071.x86_64`. 
 | Fly down / up / change speed | Q / E / mouse wheel |
 | Orbit around a site / zoom | Drag or A and D / wheel or W and S |
 | Choose a site | Click a model or label, open the map with M, or use [ and ] |
+| Make ripples | Left-click open water without dragging |
 | Stop details and sources | I |
 | Switch between Before and After | B |
 | Show rebuilt landmarks / return to the previous 2015 view | R |
@@ -35,6 +36,15 @@ On the old city map, choose **Kathmandu & Patan**. Click land inside the outline
 Choose **Valley heritage** on either map. Select Patan Durbar Square, Bhaktapur Durbar Square, Swayambhunath Stupa or Boudhanath Stupa. Press **G** for a street view, **C** to compare dates or **I** for a dated photo and sources. The Swayambhu street walk on the Kathmandu & Patan map is a separate stop.
 
 Use the language button for Nepali. Open **Settings** for the time of day, rain, graphics, labels and credits.
+
+### Phase 12 parks, stone and water
+
+- Open **M** and choose **Rani Pokhari**. Look for the dome and arches in the water, then press **G** and turn sideways on the bridge. Click the water beyond the railing to send out a ripple. Nearby clicks make waves that cross each other.
+- Walk through **Ratna Park** for branching trees, wind in the leaves and grass along the paths. **Tundikhel** has a wider view of the grass moving in patches.
+- At **Pashupatinath**, follow the Bagmati footpath to see the stones on the bank. Raise **Rain** in **Settings** to see a wider, faster current. For a calmer reflection, visit **Kamal Pokhari**.
+- Look closely at the joints between stones at **Sundhara**. The shallow water around the inner paving reflects the walls. Clicking the basin selects the landmark.
+
+The nearest visible water surface reflects the scene. Distant water uses the sky colour. The model detail setting controls reflection resolution. A click starts a local four-second wave simulation. Clicking farther away moves the simulation to the new spot.
 
 ### Phase 11 city coverage
 
@@ -60,7 +70,7 @@ Open **Settings** and drag **Rain** in 5% steps. You can also click the slider a
 
 Try **G** at **Rani Pokhari** and look down beside the bridge for ripples. At **Asan**, set **Night 20:00** and look for streetlight reflections on the paving. Switch on **Load shedding** to see which lights go out.
 
-Falling drops and rain ripples pause in photo mode and during a split comparison. Ordinary water movement continues. The weather is illustrative. It does not reconstruct conditions on a specific day.
+Wind, waves, falling drops and rain ripples pause in photo mode and during a split comparison. The weather is illustrative. It does not reconstruct conditions on a specific day.
 
 ### Phase 8 rebuilt landmarks
 
@@ -126,6 +136,10 @@ uv pip install -r scripts/requirements.txt
 .venv/bin/python scripts/city_data.py
 .venv/bin/python scripts/valley.py
 .venv/bin/python scripts/terrain.py
+.venv/bin/python scripts/foliage.py
+.venv/bin/python scripts/grass.py
+.venv/bin/python scripts/stones.py
+.venv/bin/python scripts/surfaces.py
 .venv/bin/python scripts/references.py
 .venv/bin/python scripts/landmark_models.py
 .venv/bin/python scripts/new_dharahara.py

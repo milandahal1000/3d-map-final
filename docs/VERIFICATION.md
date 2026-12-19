@@ -1,5 +1,28 @@
 # Desktop verification
 
+## Phase 12 parks, stone and water
+
+The 36 morning stops on Medium had a median of **64.5 FPS** on Linux with Intel Iris Xe. The slowest average was 41.3 FPS at Swayambhunath. Godot 4.8 reported a 1920 × 1043 viewport for the 1920 × 1080 window request. Each measurement covers 1.8 seconds after 20 warm-up frames. Travel and loading are excluded. The scene loaded in 9.38 seconds. The highest counts were 596 draws, 2,682,596 primitives and 586 MiB of texture memory.
+
+| View | Average FPS |
+|---|---:|
+| Rani Pokhari | 41.5 |
+| Ratna Park | 47.2 |
+| Tundikhel | 61.0 |
+| Kamal Pokhari | 49.6 |
+| Pashupatinath | 55.3 |
+| Sundhara | 64.9 |
+
+- All 30 Python tests passed. Rebuilding the foliage atlas, grass mask, stone clusters, relief texture and water index in a separate directory gave byte-identical results. All 12,038 stone clusters start on a dry cell adjacent to permanent water.
+- A fresh import from the staged files passed the scene checks. The tests include clicks from the Rani Pokhari bridge, wave propagation and decay, downstream movement, bank boundaries, dry land, Bhaktapur ponds, Sundhara and the photo pause.
+- In a fixed view of Rani Pokhari, switching off the reflection removed the reflected temple and bridge. Follow-up frames showed rings moving across the reflected trees. Day, night, monsoon and close ground views were inspected for texture and shadow artifacts.
+- The extracted Linux player rendered the bridge walk, Kamal Pokhari, Tundikhel, Pashupatinath and Ratna Park. The extracted Windows player rendered the Rani Pokhari orbit, Ratna Park and a rainy Kamal Pokhari under Wine. Wine warned that it could not read the monitor's SDR white level. Native Windows and other GPUs remain untested.
+- Both ZIPs passed CRC and checksum checks. They contain matching game packs, the map data and 35 working relative documentation links each.
+
+A separate 1280 × 720 check from the Rani Pokhari bridge measured active click ripples over 2.3 seconds on Linux. Medium averaged 65.1 FPS dry and 59.1 FPS with full rain. Low averaged 98.2 FPS in rain. High averaged 47.9 FPS dry. The mirror widths were 368, 640 and 960 pixels on Low, Medium and High.
+
+A first Linux bridge capture during simultaneous checks reported 16 FPS. The same packaged view alone reported 69 FPS. The Windows capture at rainy Kamal Pokhari reported 12 FPS during simultaneous checks and 22 FPS alone. These capture counters include startup. A follow-up used the same Windows executable under Wine with a temporary benchmark scene, 60 warm-up frames and 3.2 seconds per view. In full rain on Medium at 1280 × 720, Kamal Pokhari averaged 67.0 FPS, Rani Pokhari 67.0 FPS and Ratna Park 72.2 FPS.
+
 ## Phase 11 city coverage
 
 The expanded map joins the Kathmandu municipal area and the Ring Road interior. The queries span the entire 60.476 km² outline. The 2015 source still has unmapped streets and buildings.

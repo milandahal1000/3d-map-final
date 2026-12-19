@@ -267,6 +267,40 @@ func check_rebuilt(game, mid):
 	game.home()
 
 
+func check_water(game):
+	var water = game.water
+	check(is_equal_approx(game.city.basin.y, game.city.pins.sundhara.y - 4.45), "Sundhara water level")
+	check(not water.disturb(Vector2.ZERO, 1.), "no waves on land")
+	for point in [Vector2(220, -685), Vector2(1854, -735), Vector2(11913, 3643)]:
+		check(water.sample(point).x == 255., "water index includes pond " + str(point))
+	game.visit("rani_pokhari")
+	game.switch_mode("walk")
+	game.camera.look_at(Vector3(850, game.city.pond_level, -408))
+	water.reflect_view(game.camera, 1)
+	check(is_equal_approx(water.plane, game.city.pond_level), "mirror follows recessed water level")
+	click(root.get_visible_rect().size * .5)
+	check(water.remaining > 0. and water.current == Vector2.ZERO, "water click from bridge")
+	var center = (water.SIDE + 1) * (water.SIDE / 2)
+	check(water.front[center] < -.1 and water.front[center + 8] == 0., "local displacement")
+	for tick in 18:
+		water.advance(water.DT, 0.)
+	check(absf(water.front[center + 8]) > .001, "wave reaches 1.44 m after 0.6 s")
+	for tick in 104:
+		water.advance(water.DT, 0.)
+	check(water.remaining == 0. and not game.city.ground.get_shader_parameter("splash_on"), "wave fades")
+	check(water.disturb(Vector2(4202, -656), 1.), "Bagmati river click")
+	var start = water.origin
+	check(water.wet.has(0) and water.wet.has(1), "river patch straddles shoreline")
+	for tick in 30:
+		water.advance(water.DT, 1.)
+	check(water.origin.distance_to(start + water.current * 1.9) < .02, "monsoon carries ripples downstream")
+	for i in water.wet.size():
+		if not water.wet[i] and water.front[i] != 0.:
+			check(false, "dry bank stays stationary")
+			break
+	game.home()
+
+
 func check_photo(game):
 	var photo = game.photo
 	var before = game.camera.transform
@@ -275,9 +309,12 @@ func check_photo(game):
 	game.light()
 	game._process(.1)
 	var rain_time = game.rain_time
+	var wind = game.nature_time
+	var remaining = game.water.remaining
 	click(Vector2(game.hud.size.x - 302, 46))
 	game._process(.1)
 	check(game.rain_time == rain_time, "photo holds raindrops and ripples")
+	check(game.nature_time == wind and game.water.remaining == remaining, "photo freezes wind and waves")
 	check(photo.active and game.hud.page == "photo" and not photo.lens.visible, "photo button")
 	var point = photo.Geo.lat_lon(11971.44, 3695.18)
 	check(point.distance_to(Vector2(27.6719852, 85.4284555)) < .000009, "Bhaktapur WGS84")
@@ -372,6 +409,7 @@ func run():
 		check(edge.has_point(point), "minimap stays within its atlas tile")
 	check_graphics(game)
 	check_lighting(game)
+	check_water(game)
 	await check_photo(game)
 	for pair in game.city.models.values():
 		for model in pair:

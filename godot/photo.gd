@@ -26,6 +26,7 @@ func _ready():
 	var quad = QuadMesh.new()
 	quad.size = Vector2(2, 2)
 	lens.mesh = quad
+	lens.layers = game.City.HIDE_FROM_MIRROR
 	lens.extra_cull_margin = 16384.
 	lens.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	lens.material_override = ShaderMaterial.new()

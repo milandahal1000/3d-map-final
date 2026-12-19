@@ -10,6 +10,7 @@ const BRICK = ["a65940", "b66647", "964c39", "b97457", "975842", "b06a50"]
 const RCC = ["dfbe94", "cfa898", "ded1b4", "a9b5ac", "c7bb9d", "bea392", "d5987e", "cfb985", "9aafb1"]
 const WOOD = Color("4d3026")
 const ROOF = Color("994832")
+const HIDE_FROM_MIRROR = 2
 const RANI = "way/21565774"
 const PODIUM_RADIUS = 13.5
 const PINS = {
@@ -48,6 +49,9 @@ var rebuilt: bool:
 		return period == Period.REBUILT
 var tower: Vector3
 var water = {}
+var rani_cut: Rect2
+var pond_level: float
+var basin: Vector3
 var bridge = PackedVector2Array()
 var bounds: Rect2
 var extent: Rect2
@@ -87,6 +91,7 @@ func _ready():
 	facade.shader = FACADE
 	facade.set_shader_parameter("shop_signs", preload("res://map/shop_signs.png"))
 	ground.shader = GROUND
+	ground.set_shader_parameter("relief", preload("res://map/relief.png"))
 	ground.set_shader_parameter("site_cover", preload("res://map/sites_cover.png"))
 	ground.set_shader_parameter("sites", regions)
 	ground.set_shader_parameter("cover", preload("res://map/cover.png"))
@@ -105,6 +110,9 @@ func _ready():
 	)
 	count = districts.building_count
 	terrain()
+	var masonry = ShaderMaterial.new()
+	masonry.shader = preload("res://masonry.gdshader")
+	masonry.set_shader_parameter("relief", preload("res://map/relief.png"))
 	var replaced = {"way/194744621": true}
 	for key in landmarks:
 		var p = landmarks[key]
@@ -136,6 +144,15 @@ func _ready():
 				model.add_child(body)
 				for mesh in model.find_children("*", "MeshInstance3D", true, false):
 					mesh.visibility_range_end = districts.VIEW_DISTANCE
+					var finish = mesh.get_active_material(0).resource_name
+					if finish == "lm_stone":
+						mesh.material_override = masonry
+					elif key == "sundhara" and finish == "lm_lime":
+						# The model's shallow pool surrounds the slightly raised inner paving.
+						basin = pins.sundhara + Vector3.DOWN * 4.45
+						mesh.material_override = ground
+						mesh.set_instance_shader_parameter("wave_scale", .16)
+						mesh.layers = HIDE_FROM_MIRROR
 					var shape = CollisionShape3D.new()
 					shape.shape = mesh.mesh.create_trimesh_shape()
 					shape.transform = model.global_transform.affine_inverse() * mesh.global_transform
@@ -178,7 +195,9 @@ func _ready():
 	)
 	add_child(collider(wall_faces))
 	wall_faces.clear()
-	forest(data.trees)
+	preload("res://forest.gd").new().plant(self, data.trees)
+	add_child(preload("res://grass.gd").new())
+	preload("res://stones.gd").build(self)
 
 
 func change_time(value: Period):
@@ -293,7 +312,10 @@ func terrain():
 	for cut in grid.cuts:
 		var first = cut.rim[0]
 		var last = cut.rim[2]
-		openings.append(Rect2(first[0], first[1], last[0] - first[0], last[1] - first[1]))
+		var rect = Rect2(first[0], first[1], last[0] - first[0], last[1] - first[1])
+		openings.append(rect)
+		if cut.site == "rani_pokhari":
+			rani_cut = rect
 	# Let the renderer cull terrain behind the camera and outside the view.
 	for z in range(0, grid.south.size() - 1, 64):
 		for x in range(0, grid.east.size() - 1, 64):
@@ -304,20 +326,27 @@ func terrain():
 	for cut in grid.cuts:
 		var level = height_at(cut.rim[0][0], cut.rim[0][1])
 		for point in cut.rim:
-			tool.set_uv2(Vector2.ZERO)
 			tool.set_uv((Vector2(point[0], point[1]) - bounds.position) / bounds.size)
-			tool.set_uv2(Vector2.ZERO)
 			tool.add_vertex(Vector3(point[0], level, point[1]))
 		for index in cut.faces:
 			tool.add_index(offset + int(index))
 		offset += cut.rim.size()
 		if cut.site == "rani_pokhari":
-			for point in cut.rim.slice(0, 4):
-				tool.set_uv2(Vector2.ONE)
-				tool.add_vertex(Vector3(point[0], level - 2.65, point[1]))
-			for index in [0, 1, 3, 3, 1, 2]:
-				tool.add_index(offset + index)
-			offset += 4
+			# The recessed water can move independently of the bridge collision floor.
+			pond_level = level - 2.65
+			var center = rani_cut.get_center()
+			var surface = PlaneMesh.new()
+			surface.size = rani_cut.size
+			surface.subdivide_width = 319
+			surface.subdivide_depth = 239
+			var node = MeshInstance3D.new()
+			node.position = Vector3(center.x, pond_level, center.y)
+			node.set_instance_shader_parameter("wave_scale", 1.)
+			node.mesh = surface
+			node.material_override = ground
+			node.layers = HIDE_FROM_MIRROR
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(node)
 	ground_surface(tool)
 
 
@@ -336,7 +365,6 @@ func terrain_patch(x0, z0, openings):
 			var v = Vector3(x, grid.y[z0 + j][x0 + i], z)
 			verts.append(v)
 			tool.set_uv((Vector2(x, z) - bounds.position) / bounds.size)
-			tool.set_uv2(Vector2.ZERO)
 			tool.add_vertex(v)
 			if i == 0 or j == 0:
 				continue
@@ -356,13 +384,16 @@ func terrain_patch(x0, z0, openings):
 					floor_faces.append(verts[index])
 	ground_surface(tool)
 	if not floor_faces.is_empty():
-		add_child(collider(floor_faces))
+		var floor_body = collider(floor_faces)
+		floor_body.set_meta("terrain", true)
+		add_child(floor_body)
 
 
 func ground_surface(tool):
 	tool.generate_normals()
 	var node = MeshInstance3D.new()
 	node.mesh = tool.commit()
+	node.layers = HIDE_FROM_MIRROR
 	node.material_override = ground
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
@@ -686,55 +717,3 @@ func upper_part(part, low, dome := false):
 					quad(prev_a, u, v, prev_d, color, -2, width, rise)
 			prev_a = u
 			prev_d = v
-
-
-func forest(points: Array):
-	# Cull by district and keep the six smaller leaf clusters only on nearby trees.
-	var rng = RandomNumberGenerator.new()
-	rng.seed = 2071
-	var groups = {}
-	for p in points:
-		var tile = Vector2i(floor(p[0] / 175.), floor(p[1] / 175.))
-		if not tile in groups:
-			groups[tile] = []
-		var color = Color("9264a6") if rng.randf() < .09 else Color("526835").lerp(Color("899749"), rng.randf())
-		groups[tile].append([Vector3(p[0], height_at(p[0], -p[1]), -p[1]), p[2], color])
-	var leaves = SphereMesh.new()
-	leaves.radial_segments = 7
-	leaves.rings = 3
-	var trunk = CylinderMesh.new()
-	trunk.radial_segments = 6
-	trunk.rings = 1
-	var mat = StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	for group in groups.values():
-		for part in 3:
-			var node = MultiMeshInstance3D.new()
-			var mm = MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.use_colors = true
-			mm.mesh = leaves if part else trunk
-			var copies = 6 if part == 2 else 1
-			mm.instance_count = group.size() * copies
-			node.visibility_range_end = 280. if part == 2 else 1050.
-			node.material_override = mat
-			var i = 0
-			for p in group:
-				var pos = p[0]
-				var h = p[1]
-				for j in copies:
-					var offset = Vector3.UP * .30
-					var size = Vector3(.043, .34, .043)
-					if part == 1:
-						offset = Vector3.UP * .69
-						size = Vector3(.456, .307, .45)
-					elif part == 2:
-						var angle = j * TAU / 6.
-						offset = Vector3(cos(angle) * .174, rng.randf_range(.53, .72), sin(angle) * .174)
-						size = Vector3(.396, rng.randf_range(.158, .26), .387)
-					var basis = Basis.IDENTITY.scaled(size * h).rotated(Vector3.UP, rng.randf() * TAU)
-					mm.set_instance_transform(i, Transform3D(basis, pos + offset * h))
-					mm.set_instance_color(i, p[2].lightened(rng.randf() * .084) if part else Color("594333"))
-					i += 1
-			node.multimesh = mm
-			add_child(node)

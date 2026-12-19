@@ -19,3 +19,13 @@ window/stretch/aspect="expand"
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 lights_and_shadows/directional_shadow/size=4096
+
+[shader_globals]
+nature_time={
+"type": "float",
+"value": 0.0
+}
+rainfall_strength={
+"type": "float",
+"value": 0.0
+}

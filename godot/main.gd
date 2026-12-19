@@ -3,6 +3,8 @@ extends Node3D
 const City = preload("res://city.gd")
 const Geo = preload("res://view_coordinates.gd")
 var city = City.new()
+var water = preload("res://water.gd").new()
+var nature_time := 0.
 var camera = Camera3D.new()
 var sun = DirectionalLight3D.new()
 var night_fill = DirectionalLight3D.new()
@@ -67,6 +69,8 @@ var nepali = false
 func _ready():
 	add_child(city)
 	add_child(camera)
+	add_child(water)
+	water.setup(city)
 	add_child(sun)
 	# Soft directional fill keeps stairs and roof profiles visible during an outage.
 	night_fill.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
@@ -84,6 +88,7 @@ func _ready():
 	env.fog_enabled = true
 	env.fog_sky_affect = .12
 	# The vertex shader places the drops around the camera across the entire map.
+	rainfall.layers = City.HIDE_FROM_MIRROR
 	rainfall.multimesh = MultiMesh.new()
 	rainfall.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	rainfall.multimesh.mesh = QuadMesh.new()
@@ -197,6 +202,8 @@ func light():
 	sky.ground_horizon_color = env.fog_light_color
 	sky.ground_bottom_color = Color("10182c").lerp(Color("988474"), day)
 	sky.sky_curve = lerpf(.41, .21, day)
+	RenderingServer.global_shader_parameter_set("rainfall_strength", rain)
+	city.ground.set_shader_parameter("sky_high", sky.sky_top_color)
 	city.ground.set_shader_parameter("monsoon", rain)
 	city.ground.set_shader_parameter("wet_sky", sky.sky_horizon_color)
 	city.facade.set_shader_parameter("monsoon", rain)
@@ -208,8 +215,15 @@ func light():
 
 
 func _process(delta):
-	# Keep the same drops in both halves of a comparison and during photo framing.
-	if rainfall.visible and not photo.active and hud.page != "split":
+	if city.visible and DisplayServer.get_name() != "headless":
+		water.reflect_view(camera, options.detail)
+	# Keep vegetation and water still during framing and across both halves of a comparison.
+	if photo.active or hud.page == "split":
+		return
+	nature_time += delta
+	RenderingServer.global_shader_parameter_set("nature_time", nature_time)
+	water.advance(delta, rain)
+	if rainfall.visible:
 		rain_time += delta
 		rainfall.material_override.set_shader_parameter("rain_time", rain_time)
 		city.ground.set_shader_parameter("rain_time", rain_time)
@@ -509,6 +523,8 @@ func _unhandled_input(event):
 				var key = city.pick(camera, event.position)
 				if key:
 					visit(key, true)
+				else:
+					water.click(camera, event.position, rain)
 			dragging = event.pressed
 		elif event.pressed:
 			var factor = 1.18 if event.button_index == MOUSE_BUTTON_WHEEL_UP else .848

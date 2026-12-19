@@ -182,6 +182,34 @@ class TerrainTest(unittest.TestCase):
                 self.assertEqual(cover.getpixel((2 * (x - left), 2 * (z - top))), rgb)
         self.assertTrue(Polygon(self.city["water"]["way/21565774"]).contains(Point(870, 420)))
 
+    def test_grass_and_shore_stones(self):
+        west, north, w, h = self.grid["surface"]
+        bits = zlib.decompress((MAP / "grass.bin").read_bytes())
+        self.assertEqual(len(bits), h * ((w + 7) // 8))
+        grass = Image.frombytes("1", (w, h), bits)
+        # Ratna Park lawn and path share a byte. Tundikhel is grassy, the pond and river are clear.
+        for x, z, lawn in [
+            (855, -285, True),
+            (859, -285, False),
+            (840, 341, True),
+            (870, -420, False),
+            (4202, -656, False),
+        ]:
+            self.assertEqual(bool(grass.getpixel((x - west, z - north))), lawn, (x, z))
+
+        x, z = np.frombuffer((MAP / "stones.bin").read_bytes(), dtype="<f4").reshape(-1, 2).T
+        self.assertGreater(len(x), 0)
+        left, top, width, depth = self.grid["region"]
+        with Image.open(MAP / "regional_cover.png") as cover:
+            blue = np.asarray(cover.getchannel("B"))
+        u = ((x - left) * blue.shape[1] / width).astype(int)
+        v = ((z - top) * blue.shape[0] / depth).astype(int)
+        self.assertTrue(((0 < u) & (u < blue.shape[1] - 1) & (0 < v) & (v < blue.shape[0] - 1)).all())
+        # Every cluster is on a dry cell touching a permanent channel or pond.
+        self.assertTrue((blue[v, u] < 198).all())
+        adjacent = np.maximum.reduce([blue[v, u - 1], blue[v, u + 1], blue[v - 1, u], blue[v + 1, u]])
+        self.assertTrue((adjacent >= 198).all())
+
     def test_terrain_cuts_and_playable_extent(self):
         pins = godot_table("city.gd", "PINS")
         self.assertEqual({c["site"] for c in self.grid["cuts"]}, {"sundhara", "rani_pokhari"})

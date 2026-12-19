@@ -11,6 +11,8 @@ uniform vec4 sites[4];
 uniform float monsoon = 0.0;
 uniform float rain_time = 0.;
 uniform vec4 wet_sky : source_color;
+uniform sampler2D relief : filter_linear_mipmap_anisotropic, repeat_enable;
+instance uniform float wave_scale = 0.;
 varying vec3 world;
 
 float hash(vec2 p) {
@@ -32,7 +34,15 @@ float ripple(vec2 p) {
     float ring=abs(length(fract(p)-center)-age*.23);
     return (1.-smoothstep(.002,.022,ring))*(1.-age);
 }
-void vertex(){world=VERTEX;}
+#include "res://water.gdshaderinc"
+
+void vertex(){
+    world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+    if(wave_scale>0.){
+        VERTEX.y+=waves(world.xz).x*wave_scale;
+        if(splash_on) VERTEX.y+=disturbance(world.xz);
+    }
+}
 void fragment() {
     vec2 p=world.xz;
     vec3 roads=texture(cover,UV).rgb;
@@ -56,39 +66,41 @@ void fragment() {
             border*=1.-weight;
         }
     }
-    float river = smoothstep(.16,.32,outer.b)*(1.-smoothstep(.8,.98,outer.b));
+    float river = smoothstep(.16,.32,outer.b)*(1.-smoothstep(.8,.98,outer.b))*blend;
     float paved=smoothstep(.13,.20,roads.r)*(1.-smoothstep(.31,.53,roads.r));
     float d=length(VERTEX);
     float stain=noise(p*.24)*.103+noise(p*.036)*.109+noise(p*.72)*.044-.14;
     vec3 dust=vec3(.637,.543,.452)+stain;
-    vec3 grass=vec3(.438,.506,.264)+stain*1.45+monsoon*vec3(-.08,.03,.01);
-    float square=1.-smoothstep(.86,1.04,length((p-vec2(28,-36))/vec2(158,123)));
-    vec3 stone=mix(dust,vec3(.591,.416,.342)+stain,max(square,paved));
-    vec2 block=p*mat2(vec2(.979,.203),vec2(-.203,.979))*vec2(2.6,5.2);
-    block.x+=mod(floor(block.y),2.)*.5;
-    float joint=min(abs(fract(block.x)-.5)*-2.+1.,abs(fract(block.y)-.5)*-2.+1.);
+    mat2 paving_axis=mat2(vec2(.979,.203),vec2(-.203,.979));
+    vec4 surface=texture(relief,p*paving_axis*.25);
     float fade=1.-smoothstep(23.,79.,d);
-    stone+=max(square,paved)*((hash(floor(block))-.5)*.107-.12*(1.-smoothstep(.012,.092,joint)))*fade;
-    stone+=max(square,paved)*.05*(hash(floor(block*.29))-.5)*(1.-smoothstep(50.,136.,d));
-    vec3 base=mix(stone,mix(vec3(.362,.347,.336),vec3(.5,.434,.38),square)+stain*.6,smoothstep(.24,.96,roads.r));
+    float grit=(surface.a-.5)*fade;
+    vec3 grass=mix(vec3(.40,.46,.23),vec3(.31,.44,.20),monsoon)+stain*1.35+.29*grit;
+    float square=1.-smoothstep(.86,1.04,length((p-vec2(28,-36))/vec2(158,123)));
+    float paving=max(square,paved);
+    vec3 stone=mix(dust+.21*grit,vec3(.591,.416,.342)+stain+.52*(surface.b-.78)*fade,paving);
+    vec2 block=p*paving_axis*vec2(2.6,5.2);
+    block.x+=mod(floor(block.y),2.)*.5;
+    stone+=paving*.05*(hash(floor(block*.29))-.5)*(1.-smoothstep(50.,136.,d));
+    float road=smoothstep(.24,.96,roads.r);
+    vec3 base=mix(stone,mix(vec3(.362,.347,.336),vec3(.5,.434,.38),square)+stain*.6+.16*grit,road);
     base=mix(base,grass,roads.g);
-    float rip=noise(p*vec2(1.,4.)+vec2(TIME*.44,TIME*.18));
-    if (UV2.x > .5) {
-        roads.b=1.;
+    vec2 bump=paving_axis*(surface.rg-.5)*fade*paving*(1.-road)*(1.-roads.g);
+    NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*vec3(bump.x,0.,bump.y));
+    vec2 flow=vec2(0.);
+    if(wave_scale>0.){
+        roads=vec3(0.,0.,1.);
         occlusion=0.;
-        float wave=noise(p*vec2(.63,3.7)-vec2(TIME*.32,TIME*.41));
-        NORMAL=normalize(NORMAL+vec3(rip-.5,wave-.5,0.)*.066);
+        river=0.;
+    } else if(river>0.){
+        // Encoded angles cannot be interpolated across the channel and the dry bank.
+        vec2 cell=floor(city_uv*vec2(textureSize(regional_cover,0)));
+        float angle=(texelFetch(regional_cover,ivec2(cell),0).g*2.-1.)*PI;
+        flow=vec2(cos(angle),sin(angle));
+        float wet_edge=smoothstep(.39,.65,outer.b+monsoon*.23+grit*.09);
+        base=mix(base,vec3(.53,.465,.385)+stain+.32*grit-.105*wet_edge,river);
+        roads.b=smoothstep(.60-monsoon*.26,.73-monsoon*.26,outer.b+grit*.038);
     }
-    vec3 water=mix(vec3(.17,.33,.29),vec3(.48,.61,.61),pow(1.-max(dot(NORMAL,VIEW),0.),3.));
-    if (river>0. && UV2.x<.5) {
-        float angle=(outer.g*2.-1.)*PI;
-        vec2 flow=vec2(cos(angle),sin(angle));
-        float current = noise(vec2(dot(p,flow)-TIME*(.7+monsoon),dot(p,vec2(-flow.y,flow.x)))*vec2(.7,3.));
-        base=mix(base,vec3(.53,.465,.385)+stain,river);
-        water=mix(water,vec3(.286,.308,.25)+.06*current,river);
-        roads.b=smoothstep(.60-monsoon*.26,.73-monsoon*.26,outer.b);
-    }
-    base=mix(base,water+.10*rip+monsoon*vec3(.04,0.,-.025),roads.b);
     float coursing=min(1.,2.2*abs(fract(block.x*.34)-.5));
     base-=square*step(.88,roads.r)*fade*(.125*(1.-smoothstep(.01,.052,coursing)));
     base*=1.-.63*occlusion;
@@ -102,11 +114,46 @@ void fragment() {
     ALBEDO=base*(1.-monsoon*.12);
     ROUGHNESS=mix(.98,.29,roads.b)-monsoon*.13;
     SPECULAR=.12+roads.b*.29;
+    if(roads.b>.01){
+        vec2 adv=p-flow*nature_time*(.65+1.25*monsoon);
+        vec2 slope=waves(adv).yz*(wave_scale>0. ? wave_scale : 1.);
+        if(d<85.){
+            float fine=noise(adv*4.7+vec2(-nature_time,0.))-.5;
+            float crosswind=noise(adv*8.3+vec2(0.,nature_time*1.7))-.5;
+            slope+=vec2(fine,crosswind)*(.033+.044*monsoon+.035*river)*(1.-smoothstep(9.,85.,d));
+            if(monsoon>0.) slope+=drop_slope(p*1.7)*.16*monsoon*fade;
+        }
+        if(splash_on && distance(p,splash_origin+splash_size*.5)<splash_size*.72){
+            vec2 h=vec2(.18,0.);
+            slope+=vec2(disturbance(p+h)-disturbance(p-h),disturbance(p+h.yx)-disturbance(p-h.yx))/.36;
+        }
+        vec3 tilt=mat3(VIEW_MATRIX)*vec3(-slope.x,0.,-slope.y);
+        vec3 normal=normalize(mix(mat3(VIEW_MATRIX)[1],NORMAL,.6*river)+tilt);
+        NORMAL=normalize(mix(NORMAL,normal,roads.b));
+        float grazing=1.-clamp(dot(normal,VIEW),0.,1.);
+        float fresnel=(.20+.68*pow(grazing,4.))*(1.-river*.32);
+        vec3 ray=mat3(INV_VIEW_MATRIX)*reflect(-VIEW,normal);
+        vec3 reflected=mix(wet_sky.rgb,sky_high,sqrt(max(0.,ray.y)));
+        vec2 uv=vec2(SCREEN_UV.x,1.-SCREEN_UV.y)+vec2(tilt.x*.30,tilt.z*.64+tilt.y*.22);
+        float fringe=max(abs(uv.x-.5),abs(uv.y-.5));
+        float weight=(1.-smoothstep(.45,.50,fringe))*(1.-smoothstep(.8,4.,abs(world.y-mirror_level)));
+        reflected=mix(reflected,texture(reflection,uv).rgb,weight);
+        float current=noise(vec2(dot(adv,flow)*.48,dot(adv,vec2(-flow.y,flow.x))*3.));
+        vec3 pool=vec3(.115,.28,.228)+.045*stain;
+        if(wave_scale>0. && wave_scale<.5) pool=vec3(.24,.27,.13)+stain*.37;
+        vec3 silt=vec3(.245,.241,.192)+.11*(current-.45)+monsoon*vec3(.058,.006,-.022);
+        vec3 tint=mix(pool,silt,river);
+        float froth=noise(adv*2.7+noise(p*1.9));
+        tint+=river*.23*smoothstep(.72,.94,.6*current+.4*froth)*fade;
+        ALBEDO=mix(ALBEDO,tint*(1.-fresnel),roads.b);
+        EMISSION=mix(EMISSION,reflected*fresnel,roads.b);
+        ROUGHNESS=mix(ROUGHNESS,.215+river*.19+monsoon*.06,roads.b);
+    }
     if(monsoon>0. && fade>0.){
-        float paving=max(square,smoothstep(.06,.17,roads.r))*(1.-roads.g)*(1.-roads.b)*(1.-river);
+        float wettable=max(square,smoothstep(.06,.17,roads.r))*(1.-roads.g)*(1.-roads.b)*(1.-river);
         float rough=noise(p*vec2(8.,14.))-.5;
         float low=noise(p*.64)-2.*stain+.16*rough+monsoon*.14;
-        float puddle=paving*monsoon*fade*(.12+.88*smoothstep(.64,.78,low));
+        float puddle=wettable*monsoon*fade*(.12+.88*smoothstep(.64,.78,low));
         float grazing=1.-max(dot(NORMAL,VIEW),0.);
         float sheen=puddle*(.09+.35*grazing*grazing+rough*.09);
         ALBEDO*=1.-.31*puddle;

@@ -8,6 +8,12 @@
 
 The district map uses the [combined boundary](boundary.md) and 17 historical Overpass extracts. The [district](extension.md) and [heritage](valley.md) notes explain how the 1 April 2015 outlines and building parts were processed. The timber screens, roof seams and masonry patterns are procedural. No later footprints were used to fill gaps.
 
+## Vegetation, stone and water
+
+The tree and grass placement uses the dated map features and land cover above. The blades, bark, leaf sprays, flowers, stone textures and paving relief are generated locally. The grass excludes building footprints. Stone clusters follow the edges of the dry-season water mask and avoid mapped buildings and roads. Their precise positions and sizes are estimates.
+
+The water index uses the mapped ponds, channels and downstream directions, including a separate extension for Bhaktapur. The player renders reflections from the current 3D scene and generates wind waves, rain impacts and click ripples. There are no recorded water levels or flow measurements behind these effects.
+
 ## Heritage
 
 The [walking stops](../godot/map/walks.json) list map references for the five old city street views. The [district stops](../godot/map/districts.json) credit the ways used for 13 more street entries. The [landmark records](../data/landmarks/landmarks.json) link each site to historical sources and a photograph. The reference folders contain 252 entries for 250 distinct downloadable photographs. Some views include more than one temple. See each site's sources.txt for the date, author, source URL and license. Each displayed thumbnail retains its listed license. Source links open externally only when selected.
