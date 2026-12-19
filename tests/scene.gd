@@ -113,18 +113,36 @@ func check_lighting(game):
 	game.compare()
 	var data = game.photo.view_data()
 	check(data.load_shedding and data.monsoon and data.hour == 20. and game.city.after, "night photo settings")
+	check(game.rain == 1. and data.rain_percent == 100, "monsoon preset survives date and language change")
 	clock = hud.frame.find_children("*", "HSlider", true, false)[0]
 	clock.value = 12.
 	check(game.sun.visible and game.load_shedding, "outage setting persists through midday")
+	var rain = hud.frame.find_child("Rain", true, false)
+	check(rain.min_value == 0. and rain.max_value == 100. and rain.step == 5., "rain slider range")
+	var overcast = game.sun.light_energy
+	rain.value = 25
+	var drizzle = game.sun.light_energy
+	var drops = game.rainfall.multimesh.visible_instance_count
+	check(game.rainfall.visible and drops > 0 and game.rain == .25, "light rain")
+	rain.value = 75
+	check(rain.is_inside_tree() and game.rain == .75, "adjust rain without replacing the slider")
+	check(game.rainfall.multimesh.visible_instance_count > drops, "more drops in heavier rain")
+	check(overcast < game.sun.light_energy and game.sun.light_energy < drizzle, "rain dims sunlight gradually")
+	for material in [game.city.ground, facade]:
+		check(material.get_shader_parameter("monsoon") == .75, "surface wetness follows rain")
+	data = game.photo.view_data()
+	check(data.monsoon is bool and data.monsoon and data.rain_percent == 75, "partial rain photo settings")
 	clock.value = 20.
 	check(facade.get_shader_parameter("electricity") == 0. and game.butter_lamps.visible, "lamps during outage")
 	click_setting(hud, "लोडसेडिङ")
 	check(not game.load_shedding and facade.get_shader_parameter("electricity") == 1., "power restored")
 	game.nepali = false
 	game.compare()
+	check(hud.frame.find_child("Rain", true, false).value == 75., "retain rain after changing time and date")
 	click_setting(hud, "Dry season")
 	hud.frame.find_children("*", "HSlider", true, false)[0].value = 8.5
-	check(game.sun.visible and not game.butter_lamps.visible and not game.rain, "return to dry morning")
+	check(game.sun.visible and not game.butter_lamps.visible and game.rain == 0., "return to dry morning")
+	check(not game.rainfall.visible and not game.photo.view_data().monsoon, "no drops in dry season")
 	check(facade.get_shader_parameter("electricity") == 0., "windows off by day")
 	hud.close()
 
@@ -180,7 +198,13 @@ func check_photo(game):
 	var photo = game.photo
 	var before = game.camera.transform
 	var fov = game.camera.fov
+	game.rain = .65
+	game.light()
+	game._process(.1)
+	var rain_time = game.rain_time
 	click(Vector2(game.hud.size.x - 302, 46))
+	game._process(.1)
+	check(game.rain_time == rain_time, "photo holds raindrops and ripples")
 	check(photo.active and game.hud.page == "photo" and not photo.lens.visible, "photo button")
 	var point = photo.Geo.lat_lon(11971.44, 3695.18)
 	check(point.distance_to(Vector2(27.6719852, 85.4284555)) < .000009, "Bhaktapur WGS84")
@@ -216,6 +240,7 @@ func check_photo(game):
 				check(dir.file_exists(file.get_basename() + ".json"), "matching metadata")
 			else:
 				var data = JSON.parse_string(FileAccess.get_file_as_string(dir.get_current_dir().path_join(file)))
+				check(data.monsoon and data.rain_percent == 65, "saved photo records rain intensity")
 				check(
 					data.vertical_fov_deg == 33. and data.width_px == 500 and data.date == "April-May 2015",
 					"saved view settings"
@@ -229,6 +254,10 @@ func check_photo(game):
 	key(KEY_ESCAPE, false)
 	check(game.hud.visible and not photo.lens.visible and not photo.active, "leave hidden photo mode")
 	check(game.camera.transform == before and game.camera.fov == fov, "camera restored")
+	game._process(.1)
+	check(game.rain_time > rain_time, "rain resumes after photo")
+	game.rain = 0.
+	game.light()
 	game.compare()
 	game.switch_mode("tour")
 	key(KEY_P, true)
@@ -445,7 +474,7 @@ func run():
 			game.hud.close()
 	for i in 3:
 		game.graphics(i)
-	game.rain = true
+	game.rain = 1.
 	game.hour = 17.
 	game.light()
 	print("Scene checks complete. Failures = ", failures)

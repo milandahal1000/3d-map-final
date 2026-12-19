@@ -495,17 +495,24 @@ func highlight(selected):
 		dot.z_index = 1 if key == selected else 0
 
 
+func settings_slider(id, y, maximum, interval, value):
+	var slider = HSlider.new()
+	slider.name = id
+	slider.position = Vector2(22, y)
+	slider.size = Vector2(340, 24)
+	slider.max_value = maximum
+	slider.step = interval
+	slider.value = value
+	frame.add_child(slider)
+	return slider
+
+
 func settings():
 	label(frame, 21, 10, 307, 40, lang("Explore", "अन्वेषण"), 23, PAPER, true)
 	label(frame, 23, 54, 256, 26, lang("Time of day  /  Kathmandu", "स्थानीय समय"), 16, GOLD)
 	var clock = label(frame, 293, 52, 80, 29, "", 18)
-	var slider = HSlider.new()
-	slider.position = Vector2(22, 84)
-	slider.size = Vector2(340, 24)
-	slider.max_value = 23.75
-	slider.step = .25
-	slider.value = game.hour
-	frame.add_child(slider)
+	var slider = settings_slider("Clock", 84, 23.75, .25, game.hour)
+	slider.accessibility_name = lang("Time of day", "स्थानीय समय")
 	var offer_morning = func(t): return t < 6. or t >= 18.5
 	var quick = button(
 		frame,
@@ -548,13 +555,27 @@ func settings():
 		"Simulate a power cut at night. Butter lamps stay lit.",
 		"राति बिजुली काटिएको दृश्य हेर्नुहोस्। बत्ती निभे पनि दियो बलिरहन्छ।"
 	)
-	button(frame, 20, 166, 170, 37, lang("Dry season", "सुक्खा"), weather.bind(false), not game.rain)
-	button(frame, 196, 166, 170, 37, lang("Monsoon", "वर्षा"), weather.bind(true), game.rain)
-	preset_row(217, lang("Graphics", "दृश्य गुणस्तर"))
+	var rain = settings_slider("Rain", 207, 100, 5, game.rain * 100.)
+	rain.accessibility_name = lang("Rain intensity", "वर्षाको तीव्रता")
+	var caption = lang("Rain   %d%%", "वर्षा   %d%%")
+	var intensity = label(frame, 23, 165, 127, 36, caption % rain.value, 16, GOLD)
+	rain.value_changed.connect(
+		func(value):
+			intensity.text = caption % value
+			game.rain = value / 100.
+			game.light()
+	)
+	button(
+		frame, 150, 165, 108, 36, lang("Dry season", "सुक्खा"), func(): rain.value = 0, false, Color("354443")
+	)
+	button(
+		frame, 264, 165, 102, 36, lang("Monsoon", "मनसुन"), func(): rain.value = 100, false, Color("354443")
+	)
+	preset_row(247, lang("Graphics", "दृश्य गुणस्तर"))
 	button(
 		frame,
 		201,
-		216,
+		246,
 		165,
 		34,
 		lang("Adjust graphics", "दृश्य मिलाउनुहोस्"),
@@ -565,7 +586,7 @@ func settings():
 	button(
 		frame,
 		21,
-		304,
+		334,
 		345,
 		38,
 		lang(
@@ -580,11 +601,11 @@ func settings():
 		"B    Compare dates       H    Hide interface\nI     About this stop               M    Map\n[  ]  Previous / next     Home    Start view\nF11   Fullscreen           Esc    Back",
 		"B   तुलना     H   मेनु लुकाउनुहोस्\nI    सम्पदा     M   नक्सा\n[  ]   अघि / पछि     Home   सुरुको दृश्य\nF11   पूर्ण स्क्रिन     Esc    फर्कनुहोस्"
 	)
-	label(frame, 24, 348, 347, 113, tips, 15, MUTE)
+	label(frame, 24, 378, 347, 113, tips, 15, MUTE)
 	button(
 		frame,
 		21,
-		470,
+		500,
 		345,
 		40,
 		lang("Sources & accuracy", "स्रोत र शुद्धता"),
@@ -592,16 +613,11 @@ func settings():
 		false,
 		Color("354443")
 	)
-	button(frame, 21, 522, 345, 40, lang("Return to Durbar Square", "दरबार क्षेत्रमा फर्कनुहोस्"), game.home, true)
+	button(frame, 21, 552, 345, 40, lang("Return to Durbar Square", "दरबार क्षेत्रमा फर्कनुहोस्"), game.home, true)
 
 
 func toggle_power():
 	game.load_shedding = not game.load_shedding
-	refresh()
-
-
-func weather(value):
-	game.rain = value
 	refresh()
 
 
@@ -775,8 +791,8 @@ func credits():
 	var text = article(65, frame.size.y - 143)
 	text.text = (
 		lang(
-			"The map shows 1 April 2015. After shows reported damage through May 2015, including aftershocks. Some buildings were missing from the map. Unknown damage is left unchanged. Rebuilt shows the new Dharahara and Kasthamandap in their 2015 surroundings.\n\nA   Measured      B   Photo estimates\nC   General form      D   Placeholder\n\nMost heights, trees, façades, street details and collapsed remains are estimates. Night lighting and power cuts are illustrative.",
-			"नक्सा १ अप्रिल २०१५ को हो। भूकम्पपछिको दृश्यमा मेसम्मको क्षति समावेश छ। केही भवन नक्सामा छैनन्। क्षति अपुष्ट भए मूल स्वरूप देखाइएको छ। पुनर्निर्मित दृश्यमा धरहरा र काष्ठमण्डप मात्र परिवर्तन हुन्छन्।\n\nA   नापिएको      B   तस्बिरबाट अनुमान\nC   सामान्य रूप      D   नमुना\n\nअधिकांश उचाइ, रुख र भग्नावशेष अनुमानित हुन्। रातको प्रकाश र लोडसेडिङ उदाहरणका लागि देखाइएका हुन्।"
+			"The map shows 1 April 2015. After shows reported damage through May 2015, including aftershocks. Some buildings were missing from the map. Unknown damage is left unchanged. Rebuilt shows the new Dharahara and Kasthamandap in their 2015 surroundings.\n\nA   Measured      B   Photo estimates\nC   General form      D   Placeholder\n\nMost heights, trees, façades, street details and collapsed remains are estimates. Rain, night lighting and power cuts are illustrative.",
+			"नक्सा १ अप्रिल २०१५ को हो। भूकम्पपछिको दृश्यमा मेसम्मको क्षति समावेश छ। केही भवन नक्सामा छैनन्। क्षति अपुष्ट भए मूल स्वरूप देखाइएको छ। पुनर्निर्मित दृश्यमा धरहरा र काष्ठमण्डप मात्र परिवर्तन हुन्छन्।\n\nA   नापिएको      B   तस्बिरबाट अनुमान\nC   सामान्य रूप      D   नमुना\n\nअधिकांश उचाइ, रुख र भग्नावशेष अनुमानित हुन्। वर्षा, रातको प्रकाश र लोडसेडिङ उदाहरणका लागि देखाइएका हुन्।"
 		)
 		+ "\n\n"
 		+ FileAccess.get_file_as_string("res://credits.txt")

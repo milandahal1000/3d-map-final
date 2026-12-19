@@ -30,7 +30,7 @@ func _ready():
 	lens.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	lens.material_override = ShaderMaterial.new()
 	lens.material_override.shader = preload("res://photo_focus.gdshader")
-	lens.material_override.render_priority = 127
+	lens.material_override.render_priority = 126
 	lens.hide()
 	camera.add_child(lens)
 	get_window().files_dropped.connect(drop_files)
@@ -87,7 +87,8 @@ func view_data():
 		"blur": blur,
 		"date": dates[game.city.period],
 		"hour": game.hour,
-		"monsoon": game.rain,
+		"monsoon": game.rain > 0.,
+		"rain_percent": roundi(game.rain * 100.),
 		"load_shedding": game.load_shedding,
 		"map_credit": "© OpenStreetMap contributors, https://www.openstreetmap.org/copyright"
 	}

@@ -9,6 +9,8 @@ uniform vec4 region;
 uniform sampler2D site_cover : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 sites[4];
 uniform float monsoon = 0.0;
+uniform float rain_time = 0.;
+uniform vec4 wet_sky : source_color;
 varying vec3 world;
 
 float hash(vec2 p) {
@@ -19,6 +21,16 @@ float hash(vec2 p) {
 float noise(vec2 p) {
     vec2 i=floor(p), t=smoothstep(vec2(0.),vec2(1.),fract(p));
     return mix(mix(hash(i),hash(i+vec2(1,0)),t.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1)),t.x),t.y);
+}
+// Keep each expanding ripple within its cell. Move the impact on each cycle.
+float ripple(vec2 p) {
+    vec2 cell=floor(p);
+    float clock=rain_time*1.95+hash(cell);
+    float age=fract(clock);
+    vec2 seed=cell+floor(clock);
+    vec2 center=.26+.48*vec2(hash(seed),hash(seed+17.));
+    float ring=abs(length(fract(p)-center)-age*.23);
+    return (1.-smoothstep(.002,.022,ring))*(1.-age);
 }
 void vertex(){world=VERTEX;}
 void fragment() {
@@ -90,4 +102,26 @@ void fragment() {
     ALBEDO=base*(1.-monsoon*.12);
     ROUGHNESS=mix(.98,.29,roads.b)-monsoon*.13;
     SPECULAR=.12+roads.b*.29;
+    if(monsoon>0. && fade>0.){
+        float paving=max(square,smoothstep(.06,.17,roads.r))*(1.-roads.g)*(1.-roads.b)*(1.-river);
+        float rough=noise(p*vec2(8.,14.))-.5;
+        float low=noise(p*.64)-2.*stain+.16*rough+monsoon*.14;
+        float puddle=paving*monsoon*fade*(.12+.88*smoothstep(.64,.78,low));
+        float grazing=1.-max(dot(NORMAL,VIEW),0.);
+        float sheen=puddle*(.09+.35*grazing*grazing+rough*.09);
+        ALBEDO*=1.-.31*puddle;
+        ROUGHNESS=mix(ROUGHNESS,.32+.13*rough,puddle);
+        EMISSION+=wet_sky.rgb*sheen;
+        if(electricity>0. && edge<.5 && puddle>0.){
+            // Project the reflected view ray to the 4.6 m lamp plane on the 1 m light map.
+            vec2 ray=(p-CAMERA_POSITION_WORLD.xz)*4.6/max(1.,CAMERA_POSITION_WORLD.y-world.y);
+            vec2 lamp_uv=UV+(ray+1.6*vec2(rough,low-.6))/vec2(textureSize(streetlights,0));
+            float glow=smoothstep(.59,.97,textureLod(streetlights,lamp_uv,0.).r);
+            EMISSION+=vec3(.57,.29,.12)*glow*electricity*puddle;
+        }
+        if(d<25. && roads.b+puddle>0.){
+            float rings=ripple(p*1.7)*(1.-smoothstep(8.,25.,d));
+            EMISSION+=wet_sky.rgb*rings*(.53*roads.b*monsoon+.23*puddle);
+        }
+    }
 }

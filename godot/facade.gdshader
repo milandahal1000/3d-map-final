@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 uniform float electricity = 0.;
+uniform float monsoon = 0.;
 uniform sampler2D streetlights : filter_linear_mipmap, repeat_disable;
 uniform vec4 core;
 varying vec3 world;
@@ -76,7 +77,8 @@ void fragment(){
             EMISSION+=c*vec3(.87,.47,.21)*electricity*pool;
         }
     }
-    ALBEDO=c+grit*.052*fine;
-    ROUGHNESS=.90;
-    SPECULAR=.14;
+    float wet = monsoon * (kind == 6. ? 0. : (kind == 5. ? 1. : .55));
+    ALBEDO=(c+grit*.052*fine)*(1.-.21*wet);
+    ROUGHNESS=.90-.48*wet;
+    SPECULAR=.14+.21*wet;
 }

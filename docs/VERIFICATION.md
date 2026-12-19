@@ -1,5 +1,14 @@
 # Desktop verification
 
+## Phase 9 monsoon weather
+
+With Rain at 100%, the 31 stops had a median average of 86.2 FPS at 08:30 on Medium. The lowest average was 68.3 FPS in Kalimati. The largest samples were 563 draws and 1,496,751 primitives. These are 1.8-second stationary samples after 20 warm-up frames on Linux at 1920 × 1080 with Intel Iris Xe. They exclude travel and loading.
+
+- A clean Godot import passed the scene checks. These cover both presets, partial rain, sunlight, drop counts, surface wetness, retaining intensity through period and language changes, pausing for photos and metadata. All 27 Python tests passed with cached data.
+- In the Linux player at 1280 × 720, a dry Kasthamandap walk produced a PNG identical to the Phase 8 release view. Separate OpenGL checks at Kal Bhairav and Asan showed the new ripples changing with the rain clock and holding steady when paused.
+- At 1920 × 1080 on Linux, a mouse click selected 50% and the right arrow selected 55%. The Nepali shortcuts selected 0% and 100%. The rain clock paused during the split comparison and photo mode. During a night outage at 75%, F12 saved the exact captured frame with lens blur. The JSON recorded 75%, monsoon enabled, 20:00 and the outage.
+- Both ZIPs passed CRC and SHA-256 checks. Each contained 38 files and 31 working relative links. At 1280 × 720, the extracted Linux player rendered the rain controls, the night walk at Asan, a split view at Dharahara and the Rani Pokhari bridge. The Windows player rendered Nepali controls, Kal Bhairav at night, photo mode at Dharahara and Bhaktapur on Low. Wine reported an SDR white level warning. Native Windows remains untested.
+
 ## Phase 8 rebuilt landmarks
 
 - The clean Godot 4.8 import passed the scene checks. These cover the three views, model picking at both tower locations, the map marker, ground contact, the new podium and safe walking after a switch in photo mode. The historical walk along Yogbir Singh Marg and the Maju Dega wall check passed.
@@ -39,7 +48,7 @@ All 31 default views averaged above 60 FPS on Medium in a 1920 × 1080 Linux run
 
 ## Reproduce the measurements
 
-Use Godot 4.8 Standard. Keep the window focused and leave the controls untouched. The first benchmark repeats the Phase 4 sample, including four guided moves. The second and third measure all 31 stops on Medium at 08:30 and 20:00. The fourth measures the two rebuilt landmarks. To check a subset, replace `all` with space-separated stop IDs such as `thamel boudha`.
+Use Godot 4.8 Standard. Keep the window focused and leave the controls untouched. The first benchmark repeats the Phase 4 sample, including four guided moves. The second and third measure all 31 stops on Medium at 08:30 and 20:00. The fourth measures the two rebuilt landmarks. The fifth measures all stops in full rain. To check a subset, replace `all` with space-separated stop IDs such as `thamel boudha`.
 
 ```sh
 godot --headless --path godot --import
@@ -47,6 +56,7 @@ godot --path godot --resolution 1920x1080 --fullscreen --script ../tests/perform
 godot --path godot --resolution 1920x1080 --fullscreen --script ../tests/performance.gd -- all
 godot --path godot --resolution 1920x1080 --fullscreen --script ../tests/performance.gd -- night all
 godot --path godot --resolution 1920x1080 --fullscreen --script ../tests/performance.gd -- rebuilt kasthamandap dharahara
+godot --path godot --resolution 1920x1080 --fullscreen --script ../tests/performance.gd -- rain all
 ```
 
 ## Rendering results

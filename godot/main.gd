@@ -49,7 +49,9 @@ var tour_time = 0.0
 var tour_start = Vector3.ZERO
 var tour_focus = Vector3.ZERO
 var hour = 8.5
-var rain = false
+var rain := 0.
+var rain_time := 0.
+var rainfall = MultiMeshInstance3D.new()
 var load_shedding := false
 var butter_lamps = preload("res://butter_lamps.gd").new()
 const SCALES = [75, 85, 90, 100]
@@ -77,9 +79,22 @@ func _ready():
 	env.background_mode = Environment.BG_SKY
 	env.sky = Sky.new()
 	env.sky.sky_material = ProceduralSkyMaterial.new()
+	env.sky.sky_material.sky_cover = cloud_cover()
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.fog_enabled = true
 	env.fog_sky_affect = .12
+	# The vertex shader places the drops around the camera across the entire map.
+	rainfall.multimesh = MultiMesh.new()
+	rainfall.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	rainfall.multimesh.mesh = QuadMesh.new()
+	rainfall.multimesh.instance_count = 16384
+	rainfall.material_override = ShaderMaterial.new()
+	rainfall.material_override.shader = preload("res://rain.gdshader")
+	# Draw nearby drops after the photo lens samples the opaque scene.
+	rainfall.material_override.render_priority = 127
+	rainfall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	rainfall.extra_cull_margin = 16384.
+	city.add_child(rainfall)
 	city.add_child(butter_lamps)
 	butter_lamps.setup(city)
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
@@ -127,6 +142,21 @@ func _ready():
 		capture()
 
 
+func cloud_cover():
+	# Sample directions on a sphere so the clouds join across north and above the camera.
+	var noise = FastNoiseLite.new()
+	noise.frequency = 3.8
+	var image = Image.create_empty(512, 256, false, Image.FORMAT_L8)
+	for y in 256:
+		var latitude = PI * (.5 - y / 255.)
+		var row = Vector3(cos(latitude), sin(latitude), 0.)
+		for x in 512:
+			var direction = row.rotated(Vector3.UP, x * TAU / 512.)
+			var cover = clampf(.5 + .72 * noise.get_noise_3dv(direction), 0., 1.)
+			image.set_pixel(x, y, Color(cover, cover, cover))
+	return ImageTexture.create_from_image(image)
+
+
 func light():
 	# NOAA solar equations at noon on 1 April 2015, 85.3066° E, UTC+05:45.
 	# Keep the same lighting when comparing dates. Local solar noon is about 12:08.
@@ -146,25 +176,43 @@ func light():
 	var dusk = smoothstep(-.16, .01, dir.y) * (1. - smoothstep(.01, .32, high))
 	var night = 1. - smoothstep(-.11, .04, dir.y)
 	sun.visible = dir.y > 0.
-	sun.light_energy = (.16 + .65 * sqrt(high)) * smoothstep(0., .05, high) * (.63 if rain else 1.)
+	sun.light_energy = (.16 + .65 * sqrt(high)) * smoothstep(0., .05, high) * lerpf(1., .36, rain)
 	sun.light_color = Color("ffad6d").lerp(Color("fff5d9"), high)
 	night_fill.visible = night > 0.
-	night_fill.light_energy = night * (.105 if rain else .19)
+	night_fill.light_energy = night * lerpf(.19, .105, rain)
 	env.ambient_light_color = Color("708bb8").lerp(Color("ebf1ff"), day)
 	env.ambient_light_energy = lerpf(.22, .33 + high * .15, day)
-	env.fog_density = .0024 if rain else .00098
-	var haze = Color("b4bbc5") if rain else Color("f0c29d").lerp(Color("b5bfc5"), minf(high * 1.6, 1.))
-	env.fog_light_color = Color("283756").lerp(haze, day)
+	env.fog_density = lerpf(.00098, .0024, rain)
+	var haze = Color("f0c29d").lerp(Color("b5bfc5"), minf(high * 1.6, 1.))
+	env.fog_light_color = Color("283756").lerp(haze.lerp(Color("b4bbc5"), rain), day)
 	var sky = env.sky.sky_material
-	sky.sky_top_color = Color("080f29").lerp(Color("72899b") if rain else Color("638ea7"), day)
-	var horizon = Color("bdc4c8") if rain else Color("d7d8d9")
-	sky.sky_horizon_color = Color("485273").lerp(horizon, day).lerp(Color("ffa776"), dusk * (.2 if rain else .83))
+	sky.sky_top_color = Color("080f29").lerp(Color("638ea7").lerp(Color("4c5e70"), rain), day)
+	var horizon = Color("d7d8d9").lerp(Color("a6b1bc"), rain)
+	sky.sky_cover_modulate = Color(.78, .84, .92, rain * lerpf(.09, .35, day))
+	sky.sun_angle_max = 30. * (1. - smoothstep(0., .4, rain))
+	sun.sky_mode = (
+		DirectionalLight3D.SKY_MODE_LIGHT_ONLY if rain >= .4 else DirectionalLight3D.SKY_MODE_LIGHT_AND_SKY
+	)
+	sky.sky_horizon_color = Color("485273").lerp(horizon, day).lerp(Color("ffa776"), dusk * lerpf(.83, .2, rain))
 	sky.ground_horizon_color = env.fog_light_color
 	sky.ground_bottom_color = Color("10182c").lerp(Color("988474"), day)
 	sky.sky_curve = lerpf(.41, .21, day)
-	city.ground.set_shader_parameter("monsoon", 1. if rain else 0.)
+	city.ground.set_shader_parameter("monsoon", rain)
+	city.ground.set_shader_parameter("wet_sky", sky.sky_horizon_color)
+	city.facade.set_shader_parameter("monsoon", rain)
+	rainfall.visible = rain > 0.
+	rainfall.multimesh.visible_instance_count = roundi(rainfall.multimesh.instance_count * rain)
+	rainfall.material_override.set_shader_parameter("daylight", day)
 	city.electricity(0. if load_shedding else night)
 	butter_lamps.set_brightness(night)
+
+
+func _process(delta):
+	# Keep the same drops in both halves of a comparison and during photo framing.
+	if rainfall.visible and not photo.active and hud.page != "split":
+		rain_time += delta
+		rainfall.material_override.set_shader_parameter("rain_time", rain_time)
+		city.ground.set_shader_parameter("rain_time", rain_time)
 
 
 func graphics(index):
@@ -566,7 +614,7 @@ func capture():
 				load_shedding = action == "outage"
 				light()
 			"rain":
-				rain = true
+				rain = 1.
 				light()
 			"ne":
 				nepali = true
