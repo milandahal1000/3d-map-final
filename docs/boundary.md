@@ -11,6 +11,21 @@ The continuous map covers **60.476 km²**. It includes the entire Kathmandu muni
 
 [JICA’s 2011–12 road inventory, §2.3.1](https://openjicareport.jica.go.jp/pdf/12082459_06.pdf#page=3) identifies the Ring Road as H16. The [government’s earlier city profile, table 1](https://www.cen.org.np/public/uploads/doc/32-kathmandu-60bc337f475a1.pdf#page=3) lists 49.45 km² for the full municipality. The difference from the OSM polygon is unresolved. The model follows the dated OSM geometry throughout. Its outline is approximate and unsuitable for determining jurisdiction.
 
+## How the areas add up
+
+The [old city](osm.md) and the detailed streets at Patan, Swayambhunath and Boudhanath are inside the connected boundary. Bhaktapur adds a separate 480 × 480 m square east of the city. The combined area is **60.706 km²**. This excludes the terrain between the city and Bhaktapur.
+
+| Area | Distinct building footprints |
+|---|---:|
+| Old city | 4,216 |
+| Patan, Swayambhunath and Boudhanath | 766 |
+| Remaining districts | 64,399 |
+| **Connected city** | **69,381** |
+| Bhaktapur Durbar Square | 113 |
+| **All mapped areas** | **69,494** |
+
+The [district extract](extension.md) contains 65,196 records. The three connected [heritage visits](valley.md) replace 766 of those records in the scene. The renderer also removes 31 duplicate outlines. Missing footprints in the April 2015 source remain gaps in the model.
+
 ## Rebuild
 
 Run `.venv/bin/python scripts/boundary.py` from the repository root before extracting the surrounding districts. Run `.venv/bin/python -m unittest tests.test_boundary -v` to verify the result.

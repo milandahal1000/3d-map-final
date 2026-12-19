@@ -1,14 +1,38 @@
 # Kathmandu 2071
 
-Explore Kathmandu at full scale on **1 April 2015**. Walk from Durbar Square to Asan, cross the bridge to Rani Pokhari or fly to the stupas at Swayambhunath and Boudhanath. The continuous **60.48 km²** map covers Kathmandu municipality and the area inside Ring Road, including Patan. With the separate Bhaktapur visit there are **69,494 distinct building footprints, 18 landmarks and 18 street walks**. The app runs offline. Selecting a source link opens a browser.
+Explore a 3D reconstruction of Kathmandu on **1 April 2015**, before the earthquakes. Walk from Durbar Square to Asan, cross the bridge at Rani Pokhari or fly south to Patan. The app runs offline and offers **18 landmarks and 18 street walks** in English and Nepali.
 
-![Clockwise from top left, Krishna Mandir in Patan, Vatsala Durga in Bhaktapur, Boudhanath and Swayambhunath](docs/valley.jpg)
+[Start the app](#start-the-app) · [Map coverage](#map-coverage) · [Screenshots](#screenshots) · [Run from source](#run-from-source)
 
-[See the new trees, grass, stone and water](docs/nature.jpg) · [Explore the expanded city](docs/city.jpg) · [Walk the market streets](docs/markets.jpg) · [See Kathmandu in the rain](docs/monsoon.jpg) · [Compare the two rebuilt landmarks](docs/rebuilt.jpg) · [Explore Asan at night](docs/night.jpg) · [Try photo mode at Boudhanath](docs/photo-mode.jpg) · [View Kamal Pokhari](docs/districts.png) · [Rani Pokhari and its west bridge](docs/old-core.png) · [Compare Durbar Square before and after the earthquakes](docs/comparison.png)
+![Views from the current build. Rani Pokhari temple reflected in the pond, trees in Ratna Park, grass at Tundikhel and stones on the Bagmati riverbank.](docs/nature.jpg)
+
+## Map coverage
+
+The connected map covers **Kathmandu municipality and everything inside Ring Road**, counting the overlap once. You can walk between the old city, Patan Durbar Square, Swayambhunath and Boudhanath. **Bhaktapur Durbar Square** is a separate 480 × 480 m visit. You can fly across the intervening terrain or jump there from the map.
+
+| Area | Mapped land | Distinct building footprints | Tour stops |
+|---|---:|---:|---:|
+| [Kathmandu and Patan](docs/boundary.md) | 60.48 km² | 69,381 | 35 |
+| [Bhaktapur Durbar Square](docs/valley.md) | 0.23 km² | 113 | 1 |
+| **Total** | **60.71 km²** | **69,494** | **36** |
+
+[![Coverage map with Ring Road, all 13 district walk starts, three connected heritage sites and enlarged maps of the old city and the separate Bhaktapur visit.](docs/coverage.png)](docs/coverage.png)
+
+The connected city total includes the [2.97 km² old city](docs/osm.md) with 4,216 footprints. The detailed 480 × 480 m areas at Patan, Swayambhunath and Boudhanath replace 766 [district footprints](docs/extension.md). The 2015 map has gaps, so some streets and buildings are missing.
+
+### Find a destination
+
+Press **M** and choose a map. Each link opens a screenshot of the corresponding menu.
+
+| Map | Destinations |
+|---|---|
+| [Old city and landmarks](docs/map-core.jpg) | 14 landmarks and five walks at Ratna Park, Tundikhel, Indra Chowk, Asan and Thamel edge |
+| [Kathmandu & Patan](docs/map-region.jpg) | 13 walks at Chamati, Chabahil, Sinamangal, Kalimati, Swayambhu, Maharajgunj, Kamal Pokhari, New Baneshwor, Pulchowk, Tusal, Maitri Nagar, Kot Devi and Pashupatinath |
+| [Valley heritage](docs/map-valley.jpg) | Patan Durbar Square, Bhaktapur Durbar Square, Swayambhunath Stupa and Boudhanath Stupa |
 
 ## Start the app
 
-Extract the entire ZIP. Keep the executable beside Kathmandu2071.pck. Open **Kathmandu2071.exe** on Windows x64 or **Kathmandu2071.x86_64** on Linux x64. On Linux, use `chmod +x Kathmandu2071.x86_64` if your archive manager removed the executable bit. The Windows executable is unsigned.
+Extract the entire ZIP. Keep the executable beside Kathmandu2071.pck. Open **Kathmandu2071.exe** on Windows x64 or **Kathmandu2071.x86_64** on Linux x64. On Linux, use `chmod +x Kathmandu2071.x86_64` if your archive manager removed the executable bit. The Windows executable is unsigned. Exploring the map works offline. Selecting a source link opens a browser.
 
 From the project root on this laptop, run `./build/linux/Kathmandu2071.x86_64`. For the guided visit press **T**. For a quick comparison press **C** and drag the divider. Start a walk at Kasthamandap with **Home**, then **G**.
 
@@ -48,13 +72,13 @@ The nearest visible water surface reflects the scene. Distant water uses the sky
 
 ### Phase 11 city coverage
 
-Press **M** and choose **Kathmandu & Patan**. The expanded district map adds five walks.
+Press **M** and choose **Kathmandu & Patan** for the 13 district walks. Try these routes on the connected map.
 
 - Choose **Tusal** and follow Boudha Main Road east. After about 470 m, take the pedestrian lane on the left to the stupa. You can now walk across the former edge of the Boudhanath visit.
 - At **Pashupatinath**, press **O** to see the two main roofs. Press **G** to return to the Bagmati footpath. Turn left to reach the bridge.
 - Explore **Pulchowk** near Patan, **Maitri Nagar** in the west and **Kot Devi** in the southeast. Press **I** for directions and historical map links.
 
-The map now joins the streets around Patan Durbar Square, Boudhanath and Swayambhunath to the city. Bhaktapur remains a separate 480 m square. The reconstruction uses only footprints from the April snapshot. Missing outlines remain gaps.
+The connected map spans 60.48 km², including Patan Durbar Square, Boudhanath and Swayambhunath. Choose **Valley heritage** for the separate 480 × 480 m visit to Bhaktapur Durbar Square. Together the two areas cover 60.71 km² and contain 69,494 distinct building footprints.
 
 ### Phase 10 market streets
 
@@ -110,7 +134,23 @@ Fast smooths edges before the map and text are drawn. For sharper thin details, 
 
 ## Historical limits
 
-The 2015 map has gaps. Empty areas may have contained buildings. The 2.97 km² old city has the most detail. Most surrounding districts use simple blocks. Nineteen structures use additional mapped storeys and roofs. A further 23 buildings have pyramidal roofs or domes based on map tags. Their colours, timber screens, supports and roof profiles are estimates. Each [valley visit](docs/valley.md) covers a 480 m square with one detailed landmark. Outside the mapped areas you can fly over the terrain. Walking is limited to mapped areas. Most heights, façades and street details are estimates. Sixteen landmarks show reported damage through May 2015. Kal Bhairav and Sundhara retain their original appearance because their condition is unverified. Compare the model with the dated photographs in each site panel. See [accuracy notes](docs/ACCURACY_LOG.md), [map coverage](docs/boundary.md), [building data](docs/extension.md) and [sources](docs/SOURCES.md).
+The old city has the most detail. Most surrounding districts use simple blocks. Nineteen structures use additional mapped storeys and roofs. A further 23 buildings have pyramidal roofs or domes based on map tags. Most heights, façades, colours and street details are estimates.
+
+Sixteen landmarks show reported damage through May 2015. Kal Bhairav and Sundhara retain their original appearance because their condition is unverified. Compare the model with the dated photographs in each site panel. See the [accuracy notes](docs/ACCURACY_LOG.md) and [sources](docs/SOURCES.md).
+
+## Screenshots
+
+### City streets and landmarks
+
+![Kathmandu Durbar Square, Rani Pokhari at dusk, Pashupatinath Temple and a street lined with shops in Thamel.](docs/city.jpg)
+
+[Market streets](docs/markets.jpg) · [Asan at night](docs/night.jpg) · [Monsoon rain](docs/monsoon.jpg) · [Rani Pokhari and its bridge](docs/old-core.png) · [Kamal Pokhari](docs/districts.png)
+
+### Valley heritage
+
+![Krishna Mandir at Patan, Vatsala Durga Temple at Bhaktapur and the stupas of Swayambhunath and Boudhanath.](docs/valley.jpg)
+
+[Photo mode at Boudhanath](docs/photo-mode.jpg) · [Durbar Square before and after the earthquakes](docs/comparison.png) · [Kasthamandap and Dharahara across three periods](docs/rebuilt.jpg)
 
 ## Run from source
 
