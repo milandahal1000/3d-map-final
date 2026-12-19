@@ -44,7 +44,7 @@ func open():
 	saved_ui = hud.visible
 	active = true
 	blur = 0.
-	var depth = -camera.to_local(game.city.pins[game.selected]).z
+	var depth = -camera.to_local(game.city.location(game.selected)).z
 	focus = clampf(roundf(depth), 1., 2000.) if depth > 0. else 25.
 	message = ""
 	hud.show()
@@ -73,6 +73,7 @@ func location():
 
 
 func view_data():
+	var dates = ["2015-04-01", "April-May 2015", "Rebuilt Dharahara and Kasthamandap / 2015-04-01 map"]
 	var p = camera.position
 	var ll = Geo.lat_lon(p.x, p.z)
 	return {
@@ -84,7 +85,7 @@ func view_data():
 		"vertical_fov_deg": camera.fov,
 		"focus_m": focus,
 		"blur": blur,
-		"date": "April-May 2015" if game.city.after else "2015-04-01",
+		"date": dates[game.city.period],
 		"hour": game.hour,
 		"monsoon": game.rain,
 		"load_shedding": game.load_shedding,
@@ -227,6 +228,8 @@ func handle(event):
 				hud.visible = not hud.visible
 			KEY_B:
 				game.compare()
+			KEY_R:
+				game.toggle_rebuilt()
 			KEY_C:
 				capture(true)
 			KEY_F12:
@@ -407,7 +410,20 @@ func draw_panel():
 		if game.city.after
 		else hud.lang("Before quake", "भूकम्पअघि")
 	)
+	if game.city.rebuilt:
+		date_text = hud.lang("2015 map", "२०७१ को नक्सा")
 	hud.button(hud, 24, 24, 183, 42, date_text + "    B", game.compare, false, hud.INK)
+	hud.button(
+		hud,
+		215,
+		24,
+		155,
+		42,
+		hud.lang("Rebuilt   R", "पुनर्निर्मित  R"),
+		game.toggle_rebuilt,
+		game.city.rebuilt,
+		hud.INK
+	)
 	(
 		hud
 		. label(hud, 22, hud.size.y - 39, 272, 28, "© OpenStreetMap contributors", 13)

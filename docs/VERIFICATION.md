@@ -1,5 +1,14 @@
 # Desktop verification
 
+## Phase 8 rebuilt landmarks
+
+- The clean Godot 4.8 import passed the scene checks. These cover the three views, model picking at both tower locations, the map marker, ground contact, the new podium and safe walking after a switch in photo mode. The historical walk along Yogbir Singh Marg and the Maju Dega wall check passed.
+- All 27 Python tests passed with the cached map data. The checks include mesh bounds, finite geometry, triangle budgets and the projected separation of the towers. Regenerating the three new models and both historical Dharahara models reproduced the committed GLBs byte for byte. The reference check covered 250 distinct historical photos and two rebuilt photos.
+- At 1920 × 1080 on Linux, mouse and keyboard checks selected both rebuilt landmarks, compared Kasthamandap with Before and Dharahara with After, and restored the camera. F12 saved a PNG identical to the captured frame. The JSON identified both rebuilt sites and the April map date. Pressing R in a local photo comparison rotated the reference and kept the selected period.
+- Both ZIPs passed CRC and SHA-256 checks. Each contained 38 files and 31 working relative links. The extracted players rendered the new information panels, comparisons, Nepali controls and photo mode at 1280 × 720. Linux also rendered both Kasthamandap walk entries. Windows ran under Wine, which warned about the SDR white level. Native Windows remains untested.
+
+At 1920 × 1080 on Linux with Medium graphics and Intel Iris Xe, the rebuilt morning views averaged 94.7 FPS at Kasthamandap and 76.6 FPS at Dharahara. As in Phase 7, each stationary sample covered 1.8 seconds after 20 warm-up frames.
+
 ## Phase 7 night lighting
 
 The Linux benchmark ran all 31 default views on Medium at 1920 × 1080, once in the morning and once at night with electricity on. These are short stationary samples on Intel Iris Xe with the OpenGL compatibility renderer. Each average covers 1.8 seconds after 20 warm-up frames. Travel and startup can take longer.
@@ -30,13 +39,14 @@ All 31 default views averaged above 60 FPS on Medium in a 1920 × 1080 Linux run
 
 ## Reproduce the measurements
 
-Use Godot 4.8 Standard. Keep the window focused and leave the controls untouched. The first benchmark repeats the Phase 4 sample, including four guided moves. The second and third measure all 31 stops on Medium at 08:30 and 20:00. To check a subset, replace `all` with space-separated stop IDs such as `thamel boudha`.
+Use Godot 4.8 Standard. Keep the window focused and leave the controls untouched. The first benchmark repeats the Phase 4 sample, including four guided moves. The second and third measure all 31 stops on Medium at 08:30 and 20:00. The fourth measures the two rebuilt landmarks. To check a subset, replace `all` with space-separated stop IDs such as `thamel boudha`.
 
 ```sh
 godot --headless --path godot --import
 godot --path godot --resolution 1920x1080 --fullscreen --script ../tests/performance.gd
 godot --path godot --resolution 1920x1080 --fullscreen --script ../tests/performance.gd -- all
 godot --path godot --resolution 1920x1080 --fullscreen --script ../tests/performance.gd -- night all
+godot --path godot --resolution 1920x1080 --fullscreen --script ../tests/performance.gd -- rebuilt kasthamandap dharahara
 ```
 
 ## Rendering results

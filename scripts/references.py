@@ -6,6 +6,7 @@ import json
 from datetime import date
 from io import BytesIO
 from pathlib import Path
+from urllib.parse import unquote
 
 import requests
 from PIL import Image
@@ -18,6 +19,31 @@ def check_image(content):
         if image.format != "JPEG" or image.width > 500:
             raise ValueError("Expected a Commons JPEG thumbnail")
         image.load()
+
+
+def check_rebuilt(sites):
+    # Post-quake photos belong only to the rebuilt panels, outside the 2015 reference counts.
+    records = {site["id"]: site["rebuilt"] for site in sites if "rebuilt" in site}
+    if records.keys() != {"dharahara", "kasthamandap"}:
+        raise ValueError("Expected rebuilt records for Dharahara and Kasthamandap")
+    for key, record in records.items():
+        photo = record["photo"]
+        filename = photo["title"].replace(" ", "_")
+        if (
+            record["model_today"] != f"models/{key}_today.glb"
+            or not all(record[k] for k in ("accuracy", "description_en", "description_ne", "sources"))
+            or any(not s["title"] or not s["url"].startswith("https://") for s in record["sources"])
+            or not photo["author"]
+            or date.fromisoformat(photo["date"]) <= date(2015, 4, 25)
+            or photo["license"] != "CC BY-SA 4.0"
+            or photo["license_url"] != "https://creativecommons.org/licenses/by-sa/4.0"
+            or photo["url"] != "https://commons.wikimedia.org/wiki/File:" + filename
+            or not photo["thumbnail"].startswith("https://upload.wikimedia.org/wikipedia/commons/thumb/")
+            or not unquote(photo["thumbnail"]).endswith("/500px-" + filename)
+        ):
+            raise ValueError(f"Check rebuilt landmark and photo credit for {key}")
+        check_image((ROOT / "godot/photos" / f"{key}_today.jpg").read_bytes())
+    return len(records)
 
 
 def check_site(site, session):
@@ -87,9 +113,11 @@ if __name__ == "__main__":
         raise ValueError("Rebuild the map to update the app's landmark records")
     if len(sites) != 18 or len({site["id"] for site in sites}) != len(sites):
         raise ValueError("Expected all 18 landmarks through Phase 4")
+    rebuilt_count = check_rebuilt(sites)
     with requests.Session() as http:
         http.headers["User-Agent"] = "Kathmandu2071/0.1 (+https://github.com/milandahal1000/3d-map-final)"
         urls = set().union(*(check_site(site, http if fetch else None) for site in sites))
     print(
-        f"{len(sites)} landmarks, {len(urls)} distinct downloadable photographs, {len(sites)} credited panels"
+        f"{len(sites)} landmarks, {len(urls)} distinct photographs before 1 April 2015, "
+        f"{rebuilt_count} credited rebuilt photographs"
     )

@@ -38,6 +38,7 @@ var smoothing = ColorRect.new()
 var sites = {}
 var selected = "kasthamandap"
 var mode = "fly"
+var previous_period := City.Period.BEFORE
 var speed = 12.0
 var radius = 50.0
 var orbit_angle = 0.0
@@ -193,11 +194,16 @@ func switch_mode(next):
 	hud.close()
 	if next == "walk":
 		var p = stops[selected]
+		if selected == "kasthamandap" and city.rebuilt:
+			# View the new galleries clear of the street pole.
+			p = [-51, 5, 8]
 		walker.position = Vector3(p[0], city.height_at(p[0], p[1]) + .02, p[1])
 		walker.velocity = Vector3.ZERO
 		camera.position = walker.position + Vector3.UP * 1.65
 		city.districts.stream(walker.position)
-		var target = city.pins[selected] + Vector3.UP * p[2]
+		var target = city.location(selected) + Vector3.UP * p[2]
+		if selected == "dharahara" and city.rebuilt:
+			target.y = city.tower.y + 39.
 		if selected == "hanuman_dhoka":
 			target = Vector3(54, 5, -65)
 		if selected == "gaddi_baithak":
@@ -208,6 +214,8 @@ func switch_mode(next):
 		radius = clampf(h * 1.94, 28., 122.)
 		radius = (
 			{
+				"dharahara": 138.,
+				"kasthamandap": 38.,
 				"kal_bhairav": 11.,
 				"gaddi_baithak": 58.,
 				"hanuman_dhoka": 157.,
@@ -228,7 +236,7 @@ func switch_mode(next):
 				"bhaktapur": -1.49,
 				"boudha": 2.45,
 				"swayambhunath": 1.48,
-				"dharahara": -1.15,
+				"dharahara": -.34,
 				"rani_pokhari": -.78,
 				"sundhara": .28,
 				"tundikhel": 1.37,
@@ -236,7 +244,7 @@ func switch_mode(next):
 				"asan": -1.69,
 				"indra_chowk": 1.25,
 				"kal_bhairav": 2.79,
-				"kasthamandap": 1.28,
+				"kasthamandap": .84,
 				"gaddi_baithak": .11,
 				"maju_dega": 1.16,
 				"kumari_ghar": 3.15,
@@ -250,7 +258,8 @@ func switch_mode(next):
 				"bhaktapur": .46,
 				"boudha": .35,
 				"swayambhunath": .36,
-				"dharahara": .26,
+				"dharahara": .32,
+				"kasthamandap": .24,
 				"hanuman_dhoka": .78,
 				"kal_bhairav": .24,
 				"kumari_ghar": .43,
@@ -282,6 +291,9 @@ func update_orbit():
 	if selected == "sundhara":
 		aim = -2.2
 	var focus = city.pins[selected] + Vector3.UP * aim
+	if selected == "dharahara":
+		# Centre both sites in the same frame for every comparison.
+		focus = city.pins.dharahara.lerp(city.tower, .5) + Vector3.UP * 35.
 	var dir = Vector3(sin(orbit_angle) * cos(elevation), sin(elevation), cos(orbit_angle) * cos(elevation))
 	var pos = focus + dir * radius
 	if mode == "tour" and tour_time < 2.8:
@@ -319,9 +331,29 @@ func step_site(amount):
 		visit(dest, hud.page == "info")
 
 
-func compare():
-	city.change_time(not city.after)
+func set_period(value):
+	if not city.rebuilt:
+		previous_period = city.period
+	city.change_time(value)
+	# A 2015 footpath runs through the newer podium. Keep the walker outside it.
+	if city.rebuilt and mode == "walk" and city.on_podium(Vector2(walker.position.x, walker.position.z)):
+		var offset = walker.position - city.tower
+		offset.y = 0.
+		var direction = offset.normalized() if offset else Vector3.LEFT
+		var edge = city.tower + direction * (city.PODIUM_RADIUS + .5)
+		walker.position = Vector3(edge.x, city.height_at(edge.x, edge.z) + .02, edge.z)
+		camera.position = walker.position + Vector3.UP * 1.65
+		if photo.active:
+			photo.saved_view.origin = camera.position
 	hud.refresh()
+
+
+func compare():
+	set_period(City.Period.BEFORE if city.after else City.Period.AFTER)
+
+
+func toggle_rebuilt():
+	set_period(previous_period if city.rebuilt else City.Period.REBUILT)
 
 
 func split_view():
@@ -334,9 +366,10 @@ func split_view():
 	hud.visible = false
 	dragging = false
 	# Compare one fixed viewpoint without rendering two cities every frame.
-	var original = city.after
+	var original = city.period
 	var frames = []
-	for state in [false, true]:
+	var periods = [previous_period, original] if city.rebuilt else [City.Period.BEFORE, City.Period.AFTER]
+	for state in periods:
 		city.change_time(state)
 		await RenderingServer.frame_post_draw
 		frames.append(ImageTexture.create_from_image(get_viewport().get_texture().get_image()))
@@ -388,6 +421,8 @@ func _unhandled_input(event):
 				switch_mode("tour")
 			KEY_B:
 				compare()
+			KEY_R:
+				toggle_rebuilt()
 			KEY_C:
 				split_view()
 			KEY_M:
@@ -513,7 +548,9 @@ func capture():
 			"walk", "fly", "tour", "orbit":
 				switch_mode(action)
 			"after":
-				compare()
+				set_period(City.Period.AFTER)
+			"rebuilt":
+				set_period(City.Period.REBUILT)
 			"photo":
 				photo.open()
 			"split":

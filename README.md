@@ -4,7 +4,7 @@ Explore Kathmandu at full scale on **1 April 2015**. Walk from Durbar Square to 
 
 ![Clockwise from top left, Krishna Mandir in Patan, Vatsala Durga in Bhaktapur, Boudhanath and Swayambhunath](docs/valley.jpg)
 
-[Explore Asan at night](docs/night.jpg) · [Try photo mode at Boudhanath](docs/photo-mode.jpg) · [View Kamal Pokhari](docs/districts.png) · [Rani Pokhari and its west bridge](docs/old-core.png) · [Compare Durbar Square before and after the earthquakes](docs/comparison.png)
+[Compare the two rebuilt landmarks](docs/rebuilt.jpg) · [Explore Asan at night](docs/night.jpg) · [Try photo mode at Boudhanath](docs/photo-mode.jpg) · [View Kamal Pokhari](docs/districts.png) · [Rani Pokhari and its west bridge](docs/old-core.png) · [Compare Durbar Square before and after the earthquakes](docs/comparison.png)
 
 ## Start the app
 
@@ -21,7 +21,9 @@ From the project root on this laptop, run `./build/linux/Kathmandu2071.x86_64`. 
 | Orbit around a site / zoom | Drag or A and D / wheel or W and S |
 | Choose a site | Click a model or label, open the map with M, or use [ and ] |
 | Stop details and sources | I |
-| Switch dates / compare side by side | B / C, then drag or use the arrow keys |
+| Switch between Before and After | B |
+| Show rebuilt landmarks / return to the previous 2015 view | R |
+| Compare side by side | C, then drag or use the arrow keys |
 | Photo mode / save a photo while in it | P / F12 |
 | Hide interface / fullscreen | H / F11 |
 | Close a panel / return to the square | Esc / Home |
@@ -33,6 +35,14 @@ On the old city map, choose **Explore inside Ring Road**. Click land inside the 
 Choose **Valley heritage** on either map. Select Patan Durbar Square, Bhaktapur Durbar Square, Swayambhunath Stupa or Boudhanath Stupa. Press **G** for a street view, **C** to compare dates or **I** for a dated photo and sources. The Swayambhu street walk on the Ring Road map is a separate stop.
 
 Use the language button for Nepali. Open **Settings** for the time of day, dry or monsoon appearance, graphics, labels and credits.
+
+### Phase 8 rebuilt landmarks
+
+Choose **Before** or **After**, then press **R** or click **Rebuilt**. Choose **Kasthamandap** or **Dharahara** under the title. Press **C** to compare the 2015 view on the left with the rebuilt site on the right. Drag the divider to see the new tower beside the remains of the old one. Press **C** to close the comparison and **R** to return to the 2015 view you chose.
+
+Only these two sites change. The surrounding city stays on the 1 April 2015 map. Press **I** for a dated photo and sources. If you’re standing where the new tower’s platform would be, switching to Rebuilt moves you to its edge.
+
+In photo mode, **R** also switches to the rebuilt sites. A saved shot’s JSON identifies both landmarks and the map date. While comparing a local photo, **R** rotates the photo.
 
 ### Phase 7 night lighting
 
@@ -80,7 +90,7 @@ Use `.tools/godot` in place of `godot` on the development machine. The renderer 
 
 ## Reproduce the map and models
 
-The optional pipeline runs on Python 3.12. Map and terrain fetches cache downloads under data/raw. Keep those local. The included reference logs list 250 distinct downloadable photographs. Two additional Sundhara photographs are linked for research only. Add `--fetch` to the references check to restore missing reference thumbnails.
+The optional pipeline runs on Python 3.12. Map and terrain fetches cache downloads under data/raw. Keep those local. The reference logs list 250 distinct photographs from before 1 April 2015. The two rebuilt panels have separate photographs and credits in the landmark records. Two additional Sundhara photographs are linked for research only. Add `--fetch` to the references check to restore missing reference thumbnails.
 
 ```sh
 uv venv --python 3.12
@@ -92,6 +102,8 @@ uv pip install -r scripts/requirements.txt
 .venv/bin/python scripts/terrain.py
 .venv/bin/python scripts/references.py
 .venv/bin/python scripts/landmark_models.py
+.venv/bin/python scripts/new_dharahara.py
+.venv/bin/python scripts/rebuilt_kasthamandap.py
 .venv/bin/python scripts/palace.py
 .venv/bin/python scripts/old_core_models.py
 .venv/bin/python scripts/squares.py

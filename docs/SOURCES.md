@@ -14,6 +14,26 @@ The Kal Bhairav model maps a crop of [Basantapur Kathmandu Nepal (65)](https://c
 
 The [May 2015 Department of Archaeology inventory, p. 76](https://www.senat.fr/fileadmin/cru-1769414716/Europe_et_international/International/DRIP_Colloque_Rapport_final_NEPAL.pdf#page=76) informs the damage comparison. See also the [UNESCO account of work on the palace and tower](https://whc.unesco.org/document/180606#page=61) and [Sonda et al., §3.2](https://www.researchgate.net/publication/340091689_THE_RESTORATION_AND_SEISMIC_STRENGTHENING_OF_THE_EARTHQUAKE-DAMAGED_UNESCO_HERITAGE_PALACE_IN_KATHMANDU). More recent publications serve as historical documentation. No current building geometry was substituted for missing April 2015 footprints.
 
+## Rebuilt landmarks
+
+**Kasthamandap.** [The Himalayan Times](https://thehimalayantimes.com/nepal/president-bhandari-inaugurates-reconstructed-kashthamandap-temple) reported the inauguration on 4 April 2022. The model retains the [historical plan and dimensions](https://durham-repository.worktribe.com/OutputFile/1375477#page=3). The [committee drawings and porch](https://english.onlinekhabar.com/kasthamandap-reconstruction-progres.html), [April 2022 photographs](https://english.nepalpress.com/2022/04/04/reconstruction-of-kasthamandap-temple-damaged-in-2015-earthquake-completed/) and [Architecture Asia comparison](https://architecture-asia.com/Data/View/714) informed the galleries, roof supports and brick finish.
+
+**Dharahara.** The [tower operator](https://dharahara.gov.np/) gives a height of 82 m including the pinnacle. The model uses that figure and [the operator’s exterior photograph](https://dharahara.gov.np/img/img/dharahara9.jpg). [Nagarik](https://nagariknews.nagariknetwork.com/economy/500121-1618371600.html) reported 79.9 m and a separation of about 10 m without specifying the endpoints. [Nepali Times](https://nepalitimes.com/towering-monument-to-2015-kje7jzz0) describes the new tower, the surviving stump and the opening to visitors. The memorial cover follows the general shape in [a photograph from August 2026](https://commons.wikimedia.org/wiki/File:Glass_enclosure_over_the_remains_of_old_Dharahara,_Kathmandu,_Nepal_%281%29.jpg).
+
+The model uses the separation of two later map markers from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The coordinates below are latitude and longitude in degrees.
+
+| Marker | Version date | Latitude | Longitude |
+|---|---|---:|---:|
+| [Old tower, node 3498367331 v5](https://www.openstreetmap.org/node/3498367331/history/5) | 14 February 2024 | 27.7006092 | 85.3118687 |
+| [New tower, node 11622074774 v4](https://www.openstreetmap.org/node/11622074774/history/4) | 28 January 2026 | 27.7005446 | 85.3121691 |
+
+Projecting both points to UTM zone 45N gives a centre-to-centre offset of 29.53 m east and 7.56 m south. The old marker differs from the April 2015 footprint centre by about 8 m. Applying the offset to the footprint centre keeps the memorial on the original model’s base. The historical map extracts are unchanged.
+
+**Rebuilt panel photos.** The two 500-pixel Wikimedia Commons thumbnails are separate from the historical reference collection. Both are distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) with no edits to the downloaded thumbnails.
+
+- [Kasthamandap 2023](https://commons.wikimedia.org/wiki/File:Kasthamandap_2023.jpg) by MiraclePotato, 7 March 2023.
+- [Dharahara, Kathmandu, Nepal](https://commons.wikimedia.org/wiki/File:Dharahara,_Kathmandu,_Nepal.jpg) by Safalphotos, 25 November 2025.
+
 ## Valley heritage evidence
 
 The [four site notes](valley.md) identify the historical footprints, drawings, published dimensions and earthquake reports used for the new models. The visits add 59 dated photographs to the reference collection.

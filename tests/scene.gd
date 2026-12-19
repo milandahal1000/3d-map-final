@@ -129,6 +129,53 @@ func check_lighting(game):
 	hud.close()
 
 
+func check_rebuilt(game, mid):
+	var city = game.city
+	var footprint = Vector2(city.tower.x, city.tower.z)
+	var viewpoint = game.camera.transform
+	click(Vector2(mid + 33, 46))
+	check(city.rebuilt and not city.after and game.camera.transform == viewpoint, "rebuilt button keeps view")
+	check(
+		city.location("dharahara") == city.tower and footprint.distance_to(Vector2(552.3, 378.42)) < .01,
+		"new tower marker beside the original site"
+	)
+	check(city.blocked(footprint) and not city.blocked(footprint + Vector2(15, 0)), "new tower footprint")
+	for id in city.models:
+		var rebuilt = id in ["dharahara", "kasthamandap"]
+		check(("rebuilt" in game.sites[id]) == rebuilt, id + " reconstruction record")
+		var active = 2 if rebuilt else 0
+		for i in city.models[id].size():
+			check(city.models[id][i].visible == (i == active), id + " rebuilt view")
+			check(city.picks[id][i].collision_layer == (2 if i == active else 0), id + " picking layer")
+	for id in ["dharahara", "kasthamandap"]:
+		game.visit(id, true)
+		await physics_frame
+		var target = city.tower + Vector3.UP * 40. if id == "dharahara" else city.pins[id] + Vector3.UP * 8.
+		var hit = city.pick(game.camera, game.camera.unproject_position(target))
+		check(hit == id and game.hud.page == "info", id + " rebuilt pick and details")
+		if id == "dharahara":
+			var memorial = game.camera.unproject_position(city.pins.dharahara + Vector3.UP * 7.)
+			check(city.pick(game.camera, memorial) == id, "memorial opens the same landmark")
+		game.switch_mode("walk")
+		for tick in 5:
+			await physics_frame
+		check(game.walker.is_on_floor(), id + " rebuilt walk starts on ground")
+	key(KEY_R, true)
+	key(KEY_R, false)
+	check(city.after and not city.blocked(footprint), "return to damaged 2015 map and paths")
+	game.visit("dharahara")
+	game.switch_mode("walk")
+	game.walker.position = city.tower
+	game.camera.position = city.tower + Vector3.UP * 1.65
+	game.photo.open()
+	game.toggle_rebuilt()
+	game.hud.close()
+	var walker = game.walker.position
+	check(not city.blocked(Vector2(walker.x, walker.z)), "walker clears new podium")
+	check(game.camera.position == walker + Vector3.UP * 1.65, "photo restores safe walking position")
+	game.home()
+
+
 func check_photo(game):
 	var photo = game.photo
 	var before = game.camera.transform
@@ -144,6 +191,16 @@ func check_photo(game):
 	key(KEY_B, true)
 	key(KEY_B, false)
 	check(game.city.after and photo.lens.visible and game.camera.fov == 33., "photo controls survive date switch")
+	key(KEY_R, true)
+	key(KEY_R, false)
+	check(
+		photo.view_data().date == "Rebuilt Dharahara and Kasthamandap / 2015-04-01 map",
+		"rebuilt photo date identifies base map"
+	)
+	check(photo.lens.visible and game.camera.fov == 33. and game.camera.transform == before, "rebuilt framing")
+	key(KEY_R, true)
+	key(KEY_R, false)
+	check(game.city.after, "photo returns to damage view")
 	var jpeg = photo.Reference.read("res://photos/patan.jpg")
 	check(jpeg != null and jpeg.get_size() == Vector2i(500, 332), "JPEG reference")
 	check(photo.Reference.read("res://map/valley.png") != null, "PNG reference")
@@ -219,10 +276,11 @@ func run():
 			for mesh in model.find_children("*", "MeshInstance3D", true, false):
 				check(mesh.visibility_range_end == game.city.districts.VIEW_DISTANCE, "landmark draw distance")
 	var mid = game.hud.size.x * .5
-	click(Vector2(mid + 113, 46))
+	click(Vector2(mid - 65, 46))
 	check(game.city.after, "after button")
-	click(Vector2(mid - 113, 46))
-	check(not game.city.after, "before button")
+	await check_rebuilt(game, mid)
+	click(Vector2(mid - 154, 46))
+	check(game.city.period == game.city.Period.BEFORE, "before button")
 	click(Vector2(game.hud.size.x - 148, 46))
 	check(game.hud.page == "map", "map button")
 	check(game.hud.placed.size() == 19, "old city pins")
@@ -298,7 +356,8 @@ func run():
 			continue
 		var pair = game.city.models[id]
 		check(record.photo_count >= 10 and record.sources.size() >= 2, id + " references")
-		check(pair.size() == (1 if record.damage_2015 == "unknown" else 2), id + " damage variants")
+		var variants = 1 if record.damage_2015 == "unknown" else 2
+		check(pair.size() == variants + int("rebuilt" in record), id + " landmark variants")
 		if (
 			id in game.city.entries
 			or id in ["kal_bhairav", "dharahara", "maju_dega", "gaddi_baithak", "sundhara", "rani_pokhari"]
@@ -307,7 +366,7 @@ func run():
 			check(hit == id, id + " centre pick returned " + hit)
 		var viewpoint = game.camera.transform
 		game.compare()
-		check(pair[-1].visible and (pair.size() == 1 or not pair[0].visible), id + " damage switch")
+		check(pair[variants - 1].visible and (variants == 1 or not pair[0].visible), id + " damage switch")
 		check(game.camera.transform == viewpoint, id + " view preserved")
 		game.compare()
 		check(pair[0].visible, id + " restore")

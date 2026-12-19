@@ -1,5 +1,7 @@
 extends Node3D
 
+enum Period { BEFORE, AFTER, REBUILT }
+
 # One unit is one metre. UTM north is -Z. Roof indices reference unclosed rings.
 const FACADE = preload("res://facade.gdshader")
 const GROUND = preload("res://ground.gdshader")
@@ -8,6 +10,7 @@ const RCC = ["dfbe94", "cfa898", "ded1b4", "a9b5ac", "c7bb9d", "bea392", "d5987e
 const WOOD = Color("4d3026")
 const ROOF = Color("994832")
 const RANI = "way/21565774"
+const PODIUM_RADIUS = 13.5
 const PINS = {
 	"rani_pokhari": [874.46, 426.61, -2.32, 12., "way/112448570"],
 	"sundhara": [581.4, -342.9, -13.43, 1., "way/70954208"],
@@ -35,7 +38,14 @@ var entries := {}
 var overview: Rect2
 var pins := {}
 var models := {}
-var after := false
+var period := Period.BEFORE
+var after: bool:
+	get:
+		return period == Period.AFTER
+var rebuilt: bool:
+	get:
+		return period == Period.REBUILT
+var tower: Vector3
 var water = {}
 var bridge = PackedVector2Array()
 var bounds: Rect2
@@ -96,9 +106,9 @@ func _ready():
 	for key in landmarks:
 		var p = landmarks[key]
 		pins[key] = Vector3(p[0], height_at(p[0], -p[1]), -p[1])
-		var pair = []
+		var variants = []
 		picks[key] = []
-		for suffix in ["", "_after"]:
+		for suffix in ["", "_after", "_today"]:
 			var path = "res://models/" + key + suffix + ".glb"
 			if ResourceLoader.exists(path):
 				var model = load(path).instantiate()
@@ -106,8 +116,16 @@ func _ready():
 				model.visible = suffix.is_empty()
 				model.position = pins[key]
 				model.rotation.y = deg_to_rad(p[2])
-				pair.append(model)
-				# Layer two is for mouse picking only. Both dates share walking boundaries.
+				if key == "dharahara" and suffix == "_today":
+					# Preserve the separation between OSM markers in the April 2015 frame.
+					tower = pins[key] + Vector3(29.53, 0., 7.56)
+					tower.y = height_at(tower.x, tower.z)
+					model.position = tower
+					var memorial = preload("res://models/dharahara_memorial.glb").instantiate()
+					model.add_child(memorial)
+					memorial.global_position = pins[key]
+				variants.append(model)
+				# Layer two is for mouse picking only.
 				var body = StaticBody3D.new()
 				body.collision_layer = 2 if model.visible else 0
 				body.collision_mask = 0
@@ -120,8 +138,8 @@ func _ready():
 					shape.transform = model.global_transform.affine_inverse() * mesh.global_transform
 					body.add_child(shape)
 				picks[key].append(body)
-		if not pair.is_empty():
-			models[key] = pair
+		if not variants.is_empty():
+			models[key] = variants
 			if key != "hanuman_dhoka":
 				replaced[p[4]] = true
 				if key == "dharahara":
@@ -160,15 +178,23 @@ func _ready():
 	forest(data.trees)
 
 
-func change_time(damage: bool):
-	after = damage
+func change_time(value: Period):
+	period = value
 	for key in models:
-		var pair = models[key]
-		if pair.size() == 2:
-			pair[0].visible = not after
-			pair[1].visible = after
-			picks[key][0].collision_layer = 0 if after else 2
-			picks[key][1].collision_layer = 2 if after else 0
+		var variants = models[key]
+		# The rebuilt view changes two sites against the pre-quake map.
+		var active = period if period < variants.size() else Period.BEFORE
+		for i in variants.size():
+			variants[i].visible = i == active
+			picks[key][i].collision_layer = 2 if i == active else 0
+
+
+func location(key):
+	return tower if rebuilt and key == "dharahara" else pins[key]
+
+
+func on_podium(pos: Vector2):
+	return pos.distance_to(Vector2(tower.x, tower.z)) < PODIUM_RADIUS + .32
 
 
 func pick(camera, screen):
@@ -179,6 +205,8 @@ func pick(camera, screen):
 
 
 func blocked(pos):
+	if rebuilt and on_podium(pos):
+		return true
 	for id in water:
 		if Geometry2D.is_point_in_polygon(pos, water[id]):
 			if id != RANI:

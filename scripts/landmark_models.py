@@ -27,6 +27,11 @@ TRIM = "894638"
 
 @cache
 def material(kind):
+    if kind == "glass":
+        return PBRMaterial(
+            name="lm_glass", baseColorFactor=[210, 229, 247, 65], alphaMode="BLEND",
+            doubleSided=True, roughnessFactor=0.18, metallicFactor=0.05,
+        )
     # All microtexture is generic, including the joints. No photographic pixels.
     rng = np.random.default_rng(1)
     y, x = np.mgrid[0:256, 0:256]
@@ -193,7 +198,7 @@ def arch(m, y, z, r, height, color):
         m.box(sign * r, y - 0.08, z, 0.09, 0.1, height, color, "lime")
 
 
-def dharahara(after):
+def dharahara_base(after):
     m = Model()
     # Historical circular podium. Steps lead east to way 169116991.
     m.turn([(11, -0.5), (11, 0.35), (10.9, 0.5), (0.01, 0.5)], STONE, "stone", 80)
@@ -221,6 +226,12 @@ def dharahara(after):
         rim = 9.4 + 0.95 * np.cos(t * 2) + 0.38 * np.sin(t * 5) + 0.3 * np.sin(t * 19)
         m.turn([(4.05, 3.2), (3.87, rim - 0.67)], "d5c8ac", "lime", 72)
         m.turn([(3.87, rim - 0.67), (3.84, rim), (1.92, rim - 0.26), (1.9, 4), (0.01, 4)], BRICK, "brick", 72)
+    return m
+
+
+def dharahara(after):
+    m = dharahara_base(after)
+    if after:
         debris(m, 7.15, 3.24, 1100)
         debris(m, 10.7, 0.5, 780)
         m.export("dharahara_after")

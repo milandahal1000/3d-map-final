@@ -10,6 +10,9 @@ The terrain has been modified. The original providers are not responsible for th
 [b]Photos and evidence[/b]
 Select a landmark for the photograph, photographer, license, date and historical references. The Kal Bhairav shrine uses a cropped view of [url=https://commons.wikimedia.org/wiki/File:Basantapur_Kathmandu_Nepal_(65)_(5119546168).jpg]Basantapur Kathmandu Nepal (65)[/url] by S Pakhrin, [url=https://creativecommons.org/licenses/by/2.0/]CC BY 2.0[/url]. Damage models illustrate reported outcomes. Supports, crack patterns and debris are estimates. A missing damage record does not imply survival.
 
+[b]Rebuilt landmarks[/b]
+Only Kasthamandap and Dharahara change on the April 2015 map. The tower spacing uses [url=https://www.openstreetmap.org/node/3498367331/history/5]the old site[/url] and [url=https://www.openstreetmap.org/node/11622074774/history/4]the new site[/url] from © OpenStreetMap contributors, ODbL 1.0. The memorial canopy is approximate. Select either site in Rebuilt for the photograph and sources.
+
 [b]Valley heritage[/b]
 The four landmark areas cover 480 m on each side. Terrain connects these areas. The historical map has gaps between them. In Bhaktapur, the temple site follows the [url=https://danam.cats.uni-heidelberg.de/report/75171568-d049-4c63-9fce-ddf40dc4e157]Vatsala plan[/url]. The 2015 map gives this footprint a different name.
 

@@ -42,7 +42,32 @@
     "accuracy": "B",
     "model_before": "models/dharahara.glb",
     "model_after": "models/dharahara_after.glb",
-    "accuracy_after": "C"
+    "accuracy_after": "C",
+    "rebuilt": {
+      "model_today": "models/dharahara_today.glb",
+      "accuracy": "B",
+      "description_en": "The new 82 m tower stands beside the remains of Bhimsen Tower. It was inaugurated in 2021 and opened to visitors in 2024.",
+      "description_ne": "भीमसेन स्तम्भको अवशेषसँगै ८२ मिटर अग्लो नयाँ धरहरा बनेको छ। सन् २०२१ मा उद्घाटन भएको यो धरहरा सन् २०२४ मा सर्वसाधारणका लागि खुला गरियो।",
+      "photo": {
+        "title": "Dharahara, Kathmandu, Nepal.jpg",
+        "author": "Safalphotos",
+        "date": "2025-11-25",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Dharahara,_Kathmandu,_Nepal.jpg",
+        "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f7/Dharahara%2C_Kathmandu%2C_Nepal.jpg/500px-Dharahara%2C_Kathmandu%2C_Nepal.jpg"
+      },
+      "sources": [
+        {
+          "title": "Dharahara • Height and viewing deck",
+          "url": "https://dharahara.gov.np/"
+        },
+        {
+          "title": "Nepali Times • New tower and memorial",
+          "url": "https://nepalitimes.com/towering-monument-to-2015-kje7jzz0"
+        }
+      ]
+    }
   },
   {
     "id": "kasthamandap",
@@ -92,7 +117,32 @@
     "accuracy": "B",
     "model_before": "models/kasthamandap.glb",
     "model_after": "models/kasthamandap_after.glb",
-    "accuracy_after": "C"
+    "accuracy_after": "C",
+    "rebuilt": {
+      "model_today": "models/kasthamandap_today.glb",
+      "accuracy": "B",
+      "description_en": "The rebuilt Kasthamandap was inaugurated in April 2022. Look for the exposed brick and timber galleries beneath the tiled roofs.",
+      "description_ne": "पुनर्निर्मित काष्ठमण्डपको उद्घाटन सन् २०२२ को अप्रिलमा भयो। झिँगटीका छानामुनि इँटाका भित्ता र काठका बार्दली देखिन्छन्।",
+      "photo": {
+        "title": "Kasthamandap 2023.jpg",
+        "author": "MiraclePotato",
+        "date": "2023-03-07",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Kasthamandap_2023.jpg",
+        "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/Kasthamandap_2023.jpg/500px-Kasthamandap_2023.jpg"
+      },
+      "sources": [
+        {
+          "title": "The Himalayan Times • Inauguration",
+          "url": "https://thehimalayantimes.com/nepal/president-bhandari-inaugurates-reconstructed-kashthamandap-temple"
+        },
+        {
+          "title": "Architecture Asia • Before and after",
+          "url": "https://architecture-asia.com/Data/View/714"
+        }
+      ]
+    }
   },
   {
     "id": "maju_dega",

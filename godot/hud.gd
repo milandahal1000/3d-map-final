@@ -148,8 +148,13 @@ func site_name(key):
 	return game.sites[key]["name_ne" if game.nepali else "name_en"]
 
 
+func current_record():
+	var site = game.sites[game.selected]
+	return site.rebuilt if game.city.rebuilt and "rebuilt" in site else site
+
+
 func description():
-	return game.sites[game.selected]["description_ne" if game.nepali else "description_en"]
+	return current_record()["description_ne" if game.nepali else "description_en"]
 
 
 func refresh():
@@ -173,6 +178,10 @@ func refresh():
 			lang("Your photo", "तपाईंको तस्बिर") if game.photo.active else lang("Before quake", "भूकम्पअघि")
 		)
 		var right_title = lang("3D view", "३डी दृश्य") if game.photo.active else lang("After quake", "भूकम्पपछि")
+		if game.city.rebuilt and not game.photo.active:
+			if game.previous_period == game.City.Period.AFTER:
+				left_title = lang("After quake", "भूकम्पपछि")
+			right_title = lang("Rebuilt · 2 sites", "पुनर्निर्मित · २ स्थल")
 		var left = rect(self, 25, 25, 168, 46, INK)
 		label(left, 0, 0, 168, 46, left_title, 18).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		if game.photo.active:
@@ -204,49 +213,40 @@ func refresh():
 			"outline_size", 5
 		)
 		return
-	var after = game.city.after
+	var city = game.city
 	var brand = rect(self, 24, 22, 274, 70, PANEL, 11, LINE)
 	image_rect(brand, preload("res://icon.svg"), 11, 11, 48, 48)
 	label(brand, 69, 5, 201, 34, lang("Kathmandu 2071", "काठमाडौं २०७१"), 22, PAPER, true)
-	label(
-		brand,
-		69,
-		36,
-		201,
-		24,
-		lang(
-			"APR – MAY 2015" if after else "01 APR 2015   /   NEPAL",
-			"वैशाख – जेठ २०७२" if after else "१८ चैत २०७१   /   नेपाल"
-		),
-		13,
-		GOLD
-	)
-	var switch = rect(self, mid - 185, 24, 370, 48, PANEL, 10, LINE)
-	button(
-		switch,
-		5,
-		5,
-		129,
-		38,
-		lang("Before quake", "भूकम्पअघि"),
-		func():
-			if game.city.after:
-				game.compare(),
-		not after
-	)
-	button(
-		switch,
-		236,
-		5,
-		129,
-		38,
-		lang("After quake", "भूकम्पपछि"),
-		func():
-			if not game.city.after:
-				game.compare(),
-		after
-	)
-	button(switch, 137, 5, 96, 38, lang("Split  C", "तुलना  C"), game.split_view)
+	var period = lang("01 APR 2015   /   NEPAL", "१८ चैत २०७१   /   नेपाल")
+	if city.after:
+		period = lang("APR – MAY 2015", "वैशाख – जेठ २०७२")
+	elif city.rebuilt:
+		period = lang("2 REBUILT   /   2015 MAP", "२ पुनर्निर्मित  /  २०७१ को नक्सा")
+	label(brand, 69, 36, 201, 24, period, 13, GOLD)
+	var switch = rect(self, mid - 201, 24, 402, 48, PANEL, 10, LINE)
+	var names = lang(["Before", "After", "Rebuilt   R"], ["भूकम्पअघि", "भूकम्पपछि", "पुनर्निर्मित  R"])
+	var left = 5
+	for i in names.size():
+		var width = [88, 84, 116][i]
+		var item = button(switch, left, 5, width, 38, names[i], game.set_period.bind(i), city.period == i)
+		if i == game.City.Period.BEFORE:
+			item.tooltip_text = lang("Before the earthquake", "भूकम्पअघि")
+		elif i == game.City.Period.AFTER:
+			item.tooltip_text = lang("After the earthquakes", "भूकम्पपछि")
+		else:
+			item.tooltip_text = lang(
+				"Rebuilt Dharahara and Kasthamandap on the 2015 map",
+				"२०७१ को नक्सामा पुनर्निर्मित धरहरा र काष्ठमण्डप"
+			)
+		left += width + 3
+	button(switch, left, 5, 95, 38, lang("Split  C", "तुलना  C"), game.split_view)
+	if city.rebuilt and not page:
+		var jumps = rect(self, 24, 99, 274, 44, PANEL, 9, LINE)
+		for i in 2:
+			var id = ["kasthamandap", "dharahara"][i]
+			button(
+				jumps, 5 + i * 139, 5, 135 - 10 * i, 34, site_name(id), game.visit.bind(id), game.selected == id
+			)
 	var tools = rect(self, w - 247, 24, 223, 48, PANEL, 10, LINE)
 	var photo = button(self, w - 360, 24, 104, 48, lang("Photo  P", "तस्बिर  P"), game.photo.open, false, PANEL)
 	photo.tooltip_text = lang("Open photo mode", "तस्बिर मोड खोल्नुहोस्")
@@ -423,7 +423,7 @@ func full_map():
 		t.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		t.mouse_entered.connect(highlight.bind(key))
 		t.focus_entered.connect(highlight.bind(key))
-		var pt = origin + map_uv(game.city.pins[key], bounds) * dim
+		var pt = origin + map_uv(game.city.location(key), bounds) * dim
 		var mark = rect(base, pt.x - 4, pt.y - 4, 8, 8, INK, 4, GOLD)
 		mark.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		mark.tooltip_text = site_name(key)
@@ -689,7 +689,11 @@ func information():
 	var site = game.sites[game.selected]
 	label(frame, 20, 11, 313, 37, site_name(game.selected), 21, PAPER, true)
 	var text = article(268, frame.size.y - 342)
+	var record = current_record()
+	var updated = game.city.rebuilt and "rebuilt" in site
 	var detail = description() + "\n\n"
+	if game.city.rebuilt and not updated:
+		detail = lang("This stop shows April 2015.", "यो ठाउँमा २०७१ चैतको दृश्य छ।") + "\n\n" + detail
 	if "target" in site:
 		label(
 			frame,
@@ -712,20 +716,24 @@ func information():
 			link("© OpenStreetMap contributors", "https://www.openstreetmap.org/" + site.osm_id + "/history") + "\n"
 		)
 	else:
-		var grade = site.accuracy if game.selected in game.city.models else "D"
+		var grade = record.accuracy if game.selected in game.city.models else "D"
 		if game.city.after and site.accuracy_after:
 			grade = site.accuracy_after
 		var status = STATUS[site.damage_2015][int(game.nepali)]
+		if game.city.rebuilt:
+			status = lang("Rebuilt", "पुनर्निर्मित") if updated else lang("April 2015", "चैत २०७१")
 		label(frame, 21, 49, 345, 23, lang("Accuracy ", "शुद्धता ") + grade + "    /    " + status, 14, GOLD)
 		rect(frame, 21, 83, 345, 172, Color("101918"))
-		image_rect(frame, load("res://photos/" + site.id + ".jpg"), 21, 83, 345, 172)
-		var photo = site.photo
-		if site.built:
-			detail += str(site.built) + "  "
-		if site.built_by:
-			detail += str(site.built_by)
-		if site.built or site.built_by:
-			detail += "\n\n"
+		var filename = site.id + ("_today" if updated else "") + ".jpg"
+		image_rect(frame, load("res://photos/" + filename), 21, 83, 345, 172)
+		var photo = record.photo
+		if not updated:
+			if site.built:
+				detail += str(site.built) + "  "
+			if site.built_by:
+				detail += str(site.built_by)
+			if site.built or site.built_by:
+				detail += "\n\n"
 		if game.city.after and game.city.models.get(game.selected, []).size() < 2:
 			detail += (
 				lang(
@@ -743,7 +751,7 @@ func information():
 			+ "\n\n"
 		)
 	detail += lang("Sources", "स्रोत") + "\n"
-	for source in site.sources:
+	for source in record.sources:
 		detail += link(source.title, source.url) + "\n"
 	text.text = detail
 	button(
@@ -767,8 +775,8 @@ func credits():
 	var text = article(65, frame.size.y - 143)
 	text.text = (
 		lang(
-			"The map shows 1 April 2015. After shows reported damage through May 2015, including aftershocks. Some buildings were missing from the map. Unknown damage is left unchanged.\n\nA   Measured      B   Photo estimates\nC   General form      D   Placeholder\n\nMost heights, trees, façades, street details and collapsed remains are estimates. Night lighting and power cuts are illustrative.",
-			"नक्सा १ अप्रिल २०१५ को हो। भूकम्पपछिको दृश्यमा मेसम्मको क्षति समावेश छ। केही भवन नक्सामा छैनन्। क्षति अपुष्ट भए मूल स्वरूप देखाइएको छ।\n\nA   नापिएको      B   तस्बिरबाट अनुमान\nC   सामान्य रूप      D   नमुना\n\nअधिकांश उचाइ, रुख र भग्नावशेष अनुमानित हुन्। रातको प्रकाश र लोडसेडिङ उदाहरणका लागि देखाइएका हुन्।"
+			"The map shows 1 April 2015. After shows reported damage through May 2015, including aftershocks. Some buildings were missing from the map. Unknown damage is left unchanged. Rebuilt shows the new Dharahara and Kasthamandap in their 2015 surroundings.\n\nA   Measured      B   Photo estimates\nC   General form      D   Placeholder\n\nMost heights, trees, façades, street details and collapsed remains are estimates. Night lighting and power cuts are illustrative.",
+			"नक्सा १ अप्रिल २०१५ को हो। भूकम्पपछिको दृश्यमा मेसम्मको क्षति समावेश छ। केही भवन नक्सामा छैनन्। क्षति अपुष्ट भए मूल स्वरूप देखाइएको छ। पुनर्निर्मित दृश्यमा धरहरा र काष्ठमण्डप मात्र परिवर्तन हुन्छन्।\n\nA   नापिएको      B   तस्बिरबाट अनुमान\nC   सामान्य रूप      D   नमुना\n\nअधिकांश उचाइ, रुख र भग्नावशेष अनुमानित हुन्। रातको प्रकाश र लोडसेडिङ उदाहरणका लागि देखाइएका हुन्।"
 		)
 		+ "\n\n"
 		+ FileAccess.get_file_as_string("res://credits.txt")
@@ -793,6 +801,8 @@ func _process(_delta):
 		return
 	queue_redraw()
 	var bounds = []
+	if game.city.rebuilt:
+		bounds.append(Rect2(20, 95, 282, 52))
 	var order = labels.keys()
 	order.sort_custom(
 		func(a, b):
@@ -807,7 +817,9 @@ func _process(_delta):
 		var height = game.city.landmarks[key][3] if key in game.city.landmarks else 10.
 		if game.city.after and game.sites[key].get("damage_2015") == "collapsed":
 			height = 11. if key == "dharahara" else 2.
-		var world = game.city.pins[key] + Vector3.UP * (height + 1.6)
+		if game.city.rebuilt and key == "dharahara":
+			height = 82.
+		var world = game.city.location(key) + Vector3.UP * (height + 1.6)
 		var dist = world.distance_to(game.camera.position)
 		item.visible = false
 		if dist > 245. or total >= 3 or game.camera.is_position_behind(world):
