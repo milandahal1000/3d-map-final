@@ -1,5 +1,20 @@
 # Desktop verification
 
+## Phase 10 market streets
+
+The three market walks were sampled on Linux at 1920 × 1080 with Medium graphics and Intel Iris Xe. Each figure is the average over 1.8 seconds after 20 warm-up frames at the walk entrance. These measurements exclude loading and travel.
+
+| Walk | Dry morning at 08:30 | Full rain at 20:00 |
+|---|---:|---:|
+| Asan | 89.3 FPS | 109.6 FPS |
+| Indra Chowk | 90.1 FPS | 120.4 FPS |
+| Thamel edge | 77.7 FPS | 92.8 FPS |
+
+- A clean Godot import passed the scene checks. Each of the 24 signs has a single location. All 15 selected building edges face a street and avoid mapped shared walls. Both generators reproduced the sign texture and 3,778-triangle motorcycle byte for byte. All 27 Python tests passed with the cached map data.
+- The scene checks verified 15 bike positions and headings. All 30 tyre contact points were within 1 cm of the modelled terrain. In Thamel, a walker stopped at the first bike’s collision box and walked down the lane past the rickshaw. The existing route from Durbar Square through Indra Chowk to Asan also passed.
+- Both ZIPs passed CRC and SHA-256 checks. Each contained 38 files and 33 working relative links. At 1280 × 720, the extracted players rendered all three markets, English and Nepali information panels, rain, night lighting and the damage view. Shop lights dimmed during load shedding. The Windows player ran under Wine with an SDR white level warning. Native Windows remains untested.
+- At 1280 × 720, the Linux player reported 19 FPS in Thamel while other rendering jobs were running. An isolated repeat gave 33 FPS with the same image. Both readings came 1.5 seconds after the scene loaded. To measure sustained performance, a temporary test pack opened the same scene at Thamel using the Linux release executable. After 20 warm-up frames, four consecutive 1.8-second samples averaged 86.5, 89.2, 86.2 and 86.8 FPS. The ZIP excludes the test pack.
+
 ## Phase 9 monsoon weather
 
 With Rain at 100%, the 31 stops had a median average of 86.2 FPS at 08:30 on Medium. The lowest average was 68.3 FPS in Kalimati. The largest samples were 563 draws and 1,496,751 primitives. These are 1.8-second stationary samples after 20 warm-up frames on Linux at 1920 × 1080 with Intel Iris Xe. They exclude travel and loading.
@@ -48,7 +63,7 @@ All 31 default views averaged above 60 FPS on Medium in a 1920 × 1080 Linux run
 
 ## Reproduce the measurements
 
-Use Godot 4.8 Standard. Keep the window focused and leave the controls untouched. The first benchmark repeats the Phase 4 sample, including four guided moves. The second and third measure all 31 stops on Medium at 08:30 and 20:00. The fourth measures the two rebuilt landmarks. The fifth measures all stops in full rain. To check a subset, replace `all` with space-separated stop IDs such as `thamel boudha`.
+Use Godot 4.8 Standard. Keep the window focused and leave the controls untouched. The first benchmark repeats the Phase 4 sample, including four guided moves. The second and third measure all 31 stops on Medium at 08:30 and 20:00. The fourth measures the two rebuilt landmarks. The fifth measures all stops in full rain. The last two commands repeat the market samples. To check a subset, replace `all` with space-separated stop IDs such as `thamel boudha`.
 
 ```sh
 godot --headless --path godot --import
@@ -57,6 +72,8 @@ godot --path godot --resolution 1920x1080 --fullscreen --script ../tests/perform
 godot --path godot --resolution 1920x1080 --fullscreen --script ../tests/performance.gd -- night all
 godot --path godot --resolution 1920x1080 --fullscreen --script ../tests/performance.gd -- rebuilt kasthamandap dharahara
 godot --path godot --resolution 1920x1080 --fullscreen --script ../tests/performance.gd -- rain all
+godot --path godot --resolution 1920x1080 --fullscreen --script ../tests/performance.gd -- asan indra_chowk thamel
+godot --path godot --resolution 1920x1080 --fullscreen --script ../tests/performance.gd -- night rain asan indra_chowk thamel
 ```
 
 ## Rendering results

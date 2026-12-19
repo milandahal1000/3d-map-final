@@ -5,6 +5,40 @@ const TIMBER = Color("512c21")
 const BRASS = Color("dda94a")
 const CLOTH = ["bd4037", "2b7679", "e9b345", "a13567", "378b54", "3a5397"]
 
+# Facade material codes 7 and 8+ select merchandise and boards in the sign atlas.
+const GOODS = 7
+const SIGN_START = 8
+
+# April 2015 way, outer edge, sign indices in scripts/shop_signs.py.
+const FRONTS = {
+	# Thamel
+	"way/274291490": [3, [2, 1, 0]],
+	"way/274291493": [5, [3]],
+	"way/274291489": [3, [4]],
+	"way/274291487": [1, [5, 6, 7]],
+	# Asan
+	"way/203433672": [0, [8]],
+	"way/203433625": [3, [9, 10]],
+	"way/203433771": [0, [11]],
+	"way/203433735": [0, [12]],
+	"way/203433677": [2, [13]],
+	# Indra Chowk and Yogbir Singh Marg
+	"way/215050004": [3, [14, 15]],
+	"way/215050054": [3, [16, 17]],
+	"way/226526205": [1, [20]],
+	"way/301430994": [4, [21]],
+	"way/203433595": [0, [22]],
+	"way/203433613": [1, [23]],
+}
+
+# X east, Z south and heading around the vertical axis. Keep the market paths open.
+const PARKING = [
+	[492.95, -1147.35, 129], [492.15, -1145.4, 124], [483., -1146.9, -135], [482.8, -1140.35, -130],
+	[292.15, -237.4, -49], [292.35, -236.13, -58], [293.65, -240.1, 115],
+	[568.4, -393.2, 65], [570.66, -394.4, 64], [571.63, -387.12, 65], [574.13, -386.3, 79],
+	[324.2, -241.9, 128], [334.5, -247.9, 128], [348.3, -256., -52], [487.9, -342.3, 130]
+]
+
 
 static func build(city):
 	# The Annapurna point sits on the edge of Siddhidas Marga. Set the base back from the lane.
@@ -16,6 +50,7 @@ static func build(city):
 	for point in [[302, -230], [305, -231], [304, -226], [301, -226], [291, -242.5], [293.8, -242], [283.2, -226]]:
 		stall(city, point[0], point[1], true)
 	thamel(city)
+	park_bikes(city)
 
 
 static func base(city, x, z, size):
@@ -95,6 +130,8 @@ static func shrine(city, x, z, width, depth, tiers):
 
 static func stall(city, x, z, beads):
 	var p = base(city, x, z, Vector3(2.24, 2.2, .94))
+	if beads and (x == 291 or x == 304):
+		shop_board(city, p + Vector3.UP * 2.69, Vector3.RIGHT, 1.8, 18 if x == 291 else 19)
 	var seed = int(x - z)
 	var shade = Color(CLOTH[seed % CLOTH.size()])
 	city.box(p + Vector3.UP * .36, Vector3(1.12, .4, .47), TIMBER)
@@ -170,19 +207,147 @@ static func thamel(city):
 			right = right.lerp(left, .07)
 			var dye = Color(["354fa3", "ebe2c2", "cc3532", "248557", "e8b333"][i % 5])
 			city.quad(left, left + drop, right + drop, right, dye)
-	for xz in [[481.6, -1148, -1], [481.4, -1144, -1], [493.45, -1144, 1], [493.32, -1141, 1]]:
-		var x = xz[0]
-		var z = xz[1]
-		var side = xz[2]
-		var sign = Vector3(x - side * .72, city.height_at(x, z) + 3.45, z)
-		var color = Color(CLOTH[abs(int(z)) % 6])
-		city.box(sign - Vector3.UP * .8, Vector3(.86, .074, 1.42), color)
-		city.box(sign, Vector3(.87, .38, .065), color)
-		var peak = sign + Vector3(.02, .26, -.071)
-		var low = sign + Vector3(-.65, -.22, -.071)
-		city.quad(low, peak, peak + Vector3.RIGHT * .03, low + Vector3.RIGHT * .95, Color.WHITE)
-		peak += Vector3(.35, -.13, -.003)
-		low.z -= .003
-		city.quad(
-			low + Vector3.RIGHT * .61, peak, peak + Vector3.RIGHT * .03, low + Vector3.RIGHT * 1.32, Color("efe0a1")
-		)
+
+
+static func panel(city, p, across, rise, color, kind := 0):
+	var a = p - across * .5
+	city.quad(a, a + rise, a + rise + across, a + across, color, kind)
+
+
+static func shop_board(city, p, right, width, index):
+	var across = right * width
+	var depth = right.cross(Vector3.UP) * .065
+	var rise = Vector3.UP * width * .375
+	var foot = p - rise * .5
+	panel(city, foot, across, depth, TIMBER)
+	panel(city, foot + rise, across, depth, TIMBER)
+	for side in [-1., 1.]:
+		panel(city, foot + across * side * .5, depth, rise, TIMBER)
+		panel(city, foot + depth * side * .5, across * side, rise, Color.WHITE, SIGN_START + index)
+
+
+static func storefronts(city, ring, front):
+	var a = ring[front[0]]
+	var b = ring[(front[0] + 1) % ring.size()]
+	var right = a.direction_to(b)
+	var out = right.cross(Vector3.UP)
+	var ids = front[1]
+	var width = minf(3.55, a.distance_to(b) / ids.size() - .18)
+	var across = right * width
+	var up = Vector3.UP
+	for i in ids.size():
+		var id = ids[i]
+		var p = a.lerp(b, (i + .5) / ids.size())
+		p.y = city.height_at(p.x, p.z)
+		# Recess the shop display behind the timber jambs.
+		panel(city, p + out * .03 - up * .22, across, up * 2.72, TIMBER)
+		panel(city, p + out * .055, across * .88, up * 2.18, Color("271d19"))
+		for side in [-1, 1]:
+			var jamb = p + across * side * .45
+			panel(city, jamb + out * .14, across * .095, up * 2.32, Color("6e4332"))
+			panel(city, jamb - across * side * .047, out * .15, up * 2.32, TIMBER)
+		stock(city, p + out * .11, across, id)
+		if id in [0, 2, 3, 4, 6, 8, 12, 15, 21, 22]:
+			var arm = p + up * 3.62 + across * .32
+			panel(city, arm + out * .88, out * 1.76, up * .057, TIMBER)
+			panel(city, arm + out * .88, out * 1.76, right * .08, TIMBER)
+			shop_board(city, arm + out * .91 - up * .31, out, 1.65, id)
+		else:
+			shop_board(city, p + up * 2.77 + out * .10, right, 2.28, id)
+		var shade = Color(CLOTH[id % CLOTH.size()])
+		var stripe = Color("e9d5a1") if id % 3 == 0 else shade.lightened(.17)
+		var drop = out * 1.02 - up * .25
+		for k in 10:
+			var edge = p + up * 2.45 + across * ((k - 4.5) * .1)
+			var cloth = shade if k % 2 else stripe
+			panel(city, edge, across * .1, drop, cloth)
+			panel(city, edge + drop, across * .1, -up * .12, cloth)
+
+
+static func stock(city, p, across, id):
+	var up = Vector3.UP
+	var out = across.normalized().cross(up)
+	var left = p - across * .39
+	# Draped fabric, a framed travel poster or shelves of packets and jars.
+	if id in [7, 14, 15, 16, 17, 22]:
+		for i in 7:
+			var edge = left + across * (.05 + i * .081) + up * 1.99
+			var dye = Color(CLOTH[(i + id) % CLOTH.size()])
+			var drop = up * (1.35 + .09 * ((i + id) % 4))
+			panel(city, edge, across * .078, -drop, dye, GOODS)
+			for y in [.08, .14, 1.19]:
+				panel(city, edge - up * y + out * .008, across * .078, up * .026, BRASS, GOODS)
+	elif id in [0, 1, 5, 6]:
+		var frame = left + across * .22 + up * .97
+		var w = across * .4
+		panel(city, frame, w, up * .92, Color("f7dfae"), GOODS)
+		panel(city, frame + out * .01 + up * .06, w * .92, up * .80, Color("608897"), GOODS)
+		for i in 3:
+			var foot = frame + up * .12 + out * (.02 + i * .01) + w * (i - 1) * .22
+			var peak = foot + up * (.61 if i == 1 else .4)
+			city.quad(foot - w * .21, peak, peak + w * .016, foot + w * .21, Color("fff2d6"), GOODS)
+		panel(city, frame - up * .97, across * .51, up * .81, Color("825036"))
+		panel(city, frame - up * .16, across * .53, up * .066, BRASS)
+	else:
+		var books = id in [4, 20]
+		for level in 4:
+			var shelf = left + across * .255 + up * (.39 + .396 * level)
+			panel(city, shelf + out * .05, across * .54, up * .052, Color("bc8455"))
+			for k in 10:
+				var item = shelf + across * ((k - 4.5) * .051) + up * .052
+				var dye = Color(CLOTH[(k * 3 + level + id + k / 3) % CLOTH.size()])
+				var h = .19 + (id + k + level) % 4 * .045
+				var w = across * .044
+				panel(city, item, w, up * h, dye, GOODS)
+				if not books:
+					panel(city, item + up * h, w * .78, up * .035, BRASS, GOODS)
+					panel(city, item + out * .008 + up * .07, w, up * .068, Color("f4daaa"), GOODS)
+	panel(city, p + up * 2.06, across * .3, up * .03, Color("ebd9bb"), 6)
+
+
+static func contact_shadow():
+	var shade = GradientTexture2D.new()
+	shade.fill = GradientTexture2D.FILL_RADIAL
+	shade.fill_from = Vector2(.5, .5)
+	shade.fill_to = Vector2(1., .5)
+	shade.gradient = Gradient.new()
+	shade.gradient.colors = PackedColorArray([Color("120c09c8"), Color("120c0900")])
+	var mat = StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_texture = shade
+	var plane = PlaneMesh.new()
+	plane.material = mat
+	plane.size = Vector2(1.1, 2.45)
+	return plane
+
+
+static func park_bikes(city):
+	var shade = contact_shadow()
+	var paints = []
+	var colors = [Color("b92a2a"), Color("245386"), Color("31303a"), Color("36817a")]
+	for i in PARKING.size():
+		var place = PARKING[i]
+		var bike = preload("res://models/motorbike.glb").instantiate()
+		var p = Vector3(place[0], 0., place[1])
+		var axis = Basis(Vector3.UP, deg_to_rad(place[2]))
+		var wheel = axis.z * .655
+		var front = city.height_at(p.x - wheel.x, p.z - wheel.z)
+		var rear = city.height_at(p.x + wheel.x, p.z + wheel.z)
+		p.y = (front + rear) * .5
+		bike.transform = Transform3D(axis * Basis(Vector3.RIGHT, atan2(front - rear, 1.31)), p)
+		var paint = bike.get_node("paint")
+		if i < colors.size():
+			var material = paint.mesh.surface_get_material(0).duplicate()
+			material.albedo_color = colors[i]
+			paints.append(material)
+		paint.material_override = paints[i % paints.size()]
+		var shadow = MeshInstance3D.new()
+		shadow.mesh = shade
+		shadow.position.y = .025
+		shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bike.add_child(shadow)
+		for part in bike.get_children():
+			part.visibility_range_end = 90.
+		city.add_child(bike)
+		city.obstacle(p, Vector3(.8, 1.3, 1.95), place[2])

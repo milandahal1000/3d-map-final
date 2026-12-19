@@ -44,6 +44,53 @@ func walk_route(game, stops):
 	key(KEY_SHIFT, false)
 
 
+func check_shop_fronts(city):
+	var atlas = city.facade.get_shader_parameter("shop_signs")
+	check(atlas.get_size() == Vector2(2048, 1152), "shop board atlas")
+	var map = JSON.parse_string(FileAccess.get_file_as_string("res://map/city.json"))
+	var signs = [18, 19]  # Two freestanding market stalls.
+	for building in map.buildings:
+		if not building.id in city.Markets.FRONTS:
+			continue
+		var front = city.Markets.FRONTS[building.id]
+		check(float(front[0]) in building.street_facing_edges, building.id + " shop faces the street")
+		check(not float(front[0]) in building.party_wall_edges, building.id + " shop clear of shared wall")
+		signs.append_array(front[1])
+	signs.sort()
+	check(signs == range(24), "each shop sign has a single location")
+
+
+func check_market_walk(game):
+	var parking = game.city.Markets.PARKING
+	var bikes = game.city.get_children().filter(
+		func(node): return node.scene_file_path == "res://models/motorbike.glb"
+	)
+	check(bikes.size() == 15 and bikes.size() == parking.size(), "parked motorbikes")
+	if bikes.is_empty():
+		return
+	for i in mini(bikes.size(), parking.size()):
+		var bike = bikes[i]
+		var spot = parking[i]
+		check(Vector2(bike.position.x, bike.position.z) == Vector2(spot[0], spot[1]), "parking spot %d" % i)
+		var side = Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(spot[2]))
+		check(bike.basis.x.is_equal_approx(side), "parking heading %d" % i)
+		for axle in [-.655, .655]:
+			var tyre = bike.to_global(Vector3(0, 0, axle))
+			check(absf(tyre.y - game.city.height_at(tyre.x, tyre.z)) < .01, "bike %d tyre on street" % i)
+
+	# Approach the first Thamel bike broadside, then walk past the rickshaw down the open lane.
+	var approach = bikes[0].position + bikes[0].basis.x * 3.
+	await walk_route(game, [[approach.x, approach.z]])
+	game.camera.look_at(bikes[0].position + Vector3.UP * 1.65)
+	key(KEY_W, true)
+	for tick in 110:
+		await physics_frame
+	key(KEY_W, false)
+	var clearance = bikes[0].to_local(game.walker.position).x
+	check(absf(clearance - (.4 + .32)) < .05, "Thamel motorcycle collision")
+	await walk_route(game, [[488, -1148], [486, -1131]])
+
+
 func check_graphics(game):
 	var hud = game.hud
 	var view = game.get_viewport()
@@ -361,6 +408,8 @@ func run():
 	check(game.selected == "thamel" and game.mode == "walk" and game.hud.page == "", "Thamel map pin")
 	await physics_frame
 	check(game.walker.position.z < -1100., "walking beyond the original bounds")
+	check_shop_fronts(game.city)
+	await check_market_walk(game)
 	game.hud.panel("map")
 	key(KEY_ESCAPE, true)
 	key(KEY_ESCAPE, false)

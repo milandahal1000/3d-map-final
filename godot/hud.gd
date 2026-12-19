@@ -711,6 +711,11 @@ func information():
 	if game.city.rebuilt and not updated:
 		detail = lang("This stop shows April 2015.", "यो ठाउँमा २०७१ चैतको दृश्य छ।") + "\n\n" + detail
 	if "target" in site:
+		if game.selected in ["thamel", "asan", "indra_chowk"]:
+			detail += lang(
+				"Shop names are fictional. The displays and parked motorbikes are estimates.\n\n",
+				"पसलका नाम काल्पनिक हुन्। सामानको सजावट र मोटरसाइकल राखिएका ठाउँ अनुमानमा आधारित छन्।\n\n"
+			)
 		label(
 			frame,
 			21,

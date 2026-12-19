@@ -3,6 +3,7 @@ render_mode cull_disabled;
 uniform float electricity = 0.;
 uniform float monsoon = 0.;
 uniform sampler2D streetlights : filter_linear_mipmap, repeat_disable;
+uniform sampler2D shop_signs : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 core;
 varying vec3 world;
 void vertex(){world=VERTEX;}
@@ -17,7 +18,16 @@ void fragment(){
     vec3 c=COLOR.rgb;
     float fine=1.-smoothstep(23.,82.,d);
     float grit=hash(floor(vec2(world.x+world.z,world.y-world.z)*50.))-.5;
-    if(kind==6.) {
+    if(kind==7.) {
+        EMISSION=c*vec3(.56,.34,.18)*electricity;
+    } else if(kind>=8.) {
+        // Four columns, six rows. Inset the lettering to keep adjacent boards out of the mipmaps.
+        float index=kind-8.;
+        vec2 tile=vec2(mod(index,4.),floor(index/4.));
+        vec2 uv=mix(vec2(.006,.016),vec2(.994,.984),vec2(UV.x,1.-UV.y));
+        c=texture(shop_signs,(tile+uv)/vec2(4.,6.)).rgb;
+        EMISSION=c*vec3(1.,.81,.56)*electricity*.48;
+    } else if(kind==6.) {
         EMISSION=vec3(1.6,1.08,.55)*electricity;
     } else if(kind==5.) {
         vec2 t=UV*vec2(6.,5.);

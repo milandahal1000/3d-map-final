@@ -45,6 +45,12 @@ The [four site notes](valley.md) identify the historical footprints, drawings, p
 - [Nepali Times, February 2001, p. 16](https://himalaya.socanth.cam.ac.uk/collections/journals/nepalitimes/pdf/Nepali_Times_029.pdf#page=16) describes the old markets. See also [the Swiss reconnaissance report, photo 17](https://sgeb.ch/userdata/uploads/pdf/erkundungsmissionen/nepal-2015.pdf#page=37) and [a 2011 street photograph in the anniversary slideshow, p. 82](https://static1.squarespace.com/static/6154b1f95f870d1a358201ea/t/635abe7cbc4fe47402830cc5/1666891405182/2022%2B20th%2BAnniversary%2BSlideshow.pdf#page=82). These are context for the procedural scenery.
 - The Kathmandu Post reported [Ratna Park’s renovation](https://kathmandupost.com/valley/2014/10/31/ratna-park-being-renovated) and [its reopening after the earthquake](https://kathmandupost.com/editorial/2015/08/11/space-and-the-city).
 
+## Market streets
+
+The shopfronts use street-facing edges from the [April 2015 old city map](../data/processed/osm.json), © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The [walking stops](../godot/map/walks.json) identify the market areas and the rickshaw stand. The Thamel supermarket has a generic grocery sign. The names and emblems are fictional.
+
+The sign generator draws the bilingual lettering with the included Noto Sans and Noto Sans Devanagari fonts. The emblems, shop displays, awnings and motorcycle are original procedural artwork. No shop photographs or commercial logos were copied. The motorcycle is a generic model shared by all the parked bikes.
+
 ## Sunlight and power cuts
 
 The [NOAA solar position equations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF) give an approximate declination of 4.24° and an equation of time of −4.38 minutes at noon on 1 April 2015. At 85.3066° E and UTC+05:45, model solar noon is about 12:08 local time. Both date views use this April lighting for comparison.

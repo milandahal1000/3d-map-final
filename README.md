@@ -4,7 +4,7 @@ Explore Kathmandu at full scale on **1 April 2015**. Walk from Durbar Square to 
 
 ![Clockwise from top left, Krishna Mandir in Patan, Vatsala Durga in Bhaktapur, Boudhanath and Swayambhunath](docs/valley.jpg)
 
-[See Kathmandu in the rain](docs/monsoon.jpg) · [Compare the two rebuilt landmarks](docs/rebuilt.jpg) · [Explore Asan at night](docs/night.jpg) · [Try photo mode at Boudhanath](docs/photo-mode.jpg) · [View Kamal Pokhari](docs/districts.png) · [Rani Pokhari and its west bridge](docs/old-core.png) · [Compare Durbar Square before and after the earthquakes](docs/comparison.png)
+[Walk the market streets](docs/markets.jpg) · [See Kathmandu in the rain](docs/monsoon.jpg) · [Compare the two rebuilt landmarks](docs/rebuilt.jpg) · [Explore Asan at night](docs/night.jpg) · [Try photo mode at Boudhanath](docs/photo-mode.jpg) · [View Kamal Pokhari](docs/districts.png) · [Rani Pokhari and its west bridge](docs/old-core.png) · [Compare Durbar Square before and after the earthquakes](docs/comparison.png)
 
 ## Start the app
 
@@ -35,6 +35,14 @@ On the old city map, choose **Explore inside Ring Road**. Click land inside the 
 Choose **Valley heritage** on either map. Select Patan Durbar Square, Bhaktapur Durbar Square, Swayambhunath Stupa or Boudhanath Stupa. Press **G** for a street view, **C** to compare dates or **I** for a dated photo and sources. The Swayambhu street walk on the Ring Road map is a separate stop.
 
 Use the language button for Nepali. Open **Settings** for the time of day, rain, graphics, labels and credits.
+
+### Phase 10 market streets
+
+Press **M**, choose **Thamel edge** and walk south under the flags. Look for the rickshaw on the right and the grocery sign on the left. The boards show Nepali and English together. Try **Night 20:00** in **Settings**, then toggle **Load shedding** to see the shop lights go out.
+
+At **Indra Chowk**, turn toward the textile and bead stalls. Follow Yogbir Singh Marg northeast to **Asan**, or choose Asan directly from the map. Walk around the parked motorbikes. Press **I** for notes about each market.
+
+The 24 sign designs and 15 parked bikes are illustrative. The shop names are fictional. These details stay in place across the three comparison views.
 
 ### Phase 9 monsoon weather
 
@@ -116,10 +124,12 @@ uv pip install -r scripts/requirements.txt
 .venv/bin/python scripts/old_core_models.py
 .venv/bin/python scripts/squares.py
 .venv/bin/python scripts/stupas.py
+.venv/bin/python scripts/motorbike.py
+.venv/bin/python scripts/shop_signs.py
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-Terrain generation also updates the app copy of the landmark records. Python builds the landmark studies directly as textured glTF assets. Import the project again after regeneration. The source includes no Blender scenes. See [the original specification](Kathmandu_Pre2015_3D_Spec.md) for the broader project.
+The optional sign generator uses Pillow with libraqm to shape Devanagari. The project includes the finished signs. Terrain generation also updates the app copy of the landmark records. Python builds the landmark studies directly as textured glTF assets. Import the project again after regeneration. The source includes no Blender scenes. See [the original specification](Kathmandu_Pre2015_3D_Spec.md) for the broader project.
 
 ## Desktop exports
 

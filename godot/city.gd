@@ -3,6 +3,7 @@ extends Node3D
 enum Period { BEFORE, AFTER, REBUILT }
 
 # One unit is one metre. UTM north is -Z. Roof indices reference unclosed rings.
+const Markets = preload("res://markets.gd")
 const FACADE = preload("res://facade.gdshader")
 const GROUND = preload("res://ground.gdshader")
 const BRICK = ["a65940", "b66647", "964c39", "b97457", "975842", "b06a50"]
@@ -83,6 +84,7 @@ func _ready():
 	for point in data.bridge:
 		bridge.append(Vector2(point[0], -point[1]))
 	facade.shader = FACADE
+	facade.set_shader_parameter("shop_signs", preload("res://map/shop_signs.png"))
 	ground.shader = GROUND
 	ground.set_shader_parameter("site_cover", preload("res://map/sites_cover.png"))
 	ground.set_shader_parameter("sites", regions)
@@ -148,7 +150,7 @@ func _ready():
 		building(b, replaced.has(b.id))
 		count += 1
 	utilities(data.poles)
-	preload("res://markets.gd").build(self)
+	Markets.build(self)
 	pond_edge()
 	for group in blocks.values():
 		var node = MeshInstance3D.new()
@@ -569,6 +571,8 @@ func building(b: Dictionary, replaced: bool):
 		if b.id == "way/194744621":
 			preload("res://clock_tower.gd").build(self, pivot + Vector3.UP * low)
 		return
+	if b.id in Markets.FRONTS:
+		Markets.storefronts(self, rings[0], Markets.FRONTS[b.id])
 	var roof_color = ROOF.lightened((seed_id % 8) * .032) if wood else tint.darkened(.19)
 	var cap = ridge
 	if pitched:
