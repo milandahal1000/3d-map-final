@@ -1,5 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
+uniform float electricity = 0.;
+uniform sampler2D streetlights : filter_linear_mipmap, repeat_disable;
 uniform sampler2D cover : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D shade : filter_linear_mipmap, repeat_disable;
 uniform sampler2D regional_cover : filter_linear_mipmap_anisotropic, repeat_disable;
@@ -82,6 +84,9 @@ void fragment() {
     hills+=.10*(noise(p*.006)-.5);
     base=mix(base,hills,border);
     base+=(hash(floor(p*148.))-.5)*.054*(1.-smoothstep(5.,50.,d));
+    if(electricity>0. && edge<.5){
+        EMISSION=base*vec3(1.25,.75,.32)*texture(streetlights,UV).r*electricity;
+    }
     ALBEDO=base*(1.-monsoon*.12);
     ROUGHNESS=mix(.98,.29,roads.b)-monsoon*.13;
     SPECULAR=.12+roads.b*.29;

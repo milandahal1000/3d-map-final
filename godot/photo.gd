@@ -87,6 +87,7 @@ func view_data():
 		"date": "April-May 2015" if game.city.after else "2015-04-01",
 		"hour": game.hour,
 		"monsoon": game.rain,
+		"load_shedding": game.load_shedding,
 		"map_credit": "© OpenStreetMap contributors, https://www.openstreetmap.org/copyright"
 	}
 

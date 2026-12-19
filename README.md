@@ -4,7 +4,7 @@ Explore Kathmandu at full scale on **1 April 2015**. Walk from Durbar Square to 
 
 ![Clockwise from top left, Krishna Mandir in Patan, Vatsala Durga in Bhaktapur, Boudhanath and Swayambhunath](docs/valley.jpg)
 
-[Try photo mode at Boudhanath](docs/photo-mode.jpg) · [View Kamal Pokhari](docs/districts.png) · [Rani Pokhari and its west bridge](docs/old-core.png) · [Compare Durbar Square before and after the earthquakes](docs/comparison.png)
+[Explore Asan at night](docs/night.jpg) · [Try photo mode at Boudhanath](docs/photo-mode.jpg) · [View Kamal Pokhari](docs/districts.png) · [Rani Pokhari and its west bridge](docs/old-core.png) · [Compare Durbar Square before and after the earthquakes](docs/comparison.png)
 
 ## Start the app
 
@@ -34,12 +34,18 @@ Choose **Valley heritage** on either map. Select Patan Durbar Square, Bhaktapur 
 
 Use the language button for Nepali. Open **Settings** for the time of day, dry or monsoon appearance, graphics, labels and credits.
 
+### Phase 7 night lighting
+
+In **Settings**, choose **Night 20:00** or move the clock in 15-minute steps from 00:00 to 23:45. Try 18:15 to see the lights come on at dusk. **Morning 08:30** returns to the starting light. Your clock setting stays in place when you switch dates, start the tour or take a photo.
+
+Try the **Asan** walk or press **G** at **Kal Bhairav**. Turn **Load shedding** on to cut power to the old city streetlights and the lit windows across the map. The butter lamps stay lit. Turn it off to restore power. The switch stays set through daylight and affects the next night view. Lamp positions and the citywide outage are illustrative.
+
 ### Phase 6 photo mode
 
 Press **P** to pause at your current position, including during a tour. Drag with the left mouse button to aim. Scroll to change the vertical field of view from 20° to 95°. Raise **Lens blur** above zero and adjust **Focus distance** to keep the subject sharp. **B** switches dates. **H** hides or restores the panel. Press **P** or **Esc** to resume with your original framing.
 
 - **Save a shot.** Press **F12** or click **Save photo**. **Open folder** shows the clean PNG and matching JSON file. Each pair gets a new name. The files live in the photos folder inside the app’s user data directory.
-- **Find the viewpoint.** **Copy coordinates** copies the virtual camera’s WGS84 latitude and longitude. The JSON also records estimated elevation in metres, heading clockwise from true north, pitch, field of view, focus distance, blur, image size, historical period, local scene hour and monsoon setting.
+- **Find the viewpoint.** **Copy coordinates** copies the virtual camera’s WGS84 latitude and longitude. The JSON also records estimated elevation in metres, heading clockwise from true north, pitch, field of view, focus distance, blur, image size, historical period, local scene hour, monsoon setting and load-shedding setting.
 - **Compare a local photo.** Press **C** to select a JPEG or PNG, or drop one file onto the photo panel. Drag the divider or use the arrow keys. Press **R** to rotate a sideways reference. **C** or **Esc** returns to framing. Press **C** again to compare the new framing or choose **Change photo**.
 
 Reference photos stay on your computer. The app keeps a preview in memory until you leave photo mode. It accepts files up to 32 MiB and 25 megapixels, with previews limited to 2,560 pixels on the long edge. Rotation affects only the preview. When sharing a saved view, include the OpenStreetMap attribution in its JSON and consult SOURCES.md for the credits.

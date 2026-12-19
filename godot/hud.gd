@@ -497,29 +497,64 @@ func highlight(selected):
 
 func settings():
 	label(frame, 21, 10, 307, 40, lang("Explore", "अन्वेषण"), 23, PAPER, true)
-	label(frame, 23, 64, 320, 25, lang("Time of day  /  Kathmandu", "स्थानीय समय"), 16, GOLD)
-	var clock = label(frame, 289, 61, 90, 29, "", 18)
+	label(frame, 23, 54, 256, 26, lang("Time of day  /  Kathmandu", "स्थानीय समय"), 16, GOLD)
+	var clock = label(frame, 293, 52, 80, 29, "", 18)
 	var slider = HSlider.new()
-	slider.position = Vector2(22, 96)
+	slider.position = Vector2(22, 84)
 	slider.size = Vector2(340, 24)
-	slider.min_value = 6
-	slider.max_value = 18
+	slider.max_value = 23.75
 	slider.step = .25
 	slider.value = game.hour
 	frame.add_child(slider)
+	var offer_morning = func(t): return t < 6. or t >= 18.5
+	var quick = button(
+		frame,
+		20,
+		117,
+		145,
+		37,
+		"",
+		func(): slider.value = 8.5 if offer_morning.call(game.hour) else 20.,
+		false,
+		Color("354443")
+	)
 	var update = func(t):
 		clock.text = "%02d:%02d" % [int(t), roundi(fmod(t, 1) * 60)]
+		quick.text = (
+			lang("Morning  08:30", "बिहान  08:30")
+			if offer_morning.call(t)
+			else lang("Night  20:00", "राति  20:00")
+		)
 		game.hour = t
 		game.light()
 	slider.value_changed.connect(update)
 	update.call(game.hour)
-	button(frame, 20, 138, 170, 37, lang("Dry season", "सुक्खा"), weather.bind(false), not game.rain)
-	button(frame, 196, 138, 170, 37, lang("Monsoon", "वर्षा"), weather.bind(true), game.rain)
-	preset_row(191, lang("Graphics", "दृश्य गुणस्तर"))
+	var power = button(
+		frame,
+		172,
+		117,
+		194,
+		37,
+		(
+			lang("Load shedding  ·  On", "लोडसेडिङ  ·  चालु")
+			if game.load_shedding
+			else lang("Load shedding  ·  Off", "लोडसेडिङ  ·  बन्द")
+		),
+		toggle_power,
+		game.load_shedding,
+		Color("354443")
+	)
+	power.tooltip_text = lang(
+		"Simulate a power cut at night. Butter lamps stay lit.",
+		"राति बिजुली काटिएको दृश्य हेर्नुहोस्। बत्ती निभे पनि दियो बलिरहन्छ।"
+	)
+	button(frame, 20, 166, 170, 37, lang("Dry season", "सुक्खा"), weather.bind(false), not game.rain)
+	button(frame, 196, 166, 170, 37, lang("Monsoon", "वर्षा"), weather.bind(true), game.rain)
+	preset_row(217, lang("Graphics", "दृश्य गुणस्तर"))
 	button(
 		frame,
 		201,
-		186,
+		216,
 		165,
 		34,
 		lang("Adjust graphics", "दृश्य मिलाउनुहोस्"),
@@ -530,7 +565,7 @@ func settings():
 	button(
 		frame,
 		21,
-		284,
+		304,
 		345,
 		38,
 		lang(
@@ -545,11 +580,11 @@ func settings():
 		"B    Compare dates       H    Hide interface\nI     About this stop               M    Map\n[  ]  Previous / next     Home    Start view\nF11   Fullscreen           Esc    Back",
 		"B   तुलना     H   मेनु लुकाउनुहोस्\nI    सम्पदा     M   नक्सा\n[  ]   अघि / पछि     Home   सुरुको दृश्य\nF11   पूर्ण स्क्रिन     Esc    फर्कनुहोस्"
 	)
-	label(frame, 24, 329, 347, 124, tips, 15, MUTE)
+	label(frame, 24, 348, 347, 113, tips, 15, MUTE)
 	button(
 		frame,
 		21,
-		462,
+		470,
 		345,
 		40,
 		lang("Sources & accuracy", "स्रोत र शुद्धता"),
@@ -560,9 +595,13 @@ func settings():
 	button(frame, 21, 522, 345, 40, lang("Return to Durbar Square", "दरबार क्षेत्रमा फर्कनुहोस्"), game.home, true)
 
 
+func toggle_power():
+	game.load_shedding = not game.load_shedding
+	refresh()
+
+
 func weather(value):
 	game.rain = value
-	game.light()
 	refresh()
 
 
@@ -728,8 +767,8 @@ func credits():
 	var text = article(65, frame.size.y - 143)
 	text.text = (
 		lang(
-			"The map shows 1 April 2015. After shows reported damage through May 2015, including aftershocks. Some buildings were missing from the map. Unknown damage is left unchanged.\n\nA   Measured      B   Photo estimates\nC   General form      D   Placeholder\n\nMost heights, trees, façades, street details and collapsed remains are estimates.",
-			"नक्सा १ अप्रिल २०१५ को हो। भूकम्पपछिको दृश्यमा मेसम्मको क्षति समावेश छ। केही भवन नक्सामा छैनन्। क्षति अपुष्ट भए मूल स्वरूप देखाइएको छ।\n\nA   नापिएको      B   तस्बिरबाट अनुमान\nC   सामान्य रूप      D   नमुना\n\nअधिकांश उचाइ, रुख र भग्नावशेष अनुमानित हुन्।"
+			"The map shows 1 April 2015. After shows reported damage through May 2015, including aftershocks. Some buildings were missing from the map. Unknown damage is left unchanged.\n\nA   Measured      B   Photo estimates\nC   General form      D   Placeholder\n\nMost heights, trees, façades, street details and collapsed remains are estimates. Night lighting and power cuts are illustrative.",
+			"नक्सा १ अप्रिल २०१५ को हो। भूकम्पपछिको दृश्यमा मेसम्मको क्षति समावेश छ। केही भवन नक्सामा छैनन्। क्षति अपुष्ट भए मूल स्वरूप देखाइएको छ।\n\nA   नापिएको      B   तस्बिरबाट अनुमान\nC   सामान्य रूप      D   नमुना\n\nअधिकांश उचाइ, रुख र भग्नावशेष अनुमानित हुन्। रातको प्रकाश र लोडसेडिङ उदाहरणका लागि देखाइएका हुन्।"
 		)
 		+ "\n\n"
 		+ FileAccess.get_file_as_string("res://credits.txt")

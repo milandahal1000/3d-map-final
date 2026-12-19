@@ -1,6 +1,6 @@
 extends SceneTree
 
-# Run in a focused window. Pass stop IDs or 'all' after -- for a Medium-only run.
+# Pass stop IDs or 'all' after -- for Medium only. Prefix with 'night' for 20:00.
 const VALLEY = ["patan", "bhaktapur", "swayambhunath", "boudha"]
 var deadline := 0
 
@@ -27,7 +27,11 @@ func run():
 	root.add_child(game)
 	game.set_process_unhandled_input(false)
 	await process_frame
-	print("Viewport ", root.size)
+	if not stops.is_empty() and stops[0] == "night":
+		stops.pop_front()
+		game.hour = 20.
+		game.light()
+	print("Viewport ", root.size, " hour ", game.hour)
 	if stops == ["all"]:
 		stops = game.stops.keys()
 	for stop in stops:

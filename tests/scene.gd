@@ -49,7 +49,7 @@ func check_graphics(game):
 	var view = game.get_viewport()
 	hud.panel("settings")
 	var origin = hud.frame.global_position
-	click(origin + Vector2(250, 200))
+	click_setting(hud, "Adjust graphics")
 	check(hud.page == "graphics" and game.smoothing.visible, "open graphics options with fast smoothing")
 	click(origin + Vector2(140, 200))
 	check(is_equal_approx(view.scaling_3d_scale, .85), "custom resolution")
@@ -67,8 +67,65 @@ func check_graphics(game):
 	check(not game.sun.shadow_enabled and view.msaa_3d == Viewport.MSAA_DISABLED, "low preset")
 	click(origin + Vector2(190, hud.frame.size.y - 44))
 	check(hud.page == "settings", "graphics back button")
-	click(origin + Vector2(190, 245))
+	click_setting(hud, "Medium")
 	check(game.smoothing.visible and game.sun.shadow_enabled and view.scaling_3d_scale == 1., "medium preset")
+	hud.close()
+
+
+func click_setting(hud, title):
+	for item in hud.frame.find_children("*", "Button", true, false):
+		if title in item.text:
+			click(item.get_global_rect().get_center())
+			return
+	check(false, "Missing setting " + title)
+
+
+func check_lighting(game):
+	var hud = game.hud
+	var facade = game.city.facade
+	hud.panel("settings")
+	var clock = hud.frame.find_children("*", "HSlider", true, false)[0]
+	check(game.hour == 8.5 and game.sun.visible and not game.load_shedding, "morning startup")
+	check(clock.min_value == 0. and clock.max_value == 23.75 and clock.step == .25, "full day in quarters")
+	click_setting(hud, "Night")
+	check(game.hour == 20., "night preset")
+	click_setting(hud, "Morning")
+	check(game.hour == 8.5, "morning preset")
+	clock.value = 6.25
+	check(game.sun.visible and game.sun.basis.z.x > .98, "morning sun in the east")
+	clock.value = 18.
+	check(game.sun.visible and game.sun.basis.z.x < -.98, "evening sun in the west")
+	clock.value = 18.25
+	var twilight = facade.get_shader_parameter("electricity")
+	check(twilight > 0. and twilight < 1., "gradual transition at dusk")
+	for hour in [0., 23.75, 20.]:
+		clock.value = hour
+		check(game.hour == hour and not game.sun.visible and game.butter_lamps.visible, "night at %s" % hour)
+	check(facade.get_shader_parameter("electricity") == 1. and game.city.halos.visible, "lit windows and bulbs")
+	click_setting(hud, "Load shedding")
+	check(facade.get_shader_parameter("electricity") == 0. and game.butter_lamps.visible, "power cut")
+	check(
+		game.city.ground.get_shader_parameter("electricity") == 0. and not game.city.halos.visible,
+		"streetlights off during outage"
+	)
+	click_setting(hud, "Monsoon")
+	game.nepali = true
+	game.compare()
+	var data = game.photo.view_data()
+	check(data.load_shedding and data.monsoon and data.hour == 20. and game.city.after, "night photo settings")
+	clock = hud.frame.find_children("*", "HSlider", true, false)[0]
+	clock.value = 12.
+	check(game.sun.visible and game.load_shedding, "outage setting persists through midday")
+	clock.value = 20.
+	check(facade.get_shader_parameter("electricity") == 0. and game.butter_lamps.visible, "lamps during outage")
+	click_setting(hud, "लोडसेडिङ")
+	check(not game.load_shedding and facade.get_shader_parameter("electricity") == 1., "power restored")
+	game.nepali = false
+	game.compare()
+	click_setting(hud, "Dry season")
+	hud.frame.find_children("*", "HSlider", true, false)[0].value = 8.5
+	check(game.sun.visible and not game.butter_lamps.visible and not game.rain, "return to dry morning")
+	check(facade.get_shader_parameter("electricity") == 0., "windows off by day")
 	hud.close()
 
 
@@ -155,6 +212,7 @@ func run():
 	for point in clipped:
 		check(edge.has_point(point), "minimap stays within its atlas tile")
 	check_graphics(game)
+	check_lighting(game)
 	await check_photo(game)
 	for pair in game.city.models.values():
 		for model in pair:

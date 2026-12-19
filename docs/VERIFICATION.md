@@ -1,5 +1,18 @@
 # Desktop verification
 
+## Phase 7 night lighting
+
+The Linux benchmark ran all 31 default views on Medium at 1920 × 1080, once in the morning and once at night with electricity on. These are short stationary samples on Intel Iris Xe with the OpenGL compatibility renderer. Each average covers 1.8 seconds after 20 warm-up frames. Travel and startup can take longer.
+
+| Local time | Slowest stop | Lowest average FPS | Median FPS | Max sampled draws | Max sampled primitives |
+|---|---|---:|---:|---:|---:|
+| 08:30 | Kalimati | 68.6 | 84.6 | 560 | 1,463,665 |
+| 20:00 | Kalimati | 82.3 | 112.7 | 548 | 1,171,854 |
+
+- A clean Godot import passed the scene checks, including morning and evening sun direction, partial lighting at dusk, both clock endpoints, English and Nepali controls, power restoration and both historical views. All 25 Python tests passed with the cached data.
+- At Kal Bhairav on Linux, the windows went dark during load shedding and the butter lamps stayed on. A 1920 × 1080 photo with lens blur matched the clean preview byte for byte. The JSON recorded 20:00, the outage and the damage view. Closing the date comparison preserved the selected time and power setting.
+- The extracted ZIPs passed CRC and SHA-256 checks. Each had 38 files and 30 working relative links. Both players rendered Asan, Kal Bhairav and photo mode at 1280 × 720. The Windows checks used Wine, which reported a warning about the SDR white level. Native Windows remains untested.
+
 ## Phase 6 photo mode
 
 Both desktop ZIPs passed CRC and SHA-256 checks. Each contains the new guide, 38 files and 30 working relative links. The extracted Linux and Windows players rendered photo mode in English and Nepali. The Windows checks used Wine, which reported an SDR white level warning.
@@ -17,12 +30,13 @@ All 31 default views averaged above 60 FPS on Medium in a 1920 × 1080 Linux run
 
 ## Reproduce the measurements
 
-Use Godot 4.8 Standard. Keep the window focused and leave the controls untouched. The first benchmark repeats the Phase 4 sample, including four guided moves. The second measures all 31 stops on Medium. To check a subset, replace `all` with space-separated stop IDs such as `thamel boudha`.
+Use Godot 4.8 Standard. Keep the window focused and leave the controls untouched. The first benchmark repeats the Phase 4 sample, including four guided moves. The second and third measure all 31 stops on Medium at 08:30 and 20:00. To check a subset, replace `all` with space-separated stop IDs such as `thamel boudha`.
 
 ```sh
 godot --headless --path godot --import
 godot --path godot --resolution 1920x1080 --fullscreen --script ../tests/performance.gd
 godot --path godot --resolution 1920x1080 --fullscreen --script ../tests/performance.gd -- all
+godot --path godot --resolution 1920x1080 --fullscreen --script ../tests/performance.gd -- night all
 ```
 
 ## Rendering results

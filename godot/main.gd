@@ -1,9 +1,11 @@
 extends Node3D
 
 const City = preload("res://city.gd")
+const Geo = preload("res://view_coordinates.gd")
 var city = City.new()
 var camera = Camera3D.new()
 var sun = DirectionalLight3D.new()
+var night_fill = DirectionalLight3D.new()
 var env = Environment.new()
 
 const Hud = preload("res://hud.gd")
@@ -47,6 +49,8 @@ var tour_start = Vector3.ZERO
 var tour_focus = Vector3.ZERO
 var hour = 8.5
 var rain = false
+var load_shedding := false
+var butter_lamps = preload("res://butter_lamps.gd").new()
 const SCALES = [75, 85, 90, 100]
 const PRESETS = [
 	{"scale": 0, "aa": 0, "shadows": 0, "detail": 0},
@@ -61,30 +65,22 @@ func _ready():
 	add_child(city)
 	add_child(camera)
 	add_child(sun)
+	# Soft directional fill keeps stairs and roof profiles visible during an outage.
+	night_fill.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	night_fill.rotation_degrees = Vector3(-48., -36., 0.)
+	night_fill.light_color = Color("a7c4ff")
+	add_child(night_fill)
 	var world = WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
-	var sky_mat = ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color("638ea7")
-	sky_mat.sky_horizon_color = Color("d7d8d9")
-	sky_mat.ground_horizon_color = Color("b7bbc1")
-	sky_mat.ground_bottom_color = Color("988474")
-	sky_mat.sky_curve = .21
 	env.background_mode = Environment.BG_SKY
 	env.sky = Sky.new()
-	env.sky.sky_material = sky_mat
+	env.sky.sky_material = ProceduralSkyMaterial.new()
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("ebf1ff")
-	env.ambient_light_energy = .43
 	env.fog_enabled = true
-	env.fog_light_color = Color("b7bbc1")
-	env.fog_density = .0011
 	env.fog_sky_affect = .12
-	sun.rotation_degrees = Vector3(-38., 110., 0.)
-	sun.light_energy = .68
-	sun.light_color = Color("ffdfbc")
-	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 175.
+	city.add_child(butter_lamps)
+	butter_lamps.setup(city)
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.shadow_bias = .045
 	camera.fov = 54.
@@ -131,23 +127,43 @@ func _ready():
 
 
 func light():
-	# Solar hour angle at Kathmandu, 1 April (approximate declination 4.5 degrees).
-	var ha = deg_to_rad((hour - 12.0) * 15.0)
-	var lat = deg_to_rad(27.704)
-	var dec = deg_to_rad(4.5)
+	# NOAA solar equations at noon on 1 April 2015, 85.3066° E, UTC+05:45.
+	# Keep the same lighting when comparing dates. Local solar noon is about 12:08.
+	var ha = deg_to_rad((hour - 12. - 8.153 / 60.) * 15.)
+	var lat = deg_to_rad(27.7039)
+	var dec = deg_to_rad(4.2423)
 	var dir = Vector3(
 		-sin(ha) * cos(dec),
 		sin(lat) * sin(dec) + cos(lat) * cos(dec) * cos(ha),
 		sin(lat) * cos(dec) * cos(ha) - cos(lat) * sin(dec)
 	)
-	sun.look_at(-dir, Vector3.UP)
-	var high = clampf(dir.y, 0., 1.)
-	sun.light_energy = (.16 + .65 * sqrt(high)) * (.63 if rain else 1.)
+	# Rotate true north to the local UTM grid.
+	var grid_angle = Geo.heading(0., 0., Vector3.FORWARD)
+	sun.look_at(-dir.rotated(Vector3.UP, deg_to_rad(grid_angle)), Vector3.UP)
+	var high = maxf(dir.y, 0.)
+	var day = smoothstep(-.18, .09, dir.y)
+	var dusk = smoothstep(-.16, .01, dir.y) * (1. - smoothstep(.01, .32, high))
+	var night = 1. - smoothstep(-.11, .04, dir.y)
+	sun.visible = dir.y > 0.
+	sun.light_energy = (.16 + .65 * sqrt(high)) * smoothstep(0., .05, high) * (.63 if rain else 1.)
 	sun.light_color = Color("ffad6d").lerp(Color("fff5d9"), high)
-	env.ambient_light_energy = .33 + high * .15
+	night_fill.visible = night > 0.
+	night_fill.light_energy = night * (.105 if rain else .19)
+	env.ambient_light_color = Color("708bb8").lerp(Color("ebf1ff"), day)
+	env.ambient_light_energy = lerpf(.22, .33 + high * .15, day)
 	env.fog_density = .0024 if rain else .00098
-	env.fog_light_color = Color("b4bbc5") if rain else Color("f0c29d").lerp(Color("b5bfc5"), minf(high * 1.6, 1.))
+	var haze = Color("b4bbc5") if rain else Color("f0c29d").lerp(Color("b5bfc5"), minf(high * 1.6, 1.))
+	env.fog_light_color = Color("283756").lerp(haze, day)
+	var sky = env.sky.sky_material
+	sky.sky_top_color = Color("080f29").lerp(Color("72899b") if rain else Color("638ea7"), day)
+	var horizon = Color("bdc4c8") if rain else Color("d7d8d9")
+	sky.sky_horizon_color = Color("485273").lerp(horizon, day).lerp(Color("ffa776"), dusk * (.2 if rain else .83))
+	sky.ground_horizon_color = env.fog_light_color
+	sky.ground_bottom_color = Color("10182c").lerp(Color("988474"), day)
+	sky.sky_curve = lerpf(.41, .21, day)
 	city.ground.set_shader_parameter("monsoon", 1. if rain else 0.)
+	city.electricity(0. if load_shedding else night)
+	butter_lamps.set_brightness(night)
 
 
 func graphics(index):
@@ -508,6 +524,10 @@ func capture():
 				graphics(0)
 			"high":
 				graphics(2)
+			"night", "dusk", "outage":
+				hour = 18.25 if action == "dusk" else 20.
+				load_shedding = action == "outage"
+				light()
 			"rain":
 				rain = true
 				light()

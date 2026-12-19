@@ -1,5 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled;
+uniform float electricity = 0.;
+uniform sampler2D streetlights : filter_linear_mipmap, repeat_disable;
+uniform vec4 core;
 varying vec3 world;
 void vertex(){world=VERTEX;}
 float hash(vec2 p){
@@ -13,7 +16,9 @@ void fragment(){
     vec3 c=COLOR.rgb;
     float fine=1.-smoothstep(23.,82.,d);
     float grit=hash(floor(vec2(world.x+world.z,world.y-world.z)*50.))-.5;
-    if(kind==5.) {
+    if(kind==6.) {
+        EMISSION=vec3(1.6,1.08,.55)*electricity;
+    } else if(kind==5.) {
         vec2 t=UV*vec2(6.,5.);
         c+=fine*(.05*sin(t.x*6.283)-.14*pow(fract(t.y),6.));
     } else if(kind>=1. && kind<=4.) {
@@ -51,14 +56,25 @@ void fragment(){
                     if(p.x<half_w && f>bottom && f<top) {
                         c=wood||door?mix(dark,vec3(.33,.19,.12),bay):glass;
                         float joint=abs(fract((v.x-.5)*(wood?6.5:4.))-.5);
-                        if(joint>.454 || abs(f-.609)<.018)c=dark*.6;
-                        if(wood)c*=1.-.46*fine*step(.66,fract(v.x*21.))*step(.65,fract(f*24.));
+                        bool frame=joint>.454 || abs(f-.609)<.018;
+                        if(frame)c=dark*.6;
+                        float lattice=wood?fine*step(.66,fract(v.x*21.))*step(.65,fract(f*24.)):0.;
+                        c*=1.-.46*lattice;
+                        if(electricity>0. && !frame && !door && bay>.68){
+                            vec3 lamp=mix(vec3(.93,.52,.21),vec3(.88,.77,.55),step(.94,bay));
+                            EMISSION=lamp*electricity*(.36+.53*f)*(1.-.88*lattice);
+                        }
                     }
                 }
                 if(p.x<half_w+.115 && abs(f-top-.054)<.024)c=wood?dark:COLOR.rgb*1.05;
             }
         }
         c*=.78+.22*smoothstep(0.,.77,UV.y);
+        if(electricity>0.){
+            vec2 uv=(world.xz-core.xy)/core.zw;
+            float pool=texture(streetlights,uv).r*(1.-smoothstep(1.2,2.7,UV.y));
+            EMISSION+=c*vec3(.87,.47,.21)*electricity*pool;
+        }
     }
     ALBEDO=c+grit*.052*fine;
     ROUGHNESS=.90;

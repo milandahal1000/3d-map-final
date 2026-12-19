@@ -16,6 +16,9 @@ The four landmark areas cover 480 m on each side. Terrain connects these areas. 
 [b]Old city walks[/b]
 Market stalls, street shrines, the rickshaw and Ghantaghar are estimates. The clock hands are fixed. The April map shows Ratna Park while it was [url=https://kathmandupost.com/editorial/2015/08/11/space-and-the-city]closed for renovation[/url]. Walking access is illustrative. Sundhara's spout positions and the water level at Rani Pokhari are estimates. The island temple's dome is visible in [url=https://commons.wikimedia.org/wiki/File:Ranipokhari1.jpg]a photograph from 29 April[/url].
 
+[b]Lighting[/b]
+The sun follows an approximate 1 April path using [url=https://gml.noaa.gov/grad/solcalc/solareqns.PDF]NOAA solar equations[/url]. [url=https://kathmandupost.com/money/2015/04/03/load-shedding-cut-by-an-hour-a-day]The Kathmandu Post[/url] reported changes to scheduled power cuts that April. The switch simulates a citywide outage. The placement of lights and offerings is illustrative.
+
 [b]Software and lettering[/b]
 [url=https://godotengine.org/license/]Godot Engine[/url] • MIT
 Noto Sans, Noto Serif and Noto Sans Devanagari © 2022 The Noto Project Authors • SIL Open Font License 1.1

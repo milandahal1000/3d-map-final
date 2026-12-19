@@ -28,6 +28,7 @@ var districts = preload("res://districts.gd").new()
 var grid: Dictionary
 var ground = ShaderMaterial.new()
 var facade = ShaderMaterial.new()
+var halos = MultiMeshInstance3D.new()
 var landmarks = PINS.duplicate()
 var neighborhoods := {}
 var entries := {}
@@ -371,16 +372,85 @@ func select_block(pivot):
 	batch = blocks[key]
 
 
+func streetlight(pole, direction):
+	# Poles run along the left edge of each street. Aim the arm back over the road.
+	var road = direction.cross(Vector3.UP).normalized()
+	var base = pole + Vector3.UP * 4.7
+	var tip = base + road * 1.18
+	var side = Vector3.UP.cross(road)
+	var trim = Color("414748")
+	for axis in [side, Vector3.UP]:
+		var edge = axis * .04
+		quad(base - edge, base + edge, tip + edge, tip - edge, trim)
+	box(tip, Vector3(.27, .09, .19), trim)
+	var lamp = tip - Vector3.UP * .095
+	var x = Vector3.RIGHT * .23
+	var z = Vector3.BACK * .16
+	quad(lamp - x - z, lamp + x - z, lamp + x + z, lamp - x + z, Color("dfd4b4"), 6)
+	return lamp
+
+
+func lamp_glow(positions):
+	# One draw for the warm haze around the bulbs, with depth testing against buildings.
+	var glow = GradientTexture2D.new()
+	glow.fill = GradientTexture2D.FILL_RADIAL
+	glow.fill_from = Vector2(.5, .5)
+	glow.fill_to = Vector2(1., .5)
+	glow.gradient = Gradient.new()
+	glow.gradient.offsets = PackedFloat32Array([0., .14, .4, 1.])
+	glow.gradient.colors = PackedColorArray([Color("ffedba"), Color("ffa23b99"), Color("ff903931"), Color("ff903900")])
+	var mat = StandardMaterial3D.new()
+	mat.albedo_texture = glow
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	halos.material_override = mat
+	halos.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mm = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = QuadMesh.new()
+	mm.mesh.size = Vector2(2.6, 2.6)
+	mm.instance_count = positions.size()
+	for i in positions.size():
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, positions[i]))
+	halos.multimesh = mm
+	add_child(halos)
+
+
+func electricity(amount):
+	ground.set_shader_parameter("electricity", amount)
+	facade.set_shader_parameter("electricity", amount)
+	halos.visible = amount > 0.
+	halos.material_override.albedo_color.a = amount
+
+
 func utilities(groups):
+	# Project the lights onto a shared 1 m grid to avoid hundreds of live lights.
+	var lights = Image.create_empty(int(bounds.size.x), int(bounds.size.y), false, Image.FORMAT_LA8)
+	lights.fill(Color.BLACK)
+	var pool = Image.create_empty(29, 29, false, Image.FORMAT_LA8)
+	for x in 29:
+		for y in 29:
+			var r = Vector2(x - 14, y - 14).length()
+			var falloff = (1. - smoothstep(6., 14., r)) / (1. + .054 * r * r)
+			pool.set_pixel(x, y, Color(1., 1., 1., falloff))
 	var wire = Color("302e2b")
+	var lamps = PackedVector3Array()
 	for group in groups:
 		var prev = Vector3.ZERO
-		for point in group:
+		for index in group.size():
+			var point = group[index]
 			var pos = Vector3(point[0], height_at(point[0], -point[1]), -point[1])
 			select_block(pos)
 			box(pos + Vector3.UP * 3.36, Vector3(.094, 3.5, .094), Color("88847d"))
 			box(pos + Vector3.UP * 6.53, Vector3(.62, .052, .072), wire)
 			box(pos + Vector3.UP * 1.42, Vector3(.11, .21, .11), Color("c87540"))
+			if index % 3 == 1:
+				var lamp = streetlight(pos, pos - prev)
+				lamps.append(lamp)
+				var pixel = Vector2i(Vector2(lamp.x, lamp.z) - bounds.position)
+				lights.blend_rect(pool, Rect2i(0, 0, 29, 29), pixel - Vector2i(14, 14))
 			if prev != Vector3.ZERO:
 				for j in 4:
 					var offset = Vector3((j - 1.5) * .32, 6.6 - j * .085, 0)
@@ -392,6 +462,15 @@ func utilities(groups):
 						quad(last, last + thickness, target + thickness, target, wire)
 						last = target
 			prev = pos
+	lamp_glow(lamps)
+	lights.convert(Image.FORMAT_L8)
+	lights.generate_mipmaps()
+	var texture = ImageTexture.create_from_image(lights)
+	ground.set_shader_parameter("streetlights", texture)
+	facade.set_shader_parameter("streetlights", texture)
+	facade.set_shader_parameter(
+		"core", Vector4(bounds.position.x, bounds.position.y, bounds.size.x, bounds.size.y)
+	)
 
 
 func building(b: Dictionary, replaced: bool):
