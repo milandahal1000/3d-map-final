@@ -72,6 +72,65 @@ func check_graphics(game):
 	hud.close()
 
 
+func check_photo(game):
+	var photo = game.photo
+	var before = game.camera.transform
+	var fov = game.camera.fov
+	click(Vector2(game.hud.size.x - 302, 46))
+	check(photo.active and game.hud.page == "photo" and not photo.lens.visible, "photo button")
+	var point = photo.Geo.lat_lon(11971.44, 3695.18)
+	check(point.distance_to(Vector2(27.6719852, 85.4284555)) < .000009, "Bhaktapur WGS84")
+	check(absf(photo.Geo.heading(0, 0, Vector3.FORWARD) - 359.212552) < .0001, "grid to true north")
+	photo.fov_slider.value = 33
+	photo.blur = .6
+	photo.update_lens()
+	key(KEY_B, true)
+	key(KEY_B, false)
+	check(game.city.after and photo.lens.visible and game.camera.fov == 33., "photo controls survive date switch")
+	var jpeg = photo.Reference.read("res://photos/patan.jpg")
+	check(jpeg != null and jpeg.get_size() == Vector2i(500, 332), "JPEG reference")
+	check(photo.Reference.read("res://map/valley.png") != null, "PNG reference")
+	photo.load_photo("res://project.godot")
+	check(photo.reference == null and not photo.message.is_empty(), "invalid reference rejected")
+	var dir = DirAccess.create_temp("kathmandu-photo")
+	if dir and jpeg:
+		for i in 2:
+			photo.write_photo(jpeg, dir.get_current_dir())
+		check(dir.get_files().size() == 4, "two independent PNG and JSON pairs")
+		for file in dir.get_files():
+			if file.ends_with(".png"):
+				check(dir.file_exists(file.get_basename() + ".json"), "matching metadata")
+			else:
+				var data = JSON.parse_string(FileAccess.get_file_as_string(dir.get_current_dir().path_join(file)))
+				check(
+					data.vertical_fov_deg == 33. and data.width_px == 500 and data.date == "April-May 2015",
+					"saved view settings"
+				)
+	else:
+		check(false, "temporary photo directory")
+	key(KEY_H, true)
+	key(KEY_H, false)
+	check(not game.hud.visible and photo.active, "clean preview")
+	key(KEY_ESCAPE, true)
+	key(KEY_ESCAPE, false)
+	check(game.hud.visible and not photo.lens.visible and not photo.active, "leave hidden photo mode")
+	check(game.camera.transform == before and game.camera.fov == fov, "camera restored")
+	game.compare()
+	game.switch_mode("tour")
+	key(KEY_P, true)
+	key(KEY_P, false)
+	var paused = game.tour_time
+	await physics_frame
+	await physics_frame
+	check(photo.active and game.tour_time == paused, "photo mode pauses the tour")
+	key(KEY_P, true)
+	key(KEY_P, false)
+	await physics_frame
+	await physics_frame
+	check(game.mode == "tour" and game.tour_time > paused, "tour resumes")
+	game.home()
+
+
 func _initialize():
 	run.call_deferred()
 
@@ -96,6 +155,7 @@ func run():
 	for point in clipped:
 		check(edge.has_point(point), "minimap stays within its atlas tile")
 	check_graphics(game)
+	await check_photo(game)
 	for pair in game.city.models.values():
 		for model in pair:
 			for mesh in model.find_children("*", "MeshInstance3D", true, false):

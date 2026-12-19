@@ -120,7 +120,9 @@ func image_rect(parent, texture, x, y, w, h):
 
 func close():
 	if page != "":
-		page = ""
+		if page == "photo":
+			game.photo.leave()
+		page = "photo" if game.photo.active else ""
 		game.city.visible = true
 		frames.clear()
 		game.dragging = false
@@ -162,11 +164,31 @@ func refresh():
 	var w = size.x
 	var h = size.y
 	var mid = w * .5
+	if page == "photo":
+		game.photo.draw_panel()
+		queue_redraw()
+		return
 	if page == "split":
+		var left_title = (
+			lang("Your photo", "तपाईंको तस्बिर") if game.photo.active else lang("Before quake", "भूकम्पअघि")
+		)
+		var right_title = lang("3D view", "३डी दृश्य") if game.photo.active else lang("After quake", "भूकम्पपछि")
 		var left = rect(self, 25, 25, 168, 46, INK)
-		label(left, 0, 0, 168, 46, lang("Before quake", "भूकम्पअघि"), 18).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label(left, 0, 0, 168, 46, left_title, 18).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		if game.photo.active:
+			button(
+				self,
+				202,
+				25,
+				130,
+				46,
+				lang("Rotate   R", "घुमाउनुहोस्   R"),
+				game.photo.rotate_reference,
+				false,
+				INK
+			)
 		var right = rect(self, w - 193, 25, 168, 46, INK)
-		label(right, 0, 0, 168, 46, lang("After quake", "भूकम्पपछि"), 18, GOLD).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label(right, 0, 0, 168, 46, right_title, 18, GOLD).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var bar = rect(self, mid - 245, h - 79, 490, 56, INK)
 		label(
 			bar,
@@ -226,6 +248,8 @@ func refresh():
 	)
 	button(switch, 137, 5, 96, 38, lang("Split  C", "तुलना  C"), game.split_view)
 	var tools = rect(self, w - 247, 24, 223, 48, PANEL, 10, LINE)
+	var photo = button(self, w - 360, 24, 104, 48, lang("Photo  P", "तस्बिर  P"), game.photo.open, false, PANEL)
+	photo.tooltip_text = lang("Open photo mode", "तस्बिर मोड खोल्नुहोस्")
 	button(
 		tools,
 		4,
@@ -775,12 +799,22 @@ func clip_minimap(circle, bounds):
 	return Geometry2D.intersect_polygons(circle, tile)[0]
 
 
+func draw_frame(texture, limit):
+	var source = texture.get_size()
+	var fitted = source * minf(size.x / source.x, size.y / source.y)
+	var start = (size - fitted) * .5
+	var fraction = clampf((limit - start.x) / fitted.x, 0., 1.)
+	draw_rect(Rect2(0, 0, limit, size.y), Color(INK, 1.))
+	if fraction > 0.:
+		var scale = Vector2(fraction, 1.)
+		draw_texture_rect_region(texture, Rect2(start, fitted * scale), Rect2(Vector2.ZERO, source * scale))
+
+
 func _draw():
 	if page == "split" and frames.size() == 2:
 		var x = size.x * split
-		var source = frames[0].get_size()
-		draw_texture_rect(frames[1], Rect2(Vector2.ZERO, size), false)
-		draw_texture_rect_region(frames[0], Rect2(0, 0, x, size.y), Rect2(0, 0, source.x * split, source.y))
+		draw_frame(frames[1], size.x)
+		draw_frame(frames[0], x)
 		draw_line(Vector2(x, 0), Vector2(x, size.y), PAPER, 3.)
 		draw_circle(Vector2(x, size.y * .5), 23, INK, true, -1., true)
 		draw_string(TYPE, Vector2(x - 14, size.y * .5 + 6), "‹  ›", HORIZONTAL_ALIGNMENT_CENTER, 28, 22, GOLD)

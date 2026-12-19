@@ -1,4 +1,17 @@
-# Phase 5 desktop verification
+# Desktop verification
+
+## Phase 6 photo mode
+
+Both desktop ZIPs passed CRC and SHA-256 checks. Each contains the new guide, 38 files and 30 working relative links. The extracted Linux and Windows players rendered photo mode in English and Nepali. The Windows checks used Wine, which reported an SDR white level warning.
+
+- A clean Godot 4.8 import passed the scene checks, including opening photo mode, pausing and resuming a tour, switching dates, restoring the camera, checking geographic coordinates and writing two independent PNG and JSON pairs. All 25 Python tests passed with the historical cache.
+- Graphical checks ran at 1920 × 1080 on Linux and 1280 × 720 under Wine. The Wine interaction test used the release executable with a temporary test pack. The distributed pack starts the normal app. On both systems, F12 saved a PNG identical byte for byte to the hidden-interface view. The JSON dimensions and lens settings matched the shot. Reprojecting the saved Patan coordinates placed the camera within 0.22 m of its position in the model.
+- The tests opened the file picker, supplied a local JPEG, moved the comparison divider, rotated the reference, returned to framing and reused the rotation. A PNG was supplied through the file drop event. The photo folder still contained only the original saved pair. Leaving photo mode restored the normal before/after comparison.
+- A separate depth test used targets at 5, 30 and 150 m with Fast smoothing and 4× MSAA. The focused areas retained their original pixels and the other targets lost contrast. A zero blur setting left the image unchanged.
+
+The coordinate check measures conversion within this model. It cannot verify historical building placement or ground elevations. Native Windows, clipboard integration and opening the system file manager remain unverified.
+
+## Phase 5 performance baseline
 
 All 31 default views averaged above 60 FPS on Medium in a 1920 × 1080 Linux run. Kalimati had the lowest average at 65.8 FPS. The median was 81.2 FPS. These short samples measure a stationary camera. Frame times vary during travel and startup.
 

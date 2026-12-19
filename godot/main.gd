@@ -31,6 +31,7 @@ const SPAWNS = {
 var stops = SPAWNS.duplicate()
 var walker = CharacterBody3D.new()
 var hud = Hud.new()
+var photo = preload("res://photo.gd").new()
 var smoothing = ColorRect.new()
 var sites = {}
 var selected = "kasthamandap"
@@ -118,6 +119,7 @@ func _ready():
 	add_child(smoothing)
 	smoothing.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(hud)
+	add_child(photo)
 	hud.setup(self)
 	light()
 	graphics(1)
@@ -330,11 +332,15 @@ func split_view():
 
 
 func _unhandled_input(event):
+	if photo.busy:
+		return
 	if hud.page == "split":
 		if not hud.visible:
 			return
 		if event is InputEventKey and event.pressed and event.keycode in [KEY_ESCAPE, KEY_C, KEY_B]:
 			hud.close()
+		if event is InputEventKey and event.pressed and event.keycode == KEY_R and not event.echo and photo.active:
+			photo.rotate_reference()
 		if event is InputEventKey and event.pressed and event.keycode in [KEY_LEFT, KEY_RIGHT]:
 			hud.split = clampf(hud.split + (.025 if event.keycode == KEY_RIGHT else -.025), .02, .98)
 		if event is InputEventMouseButton:
@@ -342,8 +348,13 @@ func _unhandled_input(event):
 		if dragging and (event is InputEventMouseMotion or event is InputEventMouseButton):
 			hud.split = clampf(event.position.x / hud.size.x, .02, .98)
 		return
+	if photo.active and not (event is InputEventKey and event.keycode == KEY_F11):
+		photo.handle(event)
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
+			KEY_P:
+				photo.open()
 			KEY_ESCAPE:
 				if hud.page:
 					hud.close()
@@ -384,7 +395,7 @@ func _unhandled_input(event):
 						else DisplayServer.WINDOW_MODE_FULLSCREEN
 					)
 				)
-	if hud.page in ["map", "settings", "graphics", "credits", "split"]:
+	if photo.active or hud.page in ["map", "settings", "graphics", "credits", "split"]:
 		return
 	if event is InputEventMouseButton:
 		if event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
@@ -429,7 +440,7 @@ func _physics_process(delta):
 		)
 	):
 		return
-	if hud.page in ["map", "settings", "graphics", "credits", "split"]:
+	if photo.active or hud.page in ["map", "settings", "graphics", "credits", "split"]:
 		return
 	var keys = Vector2(
 		int(Input.is_key_pressed(KEY_RIGHT)) - int(Input.is_key_pressed(KEY_LEFT)),
@@ -487,6 +498,8 @@ func capture():
 				switch_mode(action)
 			"after":
 				compare()
+			"photo":
+				photo.open()
 			"split":
 				await get_tree().physics_frame
 				await get_tree().physics_frame

@@ -4,7 +4,7 @@ Explore Kathmandu at full scale on **1 April 2015**. Walk from Durbar Square to 
 
 ![Clockwise from top left, Krishna Mandir in Patan, Vatsala Durga in Bhaktapur, Boudhanath and Swayambhunath](docs/valley.jpg)
 
-[View Kamal Pokhari](docs/districts.png) · [Rani Pokhari and its west bridge](docs/old-core.png) · [Compare Durbar Square before and after the earthquakes](docs/comparison.png)
+[Try photo mode at Boudhanath](docs/photo-mode.jpg) · [View Kamal Pokhari](docs/districts.png) · [Rani Pokhari and its west bridge](docs/old-core.png) · [Compare Durbar Square before and after the earthquakes](docs/comparison.png)
 
 ## Start the app
 
@@ -22,6 +22,7 @@ From the project root on this laptop, run `./build/linux/Kathmandu2071.x86_64`. 
 | Choose a site | Click a model or label, open the map with M, or use [ and ] |
 | Stop details and sources | I |
 | Switch dates / compare side by side | B / C, then drag or use the arrow keys |
+| Photo mode / save a photo while in it | P / F12 |
 | Hide interface / fullscreen | H / F11 |
 | Close a panel / return to the square | Esc / Home |
 
@@ -33,7 +34,17 @@ Choose **Valley heritage** on either map. Select Patan Durbar Square, Bhaktapur 
 
 Use the language button for Nepali. Open **Settings** for the time of day, dry or monsoon appearance, graphics, labels and credits.
 
-### Phase 5 graphics controls
+### Phase 6 photo mode
+
+Press **P** to pause at your current position, including during a tour. Drag with the left mouse button to aim. Scroll to change the vertical field of view from 20° to 95°. Raise **Lens blur** above zero and adjust **Focus distance** to keep the subject sharp. **B** switches dates. **H** hides or restores the panel. Press **P** or **Esc** to resume with your original framing.
+
+- **Save a shot.** Press **F12** or click **Save photo**. **Open folder** shows the clean PNG and matching JSON file. Each pair gets a new name. The files live in the photos folder inside the app’s user data directory.
+- **Find the viewpoint.** **Copy coordinates** copies the virtual camera’s WGS84 latitude and longitude. The JSON also records estimated elevation in metres, heading clockwise from true north, pitch, field of view, focus distance, blur, image size, historical period, local scene hour and monsoon setting.
+- **Compare a local photo.** Press **C** to select a JPEG or PNG, or drop one file onto the photo panel. Drag the divider or use the arrow keys. Press **R** to rotate a sideways reference. **C** or **Esc** returns to framing. Press **C** again to compare the new framing or choose **Change photo**.
+
+Reference photos stay on your computer. The app keeps a preview in memory until you leave photo mode. It accepts files up to 32 MiB and 25 megapixels, with previews limited to 2,560 pixels on the long edge. Rotation affects only the preview. When sharing a saved view, include the OpenStreetMap attribution in its JSON and consult SOURCES.md for the credits.
+
+### Graphics controls
 
 Choose **Settings → Adjust graphics** to see the frame rate while changing the current view. Select a preset to reset all four options. The app starts each session on Medium.
 
