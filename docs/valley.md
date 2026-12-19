@@ -1,15 +1,17 @@
 # Four Kathmandu Valley heritage visits
 
-Press **M** and choose **Valley heritage**. Each pin opens a view of one detailed landmark and the streets around it. The Swayambhu district walk remains available on the Ring Road map.
+Press **M** and choose **Valley heritage**. Each pin opens a view of one detailed landmark and the streets around it. The Swayambhu district walk remains available on the Kathmandu & Patan map.
 
 | Visit | Model | Footprints | Road segments | Mapped areas | Reference photos |
 |---|---|---:|---:|---:|---:|
-| Patan Durbar Square | Krishna Mandir | 449 | 55 | 32 | 16 |
+| Patan Durbar Square | Krishna Mandir | 457 | 55 | 32 | 16 |
 | Bhaktapur Durbar Square | Vatsala Durga Temple | 113 | 89 | 49 | 16 |
 | Swayambhunath | Main stupa | 91 | 30 | 9 | 15 |
 | Boudhanath | Main stupa | 218 | 27 | 6 | 12 |
 
-Each visit covers a **480 × 480 m** square. The model replaces 91 [district footprints](extension.md) at Swayambhunath, so the four visits together add 780 footprints. The total is 49,907 including the detailed core. You can fly between the sites over the terrain. Outside the mapped areas there are no reconstructed streets or walks. The historical map has gaps even within the squares, especially in Bhaktapur.
+Each visit covers a **480 × 480 m** square. Patan, Swayambhunath and Boudhanath replace 766 [district footprints](extension.md) with detailed models. Bhaktapur adds 113 footprints in a separate area. Across the whole map, 69,525 records represent 69,494 distinct footprints. You can fly between the sites and walk continuously within the combined area. The historical map has gaps even within the squares, especially in Bhaktapur.
+
+The extractor retains eight Patan buildings tagged both `building=yes` and `building:part=yes`, including [Taleju](https://www.openstreetmap.org/way/120443289/history) and [Hari Shankar](https://www.openstreetmap.org/way/120443315/history). The individual roof and column outlines do not count as additional buildings. Fourteen buildings use mapped parts, including [Nyatapola](https://www.openstreetmap.org/way/85470341/history) at Bhaktapur. Its top roof reaches 30 m. An estimated support joins the gap from 19 to 26 m between tiers. Individual finishes, profile tapers and timber details are illustrative.
 
 ## Evidence and interpretation
 

@@ -46,7 +46,7 @@ def axis(a, b, core, length, windows):
     # Keep the original 10 m grid at each site. The long gap east of Boudha is scenery.
     rim = np.cumsum(np.geomspace(STEP * 2, 1200, 76)).round()
     samples = np.arange(a, b + 1, 2 * STEP)
-    samples = samples[(samples <= 5800) | (samples >= 11600) | (samples % 100 == 0)]
+    samples = samples[(samples <= 7200) | (samples >= 11600) | (samples % 100 == 0)]
     for lo, span in [(core, length), *windows]:
         samples = np.union1d(samples, np.arange(lo, lo + span + 1, STEP))
     return np.r_[a - rim[::-1], samples, b + rim]
@@ -72,7 +72,7 @@ def openings(sites):
 def terrain(areas, extension, outline, patches):
     left, top, width, depth = region.bounds(outline)
     region_bounds = left, top, width, depth
-    width, depth = 12400 - left, 4200 - top
+    width = 12400 - left
     cx, cz = left + width // 2, top + depth // 2
     assert max(width, depth) < (SIZE - 1) * STEP
     with rasterio.open(DEM) as src:
@@ -365,10 +365,23 @@ def export(data):
     patches = json.loads(valley.OUTPUT.read_text())
     grid = terrain(data["areas"], extension, outline, patches)
     region_cover = region.landscape(extension, data, outline)
-    # Use the detailed Swayambhu footprints once, in place of the earlier streamed blocks.
+    # Detailed visits replace their streamed counterparts, including collision meshes.
     upgraded = {b["id"] for p in patches.values() for b in p["buildings"]}
-    blocks = [b for b in extension["buildings"] if b["id"] not in upgraded]
-    tiles = region.blocks({"buildings": blocks}, grid)
+    detailed = [
+        b for b in extension["buildings"] if ("parts" in b or "roof_shape" in b) and b["id"] not in upgraded
+    ]
+    for b in detailed:
+        b.update(seed=int(b["id"].split("/")[1]), party_wall_edges=[], street_facing_edges=[])
+        upgraded.add(b["id"])
+    # Distinct source IDs can trace the very same walls. Prefer known heights over estimates.
+    blocks = {}
+    for b in extension["buildings"]:
+        if b["id"] in upgraded:
+            continue
+        outline = shape(b).normalize()
+        if outline not in blocks or blocks[outline]["height_source"] == "fallback":
+            blocks[outline] = b
+    tiles = region.blocks({"buildings": list(blocks.values())}, grid)
     cover = paint(data)
     vegetation = trees(data, cover) + trees(extension, region_cover, grid["region"])
     atlas = Image.new("RGBA", (valley.SIDE * 2 * SCALE,) * 2)
@@ -380,7 +393,7 @@ def export(data):
         atlas.paste(mask, (u * SCALE, v * SCALE))
         plans.paste(plan, (u, v))
         waters.update({a["id"]: a["outer"] for a in patch["areas"] if a["tags"].get("natural") == "water"})
-        if key != "swayambhunath":
+        if key == "bhaktapur":
             vegetation.extend(trees(patch, mask, patch["bounds"]))
         patches[key] = {k: patch[k] for k in ("bounds", "pin", "spawn", "buildings")}
     # Keep the estimated plantings away from temple platforms and the two stupa circuits.
@@ -389,13 +402,16 @@ def export(data):
         vegetation = [p for p in vegetation if (p[0] - x) ** 2 + (p[1] - n) ** 2 > radius**2]
     atlas.save(MAP / "sites_cover.png")
     plans.save(MAP / "sites_plan.png")
-    for row in data["buildings"] + [b for patch in patches.values() for b in patch["buildings"]]:
+    for row in data["buildings"] + detailed + [b for patch in patches.values() for b in patch["buildings"]]:
         rings = [row["outer"], *row["holes"]]
         points = np.vstack([r[:-1] for r in rings])
         indices = mapbox_earcut.triangulate_float64(
             points, np.cumsum([len(r) - 1 for r in rings], dtype="uint32")
         )
         row["roof_faces"] = indices.tolist()
+        for part in row.get("parts", []):
+            ring = np.array(part["outer"][:-1])
+            part["faces"] = mapbox_earcut.triangulate_float64(ring, np.array([len(ring)], "uint32")).tolist()
     save(
         MAP / "city.json",
         {
@@ -403,6 +419,7 @@ def export(data):
             "tiles": tiles,
             "mask_size": region_cover.size,
             "buildings": data["buildings"],
+            "district_details": detailed,
             "trees": vegetation,
             "poles": poles(data),
             "water": waters,
@@ -411,7 +428,7 @@ def export(data):
         },
     )
     print(
-        f"{len(data['buildings'])} central and {len(blocks)} streamed buildings across {len(tiles)} tiles, {len(upgraded)} valley buildings, {len(vegetation)} trees. Origin {grid['origin_height_m']:.2f} m."
+        f"{len(data['buildings'])} central and {len(blocks)} streamed buildings across {len(tiles)} tiles, {len(upgraded)} detailed buildings outside the core, {len(vegetation)} trees. Origin {grid['origin_height_m']:.2f} m."
     )
 
 

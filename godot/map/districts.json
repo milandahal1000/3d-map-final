@@ -158,5 +158,126 @@
         "url": "https://www.openstreetmap.org/way/182984267/history"
       }
     ]
+  },
+  {
+    "id": "pulchowk",
+    "name_en": "Pulchowk",
+    "name_ne": "पुल्चोक",
+    "osm_id": "way/120443304",
+    "spawn": [1263.98, 2699.19, 4.6],
+    "target": [1334.3, 2725.29],
+    "radius": 225,
+    "description_en": "Follow Krishna Galli with Pulchowk Engineering Campus on your left. About 75 metres ahead, the lane ends at a T-junction across from Patan Multiple Campus.",
+    "description_ne": "पुल्चोक इन्जिनियरिङ क्याम्पसलाई बायाँ पारेर कृष्ण गल्ली हुँदै अगाडि बढ्नुहोस्। करिब ७५ मिटरपछि पाटन संयुक्त क्याम्पसअगाडिको तीनदोबाटोमा गल्ली टुङ्गिन्छ।",
+    "sources": [
+      {
+        "title": "OpenStreetMap • Pulchowk Engineering Campus",
+        "url": "https://www.openstreetmap.org/way/328549408/history"
+      },
+      {
+        "title": "OpenStreetMap • Patan Multiple Campus",
+        "url": "https://www.openstreetmap.org/way/202646411/history"
+      }
+    ]
+  },
+  {
+    "id": "tusal",
+    "name_en": "Tusal",
+    "name_ne": "टुसाल",
+    "osm_id": "way/231880676",
+    "spawn": [5001.08, -1720.61, 4.6],
+    "target": [5073.95, -1738.36],
+    "radius": 245,
+    "description_en": "Tusal Marg branches right from Boudha Main Road. Continue east for about 400 metres past that junction, then take the pedestrian lane on the left to the path around Boudhanath Stupa.",
+    "description_ne": "बौद्ध मूल सडकबाट दायाँतिर टुसाल मार्ग छुट्टिन्छ। त्यो चोकबाट करिब ४०० मिटर पूर्वतिर गएपछि बायाँको पैदल बाटो हुँदै बौद्धनाथ स्तूपको परिक्रमा मार्ग पुगिन्छ।",
+    "sources": [
+      {
+        "title": "OpenStreetMap • Tusal Marg",
+        "url": "https://www.openstreetmap.org/way/5407374/history"
+      },
+      {
+        "title": "OpenStreetMap • Pedestrian approach",
+        "url": "https://www.openstreetmap.org/way/4847306/history"
+      },
+      {
+        "title": "OpenStreetMap • Stupa circuit",
+        "url": "https://www.openstreetmap.org/way/201561511/history"
+      }
+    ]
+  },
+  {
+    "id": "maitri_nagar",
+    "name_en": "Maitri Nagar",
+    "name_ne": "मैत्रीनगर",
+    "osm_id": "way/229075032",
+    "spawn": [-2843.8, 1254.39, 4.2],
+    "target": [-2902.5, 1266.14],
+    "radius": 185,
+    "description_en": "Walk west along Tribhuvan Rajpath for about 60 metres. Take the left fork onto Sahid Basu Smriti Marg. Just around the bend, a short bridge crosses the Balkhu River.",
+    "description_ne": "त्रिभुवन राजपथमा करिब ६० मिटर पश्चिमतिर हिँडेर बायाँको सहिद वासु स्मृति मार्गमा लाग्नुहोस्। घुम्ती कट्नेबित्तिकै बल्खु खोलाको सानो पुल पुगिन्छ।",
+    "sources": [
+      {
+        "title": "OpenStreetMap • Sahid Basu Smriti Marg",
+        "url": "https://www.openstreetmap.org/way/138997100/history"
+      },
+      {
+        "title": "OpenStreetMap • Bridge",
+        "url": "https://www.openstreetmap.org/way/189630256/history"
+      },
+      {
+        "title": "OpenStreetMap • Balkhu River",
+        "url": "https://www.openstreetmap.org/way/185470060/history"
+      }
+    ]
+  },
+  {
+    "id": "kot_devi",
+    "name_en": "Kot Devi",
+    "name_ne": "कोटदेवी",
+    "osm_id": "way/172651219",
+    "spawn": [4437.39, 3434.36, 4.1],
+    "target": [4378.43, 3424.84],
+    "radius": 190,
+    "description_en": "Head west between the houses to the crossroads with Kot Devi Marg. Continue for another 75 metres and turn left onto Chandra Surya Marg.",
+    "description_ne": "घरहरू बीचको बाटो हुँदै पश्चिमतिर जाँदा कोटदेवी मार्गसँगको चौबाटो पुगिन्छ। त्यहाँबाट थप ७५ मिटर अघि बढेर बायाँतिर चन्द्र सूर्य मार्गमा मोडिनुहोस्।",
+    "sources": [
+      {
+        "title": "OpenStreetMap • Kot Devi Marg",
+        "url": "https://www.openstreetmap.org/way/185402667/history"
+      },
+      {
+        "title": "OpenStreetMap • Chandra Surya Marg",
+        "url": "https://www.openstreetmap.org/way/172651335/history"
+      }
+    ]
+  },
+  {
+    "id": "pashupatinath",
+    "name_en": "Pashupatinath",
+    "name_ne": "पशुपतिनाथ",
+    "osm_id": "way/263452419",
+    "spawn": [4192.69, -655.98, 10.5],
+    "target": [4174.14, -667.43],
+    "radius": 57,
+    "description_en": "Press O to orbit above Pashupatinath Temple. From this riverside path, turn left and walk about 30 metres to the footbridge. The roofs are Grade D estimates based on OpenStreetMap. Actual access is unknown.",
+    "description_ne": "पशुपतिनाथ मन्दिरलाई माथिबाट घुमेर हेर्न O थिच्नुहोस्। नदीकिनारको यो बाटोमा बायाँ फर्केर करिब ३० मिटर हिँड्दा पैदल पुल पुगिन्छ। छानाहरू ओपनस्ट्रिटम्यापका आधारमा बनाइएका श्रेणी D का अनुमान हुन्। वास्तविक प्रवेशको अवस्था अज्ञात छ।",
+    "sources": [
+      {
+        "title": "OpenStreetMap • Riverside path",
+        "url": "https://www.openstreetmap.org/way/80913703/history"
+      },
+      {
+        "title": "OpenStreetMap • Footbridge",
+        "url": "https://www.openstreetmap.org/way/112664331/history"
+      },
+      {
+        "title": "OpenStreetMap • Lower roof",
+        "url": "https://www.openstreetmap.org/way/263452424/history"
+      },
+      {
+        "title": "OpenStreetMap • Upper roof",
+        "url": "https://www.openstreetmap.org/way/263452426/history"
+      }
+    ]
   }
 ]

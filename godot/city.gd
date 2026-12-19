@@ -67,6 +67,7 @@ func _ready():
 	var view = grid.overview
 	overview = Rect2(view[0], view[1], view[2], view[3])
 	var regions = PackedVector4Array()
+	data.buildings.append_array(data.district_details)
 	for key in data.valley:
 		var patch = data.valley[key]
 		landmarks[key] = patch.pin
@@ -531,8 +532,16 @@ func building(b: Dictionary, replaced: bool):
 		tint = Color("eddcc5")
 		style = 3
 	var h = 10. if palace else b.height_m
-	var pitched = wood and not palace and rings.size() == 1 and rings[0].size() <= 7
-	var top = low + h - (h * .54 if temple else (1.6 if pitched else 0.))
+	var base = b.get("base_m", h)
+	var roof = b.get("roof_shape", "")
+	var simple = not b.has("parts") and roof == ""
+	if roof != "":
+		base = h * (.22 if roof == "dome" else .64)
+		tint = Color("d3c7ae") if roof == "dome" else Color("a78262")
+	var pitched = simple and wood and not palace and h >= 2.5 and rings.size() == 1 and rings[0].size() <= 7
+	var top = low + base
+	if pitched:
+		top -= h * .54 if temple else 1.6
 	var skirt = Vector3.UP * (low - .48)
 	var ridge = Vector3.UP * top
 	var closing = Vector3.UP * (low + h + 2.)
@@ -542,6 +551,9 @@ func building(b: Dictionary, replaced: bool):
 			var d = r[(i + 1) % r.size()]
 			wall_faces.append_array([a + skirt, a + closing, d + closing, d + closing, d + skirt, a + skirt])
 			if replaced:
+				continue
+			if base < 2.5 or roof != "":
+				quad(a + skirt, a + ridge, d + ridge, d + skirt, tint.darkened(.14))
 				continue
 			var wall_type = style
 			if r == rings[0] and b.party_wall_edges.has(float(i)):
@@ -573,6 +585,20 @@ func building(b: Dictionary, replaced: bool):
 		return
 	if b.id in Markets.FRONTS:
 		Markets.storefronts(self, rings[0], Markets.FRONTS[b.id])
+	if roof != "":
+		# The dated outline supplies the roof type. The division into walls and roof is estimated.
+		var dome = roof == "dome"
+		var profile = [[base, 1.]]
+		if dome:
+			for i in range(1, 8):
+				var angle = i * PI / 16.
+				profile.append([base + (h - base) * sin(angle), cos(angle)])
+		profile.append([h, .04])
+		upper_part({
+			"center": [pivot.x, -pivot.z], "profile": profile, "outer": b.outer, "faces": b.roof_faces,
+			"color": "f1e9d8" if dome else "775647"
+		}, low, dome)
+		return
 	var roof_color = ROOF.lightened((seed_id % 8) * .032) if wood else tint.darkened(.19)
 	var cap = ridge
 	if pitched:
@@ -611,8 +637,55 @@ func building(b: Dictionary, replaced: bool):
 	for i in range(0, b.roof_faces.size(), 3):
 		for k in [2, 1, 0]:
 			vertex(flat[b.roof_faces[i + k]] + cap, Vector2.ZERO)
-	if not wood and seed_id % 3 == 0 and b["class"] == "rcc_modern" and h > 5.:
+	for part in b.get("parts", []):
+		upper_part(part, low)
+	if simple and not wood and seed_id % 3 == 0 and b["class"] == "rcc_modern" and h > 5.:
 		box(pivot + ridge + Vector3.UP * .6, Vector3(.66, .6, .66), Color("393937"))
+
+
+# Mapped upper parts share their plinth's elevation and exterior collision.
+func upper_part(part, low, dome := false):
+	var center = Vector3(part.center[0], low, -part.center[1])
+	var color = Color(part.color)
+	var ring = PackedVector3Array()
+	for point in part.outer:
+		ring.append(Vector3(point[0], low, -point[1]) - center)
+	# Corner walls can be concave. Use the same triangulation as the footprint roofs.
+	batch.set_color(color)
+	batch.set_uv2(Vector2.ZERO)
+	for side in [0, -1]:
+		var level = part.profile[side]
+		batch.set_normal(Vector3.DOWN if side == 0 else Vector3.UP)
+		for i in part.faces.size():
+			var index = part.faces[i if side == 0 else -i - 1]
+			vertex(center + ring[index] * level[1] + Vector3.UP * level[0], Vector2.ZERO)
+	for i in ring.size() - 1:
+		var a = ring[i]
+		var d = ring[i + 1]
+		var width = a.distance_to(d)
+		var prev_a: Vector3
+		var prev_d: Vector3
+		for j in part.profile.size():
+			var level = part.profile[j]
+			var axis = center + Vector3.UP * level[0]
+			var u = axis + a * level[1]
+			var v = axis + d * level[1]
+			if j > 0:
+				var previous = part.profile[j - 1]
+				var rise = level[0] - previous[0]
+				if dome:
+					quad(prev_a, u, v, prev_d, color)
+				elif level[1] < previous[1]:
+					quad(prev_a, u, v, prev_d, color, -3, width)
+					# Timber fascia beneath the eaves. Keep the mapped roof's outer edge.
+					var lip = Vector3.DOWN * minf(.22, width * .045)
+					quad(prev_a + lip, prev_a, prev_d, prev_d + lip, WOOD)
+				elif rise > 2.95 and width > 2.:
+					quad(prev_a, u, v, prev_d, color, -1, maxf(1, round(width / 2.6)), maxf(1, round(rise / 3.6)))
+				else:
+					quad(prev_a, u, v, prev_d, color, -2, width, rise)
+			prev_a = u
+			prev_d = v
 
 
 func forest(points: Array):

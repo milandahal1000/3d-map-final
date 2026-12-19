@@ -360,7 +360,7 @@ func full_map():
 	var base = rect(self, size.x / 2 - 525, 91, 1050, size.y - 189, INK, 12, LINE)
 	var regional = sheet_id == "region"
 	var valley = sheet_id == "valley"
-	var title = lang("Inside Ring Road", "चक्रपथभित्र") if regional else lang("Landmarks", "सम्पदा")
+	var title = lang("Kathmandu & Patan", "काठमाडौं र पाटन") if regional else lang("Landmarks", "सम्पदा")
 	if valley:
 		title = lang("Valley heritage", "उपत्यकाका सम्पदा")
 	label(base, 25, 10, 275, 40, title, 22, PAPER, true)
@@ -408,7 +408,8 @@ func full_map():
 	for idx in range(first, end):
 		var key = keys[idx]
 		var walk = sheet_id == "core" and key not in game.City.PINS
-		var gap = 45 if walk or regional or valley else (base.size.y - 71.) / landmarks
+		var rows = end - first if regional else landmarks
+		var gap = 45. if walk or valley else minf(45., (base.size.y - 71.) / rows)
 		var row = idx - first - (landmarks if walk else 0)
 		var t = button(
 			base,
@@ -451,7 +452,7 @@ func full_map():
 	var switch_label = (
 		lang("Old city and landmarks", "पुरानो सहर र सम्पदा")
 		if zoom == "core"
-		else lang("Explore inside Ring Road", "चक्रपथभित्र घुम्नुहोस्")
+		else lang("Kathmandu & Patan", "काठमाडौं र पाटन")
 	)
 	button(base, x, y, 258, 41, switch_label, change_map.bind(zoom), false, Color("354443"))
 	button(
@@ -460,7 +461,7 @@ func full_map():
 		y + 48,
 		258,
 		41,
-		lang("Inside Ring Road", "चक्रपथभित्र") if valley else lang("Valley heritage", "उपत्यकाका सम्पदा"),
+		lang("Kathmandu & Patan", "काठमाडौं र पाटन") if valley else lang("Valley heritage", "उपत्यकाका सम्पदा"),
 		change_map.bind("region" if valley else "valley"),
 		true
 	)
@@ -913,7 +914,8 @@ func _draw():
 		bounds = game.city.overview
 	for key in game.city.neighborhoods:
 		var area = game.city.neighborhoods[key]
-		if area.has_point(here):
+		# Stay on the continuous city map until the entire circle fits on the detailed sheet.
+		if area.has_point(here) and (sheet == VALLEY or area.grow(-157.).has_point(here)):
 			tile = game.city.neighborhoods.keys().find(key)
 			bounds = area
 			sheet = SITES

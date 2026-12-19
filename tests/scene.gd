@@ -44,10 +44,36 @@ func walk_route(game, stops):
 	key(KEY_SHIFT, false)
 
 
-func check_shop_fronts(city):
+func check_building_heights(game, map):
+	var model = game.City.new()
+	model.grid = map.grid
+	var detailed = map.district_details.duplicate()
+	for site in map.valley.values():
+		detailed.append_array(site.buildings)
+	var count = 0
+	for b in detailed:
+		if not b.has("parts") and not b.has("roof_shape") and b.id not in ["way/328718189", "way/326385650"]:
+			continue
+		var low = INF
+		for point in b.outer:
+			low = minf(low, model.height_at(point[0], -point[1]))
+		model.building(b, false)
+		var geometry = model.batch.commit_to_arrays()
+		var peak = -INF
+		for v in geometry[Mesh.ARRAY_VERTEX]:
+			peak = maxf(peak, v.y)
+		check(absf(peak - low - b.height_m) < .001, b.id + " full height above terrain")
+		model.blocks.clear()
+		count += 1
+	check(count == 44, "19 layered buildings, 23 shaped roofs, a low plinth and an unpitched temple")
+	model.halos.free()
+	model.districts.free()
+	model.free()
+
+
+func check_shop_fronts(city, map):
 	var atlas = city.facade.get_shader_parameter("shop_signs")
 	check(atlas.get_size() == Vector2(2048, 1152), "shop board atlas")
-	var map = JSON.parse_string(FileAccess.get_file_as_string("res://map/city.json"))
 	var signs = [18, 19]  # Two freestanding market stalls.
 	for building in map.buildings:
 		if not building.id in city.Markets.FRONTS:
@@ -330,12 +356,12 @@ func run():
 	root.add_child(game)
 	await physics_frame
 	await physics_frame
-	check(game.city.count == 49907 and game.city.models.size() == 18, "city loads")
+	check(game.city.count == 69494 and game.city.models.size() == 18, "city loads")
 	check(game.city.blocked(Vector2(870, -420)) and not game.city.blocked(Vector2(830, -428.55)), "pond and bridge")
-	check(game.sites.size() == 31 and game.stops.size() == 31, "all destinations")
+	check(game.sites.size() == 36 and game.stops.size() == 36, "all destinations")
 	check(game.city.blocked(Vector2(220, -685)), "Ikha Pokhari blocks walking")
 	check(game.city.blocked(Vector2(1854, -735)) and game.city.blocked(Vector2(1767, -1038)), "district ponds")
-	check(game.city.blocked(Vector2(-2500, -4200)), "outside Ring Road")
+	check(game.city.blocked(Vector2(-2500, -4200)), "outside city and Ring Road")
 	var edge = game.city.neighborhoods.bhaktapur
 	var corner = PackedVector2Array()
 	for i in 80:
@@ -377,7 +403,7 @@ func run():
 	click(top_left + Vector2(119, 263))
 	check(game.hud.sheet_id == "core", "return to core from valley")
 	click(top_left + Vector2(890, 313))
-	check(game.hud.sheet_id == "region" and game.hud.placed.size() == 8, "city map pins")
+	check(game.hud.sheet_id == "region" and game.hud.placed.size() == 13, "city map pins")
 	click(game.hud.placed.chabahil.get_global_rect().get_center())
 	await physics_frame
 	check(game.selected == "chabahil" and game.mode == "walk", "Chabahil map pin")
@@ -397,7 +423,7 @@ func run():
 	click(top_left + Vector2(533, (game.hud.size.y - 189) * .5 - 12))
 	check(game.mode == "fly" and game.hud.page == "", "fly by map")
 	check(
-		absf(game.camera.position.x - 1150) < 5. and absf(game.camera.position.z + 265) < 5.,
+		Vector2(game.camera.position.x, game.camera.position.z - 105.).distance_to(districts.bounds.get_center()) < 5.,
 		"map flight coordinates"
 	)
 	game.hud.panel("map")
@@ -408,7 +434,9 @@ func run():
 	check(game.selected == "thamel" and game.mode == "walk" and game.hud.page == "", "Thamel map pin")
 	await physics_frame
 	check(game.walker.position.z < -1100., "walking beyond the original bounds")
-	check_shop_fronts(game.city)
+	var map = JSON.parse_string(FileAccess.get_file_as_string("res://map/city.json"))
+	check_building_heights(game, map)
+	check_shop_fronts(game.city, map)
 	await check_market_walk(game)
 	game.hud.panel("map")
 	key(KEY_ESCAPE, true)
@@ -422,7 +450,7 @@ func run():
 			await physics_frame
 		check(game.walker.is_on_floor(), id + " entry stands on ground")
 		check(absf(game.camera.position.y - game.walker.position.y - 1.65) < .001, id + " eye height")
-		if id in game.city.entries:
+		if id in game.city.entries or "spawn" in game.sites[id]:
 			var point = Vector2(game.walker.position.x, game.walker.position.z)
 			check(not game.city.blocked(point), id + " walkable")
 			check(game.city.extent.has_point(point), id + " reachable in flight")
@@ -448,6 +476,15 @@ func run():
 		check(game.camera.transform == viewpoint, id + " view preserved")
 		game.compare()
 		check(pair[0].visible, id + " restore")
+	# Cross the old edge of the Boudha visit on a continuous street from Tusal.
+	game.visit("tusal")
+	await walk_route(game, [
+		[5073.945, -1738.357], [5173.621, -1747.545], [5195.06, -1751.27],
+		[5301.249, -1769.736], [5387.449, -1785.322], [5414.956, -1792.203],
+		[5464.304, -1790.028], [5474.381, -1817.399],
+	])
+	game.visit("pashupatinath")
+	await walk_route(game, [[4177.043, -630.016], [4190.428, -621.292]])
 	game.home()
 	key(KEY_G, true)
 	key(KEY_G, false)

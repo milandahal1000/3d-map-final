@@ -1,4 +1,4 @@
-"""Intersect the 2015 Kathmandu municipal boundary with the H16 Ring Road."""
+"""Combine the 2015 Kathmandu municipal boundary and the H16 Ring Road loop."""
 
 from shapely import (
     LineString,
@@ -35,7 +35,8 @@ def build(elements):
             raise ValueError(f"Incomplete or invalid linework for {name}")
         # The H16 ways enclose both the city and a small traffic circle. Keep both.
         regions[name] = union_all(polygons.geoms)
-    regions["coverage"] = regions["kmc"].intersection(regions["ring"])
+    regions["phase3"] = regions["kmc"].intersection(regions["ring"])
+    regions["coverage"] = regions["kmc"].union(regions["ring"])
     features = []
     for name, polygon in regions.items():
         polygon = orient_polygons(set_precision(polygon, 0.001))

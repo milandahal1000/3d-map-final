@@ -18,7 +18,32 @@ void fragment(){
     vec3 c=COLOR.rgb;
     float fine=1.-smoothstep(23.,82.,d);
     float grit=hash(floor(vec2(world.x+world.z,world.y-world.z)*50.))-.5;
-    if(kind==7.) {
+    if(kind==-3.) {
+        // Folded roof seams and narrow metal edging on the mapped tiers.
+        float rib=abs(fract(UV.x*3.)-.5);
+        float edge=1.-smoothstep(.018,.045,UV.y);
+        c=mix(c,vec3(.29,.131,.072),.20)*(.76+.18*UV.y);
+        c*=1.+fine*(.16*step(.44,rib)-.10*step(.87,fract(UV.y*14.)));
+        c=mix(c,vec3(.81,.50,.17),edge);
+    } else if(kind==-2.) {
+        vec2 block=UV*vec2(1.7,4.);
+        block.x+=.5*mod(floor(block.y),2.);
+        c=mix(c,vec3(.40,.21,.13),.48);
+        c*=.85+fine*(.11*(hash(floor(block))-.5)-.19*step(.90,max(fract(block.x),fract(block.y))));
+    } else if(kind==-1.) {
+        // Estimated timber bays and lattice screens. No historical inscriptions.
+        vec2 p=abs(fract(UV)-.5);
+        vec3 wood=vec3(.139,.072,.042);
+        c=mix(c,vec3(.47,.21,.11),.38)*(.72+.22*fract(UV.y));
+        if(p.x>.407 || p.y>.366) c=wood;
+        if(abs(p.y-.40)<.016 || abs(p.x-.437)<.013) c=vec3(.57,.31,.115);
+        if(p.x<.32 && p.y<.29){
+            vec2 crossbar=abs(fract(UV*vec2(16.,20.))-.5);
+            float screen=step(.34,max(crossbar.x,crossbar.y));
+            c=mix(wood*.48,vec3(.34,.174,.084),mix(.36,screen,fine));
+            if(p.x>.275 || p.y>.25 || p.x<.018)c=wood;
+        }
+    } else if(kind==7.) {
         EMISSION=c*vec3(.56,.34,.18)*electricity;
     } else if(kind>=8.) {
         // Four columns, six rows. Inset the lettering to keep adjacent boards out of the mipmaps.

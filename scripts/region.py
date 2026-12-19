@@ -5,10 +5,12 @@ from collections import defaultdict
 from itertools import pairwise
 from math import atan2, ceil, floor, pi
 
+import city_data
 import mapbox_earcut
 import numpy as np
 from osm import ROOT
 from PIL import Image, ImageDraw, ImageFilter
+from shapely import LineString, Polygon, union_all
 
 MAP = ROOT / "godot/map"
 BLOCK_SIZE = 360
@@ -41,7 +43,7 @@ def bounds(poly):
 def landscape(data, core, polygon):
     """Keep the high-resolution core masks. The city map includes both detail levels."""
     left, top, width, depth = bounds(polygon)
-    scale = min(1.0, 6144 / max(width, depth))
+    scale = min(1.0, 8192 / max(width, depth))
     size = round(width * scale), round(depth * scale)
     cover = Image.new("RGB", size)
     plan = Image.new("RGB", size, "#e2d0b5")
@@ -77,17 +79,33 @@ def landscape(data, core, polygon):
         for hole in area["holes"]:
             terrain.polygon(pos(hole), "black")
             ink.polygon(pos(hole), "#e2d0b5")
-    # Water shades encode the broad high-water edge and the narrower dry channel.
+    # Keep mapped banks as the high-water limit. Leave one texel of shore when dry.
+    banks = union_all(
+        [Polygon(a["outer"], a["holes"]) for a in ponds if a["tags"].get("waterway") == "riverbank"]
+    )
+    dry = banks.buffer(-1 / scale)
+    channels = []
+    for river in data["rivers"]:
+        route = LineString(river["line"])
+        w = river["width_m"]
+        channels.extend(
+            (pos(part.coords), w) for part in city_data.parts(route.difference(banks), LineString)
+        )
+        # In the channel, green stores the downstream angle instead of vegetation.
+        for a, b in pairwise(river["line"]):
+            angle = round((atan2(a[1] - b[1], b[0] - a[0]) / pi + 1) * 127.5)
+            strip = LineString([a, b]).buffer(w * 0.34, quad_segs=3)
+            for part in city_data.parts(strip.intersection(dry), Polygon):
+                terrain.polygon(pos(part.exterior.coords), (0, angle, 198))
+    # Only reaches without a bank polygon need the estimated channel widths.
     for factor, strength in [(1.24, 85), (1.0, 148), (0.68, 198)]:
-        for river in data["rivers"]:
-            points = pos(river["line"])
-            # In the channel, green stores the downstream angle instead of vegetation.
+        for points, w in channels:
             for a, b in pairwise(points):
                 if a != b:
                     angle = round((atan2(b[1] - a[1], b[0] - a[0]) / pi + 1) * 127.5)
-                    line(terrain, [a, b], (0, angle, strength), river["width_m"] * factor)
+                    line(terrain, [a, b], (0, angle, strength), w * factor)
             if factor == 1:
-                line(ink, points, "#518d97", river["width_m"])
+                line(ink, points, "#518d97", w)
     # Supersample just the road channel so long diagonal curbs stay smooth at street level.
     roads = Image.new("L", (size[0] * 3, size[1] * 3))
     asphalt = ImageDraw.Draw(roads)

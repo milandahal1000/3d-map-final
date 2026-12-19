@@ -1,4 +1,4 @@
-"""Offline checks for the April 2015 districts and the seven historical queries."""
+"""Offline checks for the April 2015 districts and the historical queries."""
 
 import json
 import unittest
@@ -50,7 +50,7 @@ class CityDataTest(unittest.TestCase):
             self.assertTrue(json.loads(json.dumps(rows)) == self.data[layer], layer)
 
     def test_layers(self):
-        counts = {"buildings": 44911, "roads": 4523, "rivers": 35, "areas": 1615, "places": 114}
+        counts = {"buildings": 65196, "roads": 6733, "rivers": 35, "areas": 2577, "places": 205}
         self.assertEqual({k: len(rows) for k, rows in self.data.items()}, counts)
         for layer, rows in self.data.items():
             self.assertEqual(len({r["id"] for r in rows}), counts[layer], layer)
@@ -61,10 +61,10 @@ class CityDataTest(unittest.TestCase):
         core = {r["id"] for r in json.loads(osm.OUTPUT.read_text())["buildings"]}
         blocks = self.data["buildings"]
         self.assertTrue(core.isdisjoint(r["id"].split("#")[0] for r in blocks))
-        self.assertEqual(sum(len(r["holes"]) for r in blocks), 50)
+        self.assertEqual(sum(len(r["holes"]) for r in blocks), 98)
         self.assertEqual(
             Counter(r["height_source"] for r in blocks),
-            {"height_tag": 10, "levels_tag": 8811, "fallback": 36090},
+            {"height_tag": 62, "levels_tag": 10293, "fallback": 54824, "building_part": 17},
         )
         for row in blocks + self.data["areas"]:
             shape = Polygon(row["outer"], row["holes"])
@@ -81,7 +81,7 @@ class CityDataTest(unittest.TestCase):
             self.assertTrue(line.is_valid and self.bounds.covers(line), row["id"])
             self.assertGreater(row["width_m"], 0)
         rivers = {r["id"]: r for r in self.data["rivers"]}
-        self.assertEqual(rivers["way/5209603#10"]["width_m"], 28)
+        self.assertEqual(rivers["way/5209603#1"]["width_m"], 28)
         self.assertEqual(rivers["way/185751199"]["line"][-1], rivers["way/185751198"]["line"][0])
         self.assertEqual(rivers["way/270282094"]["tags"]["tunnel"], "culvert")
         self.assertEqual(rivers["way/201527126"]["tags"]["covered"], "yes")

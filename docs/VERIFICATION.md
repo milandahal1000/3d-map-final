@@ -1,5 +1,26 @@
 # Desktop verification
 
+## Phase 11 city coverage
+
+The expanded map joins the Kathmandu municipal area and the Ring Road interior. The queries span the entire 60.476 km² outline. The 2015 source still has unmapped streets and buildings.
+
+- The previous 49,907 records contained 49,877 distinct outlines. All of those outlines remain. The new map adds 19,618 records and 19,617 distinct outlines. The database contains 69,525 records across all visits. Removing 31 exact duplicates from the streamed geometry leaves 69,494 distinct footprints, including 113 in Bhaktapur.
+- All 29 Python tests passed, including full comparisons against the cached dated extracts. A fresh Godot 4.8 import loaded 69,494 footprints and 18 landmarks. The scene checks verified the maximum height of 19 buildings assembled from 92 mapped parts, 21 pyramidal roofs, two domes, a low platform and an irregular temple. All 36 walk entries reached the ground. The simulated walker crossed the old Boudha map edge from Tusal and reached the riverside bridge approach at Pashupatinath.
+- The regional walking mask measures 8,192 × 7,955 pixels, about 1.35 m per pixel. After blocking the exterior building outlines, the 13 district starts and the entries at Patan, Swayambhunath and Boudhanath shared the same connected area as Kasthamandap. This checks broad connectivity. It cannot establish access through every narrow alley or any real-world right of way.
+- Graphical checks at the edges of the three connected heritage areas showed the regional minimap continuing across each boundary. The separate Bhaktapur map still clips at its edges.
+- An independent run of `scripts/terrain.py` reproduced all 12 map files and both terrain files byte for byte. The Linux and Windows players had identical data packs. Both ZIPs passed CRC and SHA-256 checks. Each contained 38 files and 35 working relative links.
+- At 1280 × 720, the extracted Linux player rendered all five new destinations. The Windows player rendered the Nepali information panel at Pashupatinath, the Kot Devi walk, the damage view at Boudhanath and the Nepali district map at Pulchowk. Wine reported an SDR white level warning. Native Windows remains untested.
+
+On Linux with Intel Iris Xe, the 36 morning views on Medium had a median of 68.6 FPS. Kalimati had the lowest average at 58.7 FPS. The largest samples were 585 draws, 1,535,678 primitives and 573 MiB of texture memory. Godot reported a 1920 × 1043 viewport in a window requested at 1920 × 1080. Every stationary sample ran for 1.8 seconds after 20 warm-up frames. These figures exclude loading and travel.
+
+| New walk | Average FPS |
+|---|---:|
+| Pulchowk | 76.6 |
+| Tusal | 79.6 |
+| Maitri Nagar | 88.6 |
+| Kot Devi | 69.0 |
+| Pashupatinath | 72.1 |
+
 ## Phase 10 market streets
 
 The three market walks were sampled on Linux at 1920 × 1080 with Medium graphics and Intel Iris Xe. Each figure is the average over 1.8 seconds after 20 warm-up frames at the walk entrance. These measurements exclude loading and travel.
@@ -63,7 +84,7 @@ All 31 default views averaged above 60 FPS on Medium in a 1920 × 1080 Linux run
 
 ## Reproduce the measurements
 
-Use Godot 4.8 Standard. Keep the window focused and leave the controls untouched. The first benchmark repeats the Phase 4 sample, including four guided moves. The second and third measure all 31 stops on Medium at 08:30 and 20:00. The fourth measures the two rebuilt landmarks. The fifth measures all stops in full rain. The last two commands repeat the market samples. To check a subset, replace `all` with space-separated stop IDs such as `thamel boudha`.
+Use Godot 4.8 Standard. Keep the window focused and leave the controls untouched. The first benchmark repeats the Phase 4 sample, including four guided moves. The second and third measure all 36 stops on Medium at 08:30 and 20:00. The fourth measures the two rebuilt landmarks. The fifth measures all stops in full rain. The last two commands repeat the market samples. To check a subset, replace `all` with space-separated stop IDs such as `thamel boudha`.
 
 ```sh
 godot --headless --path godot --import

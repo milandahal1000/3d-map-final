@@ -280,6 +280,7 @@ func switch_mode(next):
 		)
 		orbit_angle = (
 			{
+				"pashupatinath": .04,
 				"patan": .79,
 				"bhaktapur": -1.49,
 				"boudha": 2.45,
@@ -338,6 +339,8 @@ func update_orbit():
 	var aim = city.landmarks[selected][3] * .39 if selected in city.landmarks else 2.
 	if selected == "sundhara":
 		aim = -2.2
+	if selected == "pashupatinath":
+		aim = 10.
 	var focus = city.pins[selected] + Vector3.UP * aim
 	if selected == "dharahara":
 		# Centre both sites in the same frame for every comparison.

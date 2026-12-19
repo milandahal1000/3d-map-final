@@ -3,8 +3,9 @@
 from shapely import Point, Polygon, box
 
 if __package__:
-    from . import city_data, osm
+    from . import building_parts, city_data, osm
 else:
+    import building_parts
     import city_data
     import osm
 
@@ -30,13 +31,16 @@ def build(key):
     x, n = pin[:2]
     west, north = round(x / 10) * 10 - SIDE // 2, round(n / 10) * 10 + SIDE // 2
     bounds = box(west, north - SIDE, west + SIDE, north)
-    result = city_data.project(city_data.read([tile]), bounds, detailed=True)
+    data = city_data.read([tile])
+    result = city_data.project(data, bounds, detailed=True)
     buildings = result["buildings"]
     shapes = [Polygon(b["outer"], b["holes"]) for b in buildings]
     osm.prepare_buildings(buildings, shapes, result["roads"])
     for b, p in zip(buildings, shapes):
         # Low values on stepped shrines often describe only the stone platform.
-        if b["class"] == "temple_pagoda" and b["height_m"] < 2.5:
+        if b["id"] in building_parts.PARTS:
+            building_parts.add_parts(b, data["way"])
+        elif b["class"] == "temple_pagoda" and b["height_m"] < 2.5:
             b.update(height_m=12 if p.area > 55 else 6, height_source="fallback")
         if key in ("patan", "bhaktapur") and b["class"] == "rcc_modern" and p.distance(Point(x, n)) < 130:
             b["class"] = "newari_traditional"
@@ -52,7 +56,7 @@ if __name__ == "__main__":
 
 
 # North-up, one pixel represents ten metres, including the terrain between the four visits.
-VIEW = [-3000, -4900, 16000, 10000]
+VIEW = [-4400, -5800, 17400, 11400]
 
 
 def overview(dem, cx, cz, step, extension, outline, patches):

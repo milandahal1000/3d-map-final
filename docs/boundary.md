@@ -1,12 +1,13 @@
-# Phase 3 coverage
+# Kathmandu and Ring Road coverage
 
-The Phase 3 playable area is the **33.983 km² intersection** of the Kathmandu municipal boundary and the area enclosed by the Ring Road on OpenStreetMap at 00:00 UTC on 1 April 2015. This includes the entire Phase 2 map. Patan is inside the road loop but outside the municipality. Boudha is in the municipality but beyond the loop. Both are outside this boundary. Phase 4 includes them as [separate heritage visits](valley.md).
+The continuous map covers **60.476 km²**. It includes the entire Kathmandu municipal polygon and the entire area enclosed by Ring Road on OpenStreetMap at 00:00 UTC on 1 April 2015. The older map covered their intersection. Patan lies inside the road loop and outside Kathmandu municipality. Boudha lies inside the municipality and beyond the loop. Both are now connected to the city. The [Bhaktapur visit](valley.md) remains separate.
 
 | Feature in [boundary.json](../data/processed/boundary.json) | Source and interpretation | Area |
 |---|---|---:|
 | `ring` | [Kathmandu Ring Road, relation 4659866 v3](https://www.openstreetmap.org/relation/4659866/history/3). The 68 H16 ways form the main circuit and a small traffic circle. Joining the two enclosed polygons gives a 27.384 km outer perimeter. | 42.839 km² |
 | `kmc` | [Kathmandu, relation 4583125 v4](https://www.openstreetmap.org/relation/4583125/history/4). Four outer ways form the level 8 administrative boundary. | 51.620 km² |
-| `coverage` | Intersection of these two polygons. About 20.69 km of the perimeter follows the road and 5.66 km follows the administrative boundary. | 33.983 km² |
+| `phase3` | Intersection of these two polygons. About 20.69 km of the perimeter follows the road and 5.66 km follows the administrative boundary. | 33.983 km² |
+| `coverage` | Union of Kathmandu and the Ring Road interior, counting shared land once. | 60.476 km² |
 
 [JICA’s 2011–12 road inventory, §2.3.1](https://openjicareport.jica.go.jp/pdf/12082459_06.pdf#page=3) identifies the Ring Road as H16. The [government’s earlier city profile, table 1](https://www.cen.org.np/public/uploads/doc/32-kathmandu-60bc337f475a1.pdf#page=3) lists 49.45 km² for the full municipality. The difference from the OSM polygon is unresolved. The model follows the dated OSM geometry throughout. Its outline is approximate and unsuitable for determining jurisdiction.
 

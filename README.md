@@ -1,10 +1,10 @@
 # Kathmandu 2071
 
-Explore Kathmandu at full scale on **1 April 2015**. Walk from Durbar Square to Asan, cross the bridge to Rani Pokhari or fly to the stupas at Swayambhunath and Boudhanath. The map covers 33.98 km² of the city and includes four heritage visits across the valley. There are now **18 landmarks, 13 street walks and 49,907 building footprints**. The app runs offline. Selecting a source link opens a browser.
+Explore Kathmandu at full scale on **1 April 2015**. Walk from Durbar Square to Asan, cross the bridge to Rani Pokhari or fly to the stupas at Swayambhunath and Boudhanath. The continuous **60.48 km²** map covers Kathmandu municipality and the area inside Ring Road, including Patan. With the separate Bhaktapur visit there are **69,494 distinct building footprints, 18 landmarks and 18 street walks**. The app runs offline. Selecting a source link opens a browser.
 
 ![Clockwise from top left, Krishna Mandir in Patan, Vatsala Durga in Bhaktapur, Boudhanath and Swayambhunath](docs/valley.jpg)
 
-[Walk the market streets](docs/markets.jpg) · [See Kathmandu in the rain](docs/monsoon.jpg) · [Compare the two rebuilt landmarks](docs/rebuilt.jpg) · [Explore Asan at night](docs/night.jpg) · [Try photo mode at Boudhanath](docs/photo-mode.jpg) · [View Kamal Pokhari](docs/districts.png) · [Rani Pokhari and its west bridge](docs/old-core.png) · [Compare Durbar Square before and after the earthquakes](docs/comparison.png)
+[Explore the expanded city](docs/city.jpg) · [Walk the market streets](docs/markets.jpg) · [See Kathmandu in the rain](docs/monsoon.jpg) · [Compare the two rebuilt landmarks](docs/rebuilt.jpg) · [Explore Asan at night](docs/night.jpg) · [Try photo mode at Boudhanath](docs/photo-mode.jpg) · [View Kamal Pokhari](docs/districts.png) · [Rani Pokhari and its west bridge](docs/old-core.png) · [Compare Durbar Square before and after the earthquakes](docs/comparison.png)
 
 ## Start the app
 
@@ -28,13 +28,23 @@ From the project root on this laptop, run `./build/linux/Kathmandu2071.x86_64`. 
 | Hide interface / fullscreen | H / F11 |
 | Close a panel / return to the square | Esc / Home |
 
-Press **M** for the map. Choose a landmark on the left to orbit it, or a walk on the right to start at street level in Ratna Park, Tundikhel, Indra Chowk, Asan or Thamel. The blue dot marks the camera. Use **G** at Rani Pokhari to stand on the bridge or at Sundhara to look down into the stepped courtyard. The 31-stop tour starts at the selected destination and ends at Boudhanath.
+Press **M** for the map. Choose a landmark on the left to orbit it, or a walk on the right to start at street level in Ratna Park, Tundikhel, Indra Chowk, Asan or Thamel. The blue dot marks the camera. Use **G** at Rani Pokhari to stand on the bridge or at Sundhara to look down into the stepped courtyard. The 36-stop tour starts at the selected destination and ends at Boudhanath.
 
-On the old city map, choose **Explore inside Ring Road**. Click land inside the outline for an aerial view, or select one of eight street walks in Chamati, Chabahil, Sinamangal, Kalimati, Swayambhu, Maharajgunj, Kamal Pokhari and New Baneshwor. Use **O** for an orbit. Choose **Old city and landmarks** on the city map to return to the detailed plan.
+On the old city map, choose **Kathmandu & Patan**. Click land inside the outline for an aerial view, or select one of 13 neighbourhood walks. Use **O** for an orbit. Choose **Old city and landmarks** to return to the detailed plan.
 
-Choose **Valley heritage** on either map. Select Patan Durbar Square, Bhaktapur Durbar Square, Swayambhunath Stupa or Boudhanath Stupa. Press **G** for a street view, **C** to compare dates or **I** for a dated photo and sources. The Swayambhu street walk on the Ring Road map is a separate stop.
+Choose **Valley heritage** on either map. Select Patan Durbar Square, Bhaktapur Durbar Square, Swayambhunath Stupa or Boudhanath Stupa. Press **G** for a street view, **C** to compare dates or **I** for a dated photo and sources. The Swayambhu street walk on the Kathmandu & Patan map is a separate stop.
 
 Use the language button for Nepali. Open **Settings** for the time of day, rain, graphics, labels and credits.
+
+### Phase 11 city coverage
+
+Press **M** and choose **Kathmandu & Patan**. The expanded district map adds five walks.
+
+- Choose **Tusal** and follow Boudha Main Road east. After about 470 m, take the pedestrian lane on the left to the stupa. You can now walk across the former edge of the Boudhanath visit.
+- At **Pashupatinath**, press **O** to see the two main roofs. Press **G** to return to the Bagmati footpath. Turn left to reach the bridge.
+- Explore **Pulchowk** near Patan, **Maitri Nagar** in the west and **Kot Devi** in the southeast. Press **I** for directions and historical map links.
+
+The map now joins the streets around Patan Durbar Square, Boudhanath and Swayambhunath to the city. Bhaktapur remains a separate 480 m square. The reconstruction uses only footprints from the April snapshot. Missing outlines remain gaps.
 
 ### Phase 10 market streets
 
@@ -90,7 +100,7 @@ Fast smooths edges before the map and text are drawn. For sharper thin details, 
 
 ## Historical limits
 
-The 2015 map has gaps. Empty areas may have contained buildings. The 2.97 km² old city has the most detail. The surrounding districts use simple blocks. Each [valley visit](docs/valley.md) covers a 480 m square with one detailed landmark. Outside the mapped areas you can fly over the terrain. Walking is limited to mapped areas. Most heights, façades and street details are estimates. Sixteen landmarks show reported damage through May 2015. Kal Bhairav and Sundhara retain their original appearance because their condition is unverified. Compare the model with the dated photographs in each site panel. See [accuracy notes](docs/ACCURACY_LOG.md), [map coverage](docs/boundary.md), [building data](docs/extension.md) and [sources](docs/SOURCES.md).
+The 2015 map has gaps. Empty areas may have contained buildings. The 2.97 km² old city has the most detail. Most surrounding districts use simple blocks. Nineteen structures use additional mapped storeys and roofs. A further 23 buildings have pyramidal roofs or domes based on map tags. Their colours, timber screens, supports and roof profiles are estimates. Each [valley visit](docs/valley.md) covers a 480 m square with one detailed landmark. Outside the mapped areas you can fly over the terrain. Walking is limited to mapped areas. Most heights, façades and street details are estimates. Sixteen landmarks show reported damage through May 2015. Kal Bhairav and Sundhara retain their original appearance because their condition is unverified. Compare the model with the dated photographs in each site panel. See [accuracy notes](docs/ACCURACY_LOG.md), [map coverage](docs/boundary.md), [building data](docs/extension.md) and [sources](docs/SOURCES.md).
 
 ## Run from source
 

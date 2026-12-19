@@ -6,7 +6,8 @@ import unittest
 import zlib
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
+from scipy.ndimage import label
 from shapely import LineString, Point, Polygon, STRtree
 
 from scripts import city_data, osm, valley
@@ -80,7 +81,16 @@ class TerrainTest(unittest.TestCase):
                 count += buildings
                 offset += length
             self.assertFalse(stream.read(1))
-        self.assertEqual(count, 44911 - len(self.city["valley"]["swayambhunath"]["buildings"]))
+        records = json.loads(city_data.OUTPUT.read_text())["buildings"]
+        detailed = {r["id"] for p in self.city["valley"].values() for r in p["buildings"]}
+        extra = {r["id"] for r in self.city["district_details"]}
+        self.assertEqual(len(extra), 28)
+        self.assertTrue(extra <= {r["id"] for r in records} and extra.isdisjoint(detailed))
+        detailed.update(extra)
+        streamed = [r for r in records if r["id"] not in detailed]
+        outlines = {Polygon(r["outer"], r["holes"]).normalize() for r in streamed}
+        self.assertEqual(len(streamed) - len(outlines), 31)
+        self.assertEqual(count, len(outlines))
 
     def test_district_walks(self):
         data = json.loads((OUTPUT.parent / "extension.json").read_text())
@@ -101,8 +111,12 @@ class TerrainTest(unittest.TestCase):
         self.assertTrue(blocked(left + 5, top + 5))
         self.assertTrue(blocked(1854, -735) and blocked(1767, -1038))
         self.assertFalse(blocked(0, 0))
+        # The estimated 28 m Bagmati channel used to spill onto the west bank here.
+        for x, z in [(4189, -658), (4186, -660), (4178, -631)]:
+            self.assertFalse(blocked(x, z))
+        self.assertTrue(blocked(4202, -656))
         stops = json.loads((MAP / "districts.json").read_text())
-        self.assertEqual(len({s["id"] for s in stops}), 8)
+        self.assertEqual(len({s["id"] for s in stops}), 13)
         for site in stops:
             name = site["id"]
             self.assertIn(site["osm_id"], ids)
@@ -117,6 +131,32 @@ class TerrainTest(unittest.TestCase):
             self.assertFalse(
                 buildings.query(LineString([(x, -z), (tx, -tz)]), predicate="intersects").size, name
             )
+
+    def test_city_connections(self):
+        # Check for disconnected districts at the resolution of the walking mask.
+        w, h = self.city["mask_size"]
+        left, top, width, depth = self.grid["region"]
+
+        def pixel(x, z):
+            return int((x - left) * w / width), int((z - top) * h / depth)
+
+        mask = Image.frombytes("1", (w, h), zlib.decompress((MAP / "blocked.bin").read_bytes()))
+        draw = ImageDraw.Draw(mask)
+        for layer in (self.osm, json.loads(city_data.OUTPUT.read_text())):
+            for b in layer["buildings"]:
+                draw.polygon([pixel(x, -n) for x, n in b["outer"]], 1)
+        regions, _ = label(~np.asarray(mask))
+
+        def component(spawn):
+            x, z = pixel(*spawn[:2])
+            return regions[z, x]
+
+        core = component(godot_table("main.gd", "SPAWNS")["kasthamandap"])
+        self.assertNotEqual(core, 0)
+        for stop in json.loads((MAP / "districts.json").read_text()):
+            self.assertEqual(component(stop["spawn"]), core, stop["id"])
+        for name in ("patan", "swayambhunath", "boudha"):
+            self.assertEqual(component(self.city["valley"][name]["spawn"]), core, name)
 
     def test_roofs_and_courtyards(self):
         source = {b["id"]: b for b in self.osm["buildings"]}
@@ -194,6 +234,9 @@ class TerrainTest(unittest.TestCase):
         sites = {s["id"]: s for s in json.loads((MAP / "landmarks.json").read_text())}
         patches = self.city["valley"]
         self.assertEqual(list(patches), list(valley.SITES))
+        patan = {r["id"] for r in patches["patan"]["buildings"]}
+        self.assertTrue({"way/120443289", "way/120443315", "way/326482604"} <= patan)
+        self.assertTrue({"way/328994791", "way/329823827"}.isdisjoint(patan))
         ids = {r["id"] for r in json.loads(city_data.OUTPUT.read_text())["buildings"]}
         for name, patch in patches.items():
             x, n, _, h, source = patch["pin"]
@@ -213,7 +256,7 @@ class TerrainTest(unittest.TestCase):
             self.assertTrue(outlines[source].contains(Point(x, n)))
             self.assertEqual({k for k, p in outlines.items() if p.intersects(sight)}, {source})
             self.assertTrue(all(p.distance(Point(u, -z)) > 1 for p in outlines.values()))
-            if name == "swayambhunath":
+            if name != "bhaktapur":
                 self.assertTrue(set(outlines) <= ids)
             else:
                 self.assertTrue(set(outlines).isdisjoint(ids))
@@ -226,7 +269,7 @@ class TerrainTest(unittest.TestCase):
             floor = self.y[np.ix_(abs(self.z + n) < 18, abs(self.x - x) < 18)]
             self.assertEqual(np.ptp(floor), 0)
         self.assertEqual(
-            len(ids | {r["id"] for p in patches.values() for r in p["buildings"]}) + len(self.shapes), 49907
+            len(ids | {r["id"] for p in patches.values() for r in p["buildings"]}) + len(self.shapes), 69525
         )
 
     def test_landmark_views_and_walk(self):

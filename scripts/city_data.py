@@ -16,8 +16,9 @@ from shapely import (
 from shapely.geometry import shape
 
 if __package__:
-    from . import osm
+    from . import building_parts, osm
 else:
+    import building_parts
     import osm
 
 RAW = osm.ROOT / "data/raw/city"
@@ -31,6 +32,16 @@ TILES = (
     (85.296, 27.725, 85.348, 27.744),
     (85.281, 27.682, 85.304, 27.69),
     (85.312, 27.671, 85.355, 27.69),
+    (85.284, 27.724, 85.297, 27.743),
+    (85.3335, 27.7438, 85.3465, 27.7515),
+    (85.3475, 27.7245, 85.362, 27.7365),
+    (85.362, 27.7245, 85.376, 27.7365),
+    (85.354, 27.673, 85.372, 27.691),
+    (85.344, 27.666, 85.355, 27.672),
+    (85.276, 27.677, 85.302, 27.691),
+    (85.301, 27.67, 85.313, 27.691),
+    (85.301, 27.656, 85.323, 27.672),
+    (85.323, 27.656, 85.341, 27.672),
 )
 ENDPOINTS = osm.ENDPOINTS + ("https://overpass.private.coffee/api/interpreter",)
 WIDTH = osm.WIDTH | {"trunk": 12, "trunk_link": 6, "primary_link": 6, "path": 2, "track": 3}
@@ -105,7 +116,9 @@ def polygons(data):
         if number in assigned or len(row["nodes"]) < 4 or row["nodes"][0] != row["nodes"][-1]:
             continue
         info = tags(row)
-        if not info or "building:part" in info:
+        # Several Patan outlines carry both tags. Keep the ground-level
+        # buildings but skip individual roof and column parts.
+        if not info or ("building:part" in info and info.get("building") != "yes"):
             continue
         region = Polygon(osm.vertices(row))
         yield f"way/{number}", info, region if region.is_valid else make_valid(region)
@@ -173,6 +186,17 @@ def project(data, boundary, *, detailed=False):
                 block = {k: record[k] for k in ("class", "levels", "height_m", "height_source")}
                 if detailed:
                     block.update(tags=info, seed=record["seed"])
+                elif key in building_parts.PARTS:
+                    building_parts.add_parts(record, data["way"])
+                    block.update({k: record[k] for k in ("base_m", "height_m", "height_source", "parts")})
+                elif info.get("roof:shape") in ("pyramidal", "dome") and footprint.equals(
+                    footprint.convex_hull
+                ):
+                    block["roof_shape"] = info["roof:shape"]
+                    if block["roof_shape"] == "pyramidal" and block["height_source"] == "fallback":
+                        # Scale small structures to the nearby 8 m examples with 32 m² plans.
+                        block["height_m"] = round(8 * (footprint.area / 32) ** 0.5, 2)
+                        block["levels"] = 1
                 result["buildings"].append({"id": segment_id(key, i)} | block | osm.polygon(footprint))
         elif any(
             k in info for k in ("natural", "waterway", "landuse", "leisure", "area", "amenity", "surface")
