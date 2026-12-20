@@ -33,7 +33,8 @@ const SPAWNS = {
 	"thamel": [490.29, -1154.43, 2.8]
 }
 var stops = SPAWNS.duplicate()
-var walker = CharacterBody3D.new()
+var walker = preload("res://walker.gd").new()
+var free_cursor := false
 var hud = Hud.new()
 var photo = preload("res://photo.gd").new()
 var smoothing = ColorRect.new()
@@ -120,14 +121,8 @@ func _ready():
 			city.pins[item.id] = Vector3(x, city.height_at(x, z), z)
 	stops.merge(city.entries)
 	city.districts.stream(camera.position)
-	var collision = CollisionShape3D.new()
-	collision.shape = CapsuleShape3D.new()
-	collision.shape.radius = .32
-	collision.shape.height = 1.79
-	collision.position.y = .905
-	walker.add_child(collision)
-	walker.floor_snap_length = .32
-	walker.floor_constant_speed = true
+	get_window().focus_exited.connect(sync_mouse.bind(false))
+	get_window().focus_entered.connect(sync_mouse)
 	add_child(walker)
 	# Smooth the scene before drawing text, map markers and controls.
 	smoothing.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -251,18 +246,30 @@ func home():
 	switch_mode("fly")
 
 
+func map_position():
+	return walker.position if mode == "walk" else camera.position
+
+
+func sync_mouse(focused := true):
+	var capture = (
+		focused and get_window().has_focus() and mode == "walk" and not free_cursor
+		and not hud.page and is_processing_unhandled_input()
+	)
+	dragging = false
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if capture else Input.MOUSE_MODE_VISIBLE
+
+
 func switch_mode(next):
 	dragging = false
 	hud.close()
+	walker.hide()
 	if next == "walk":
+		free_cursor = false
 		var p = stops[selected]
 		if selected == "kasthamandap" and city.rebuilt:
 			# View the new galleries clear of the street pole.
 			p = [-51, 5, 8]
-		walker.position = Vector3(p[0], city.height_at(p[0], p[1]) + .02, p[1])
-		walker.velocity = Vector3.ZERO
-		camera.position = walker.position + Vector3.UP * 1.65
-		city.districts.stream(walker.position)
+		city.districts.stream(Vector3(p[0], 0, p[1]))
 		var target = city.location(selected) + Vector3.UP * p[2]
 		if selected == "dharahara" and city.rebuilt:
 			target.y = city.tower.y + 39.
@@ -270,7 +277,7 @@ func switch_mode(next):
 			target = Vector3(54, 5, -65)
 		if selected == "gaddi_baithak":
 			target = Vector3(25, 6, -6)
-		camera.look_at(target)
+		walker.place(p[0], p[1], city, camera, target)
 	if next == "orbit" or next == "tour":
 		var h = city.landmarks[selected][3] if selected in city.landmarks else 10.
 		radius = clampf(h * 1.94, 28., 122.)
@@ -406,8 +413,7 @@ func set_period(value):
 		offset.y = 0.
 		var direction = offset.normalized() if offset else Vector3.LEFT
 		var edge = city.tower + direction * (city.PODIUM_RADIUS + .5)
-		walker.position = Vector3(edge.x, city.height_at(edge.x, edge.z) + .02, edge.z)
-		camera.position = walker.position + Vector3.UP * 1.65
+		walker.place(edge.x, edge.z, city, camera)
 		if photo.active:
 			photo.saved_view.origin = camera.position
 	hud.refresh()
@@ -467,6 +473,13 @@ func _unhandled_input(event):
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
+			KEY_ALT:
+				if mode == "walk" and not hud.page:
+					free_cursor = not free_cursor
+					hud.refresh()
+			KEY_SPACE:
+				if mode == "walk" and not hud.page:
+					walker.jump()
 			KEY_P:
 				photo.open()
 			KEY_ESCAPE:
@@ -513,8 +526,13 @@ func _unhandled_input(event):
 				)
 	if photo.active or hud.page in ["map", "settings", "graphics", "credits", "split"]:
 		return
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		turn(event.screen_relative * .004)
+		return
 	if event is InputEventMouseButton:
 		if event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+			if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+				return
 			if event.pressed:
 				pressed_at = event.position
 			elif (
@@ -526,12 +544,15 @@ func _unhandled_input(event):
 				else:
 					water.click(camera, event.position, rain)
 			dragging = event.pressed
-		elif event.pressed:
+		elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 			var factor = 1.18 if event.button_index == MOUSE_BUTTON_WHEEL_UP else .848
 			if mode == "orbit":
 				radius = clampf(radius / factor, 8., 300.)
 			elif mode == "fly":
 				speed = clampf(speed * factor, 2., 95.)
+			elif mode == "walk":
+				walker.first_person = event.button_index == MOUSE_BUTTON_WHEEL_UP
+				walker.follow(camera)
 	if event is InputEventMouseMotion and dragging and event.button_mask:
 		turn(event.relative * .004)
 
@@ -597,14 +618,8 @@ func _physics_process(delta):
 	else:
 		move.y = 0.
 		var vel = move.rotated(Vector3.UP, camera.rotation.y).normalized() * (5. if boost else 2.)
-		walker.velocity = Vector3(vel.x, -3., vel.z)
-		var old = walker.position
-		walker.move_and_slide()
-		var point = Vector2(walker.position.x, walker.position.z)
-		if city.blocked(point):
-			walker.position = old
-		camera.position = walker.position + Vector3.UP * 1.65
-	city.districts.stream(camera.position)
+		walker.move(vel, camera, city, delta)
+	city.districts.stream(map_position())
 
 
 func capture():

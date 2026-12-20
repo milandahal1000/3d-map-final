@@ -132,7 +132,7 @@ func close():
 func panel(key):
 	page = key if page != key else ""
 	if page == "map":
-		var pos = game.camera.position
+		var pos = game.map_position()
 		var here = Vector2(pos.x, pos.z)
 		sheet_id = "core" if game.city.bounds.has_point(here) else "region"
 		if (
@@ -160,6 +160,7 @@ func description():
 func refresh():
 	if not game:
 		return
+	game.sync_mouse()
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
@@ -297,8 +298,12 @@ func refresh():
 		)
 		if game.mode == "walk":
 			hint = lang(
-				"WASD  walk      ·      Shift  run      ·      Drag  look",
-				"WASD  हिँड्नुहोस्     ·     Shift  दौड     ·     माउस  दृश्य"
+				"WASD  walk   ·   Shift  run   ·   Space  jump   ·   " + (
+					"Drag  look   ·   Alt  lock mouse" if game.free_cursor else "Mouse  look   ·   Alt  cursor"
+				),
+				"WASD  हिँड्नुहोस्   ·   Shift  दौड   ·   Space  उफ्रनुहोस्   ·   " + (
+					"Alt  कर्सर लुकाउनुहोस्" if game.free_cursor else "Alt  कर्सर देखाउनुहोस्"
+				)
 			)
 		if game.mode == "orbit":
 			hint = lang(
@@ -441,7 +446,7 @@ func full_map():
 			var tag = button(base, x, pt.y - 37, length, 27, caption, game.visit.bind(key), false, INK)
 			tag.add_theme_font_size_override("font_size", 14)
 			tag.mouse_entered.connect(highlight.bind(key))
-	var here = map_uv(game.camera.position, bounds)
+	var here = map_uv(game.map_position(), bounds)
 	if Rect2(Vector2.ZERO, Vector2.ONE).has_point(here):
 		here = origin + here * dim
 		var dot = rect(base, here.x - 5, here.y - 5, 10, 10, Color("218fe0"), 5, Color.WHITE)
@@ -903,7 +908,7 @@ func _draw():
 			draw_circle(p + Vector2(0, 12), 2.5, GOLD)
 	var center = Vector2(104, size.y - 119)
 	draw_circle(center, 81., PANEL, true, -1., true)
-	var pos = game.camera.position
+	var pos = game.map_position()
 	var wide = not game.city.bounds.grow(-157).has_point(Vector2(pos.x, pos.z))
 	var bounds = game.city.districts.bounds if wide else game.city.bounds
 	var sheet = REGION if wide else PLAN

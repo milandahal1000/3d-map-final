@@ -26,13 +26,93 @@ func click(pos):
 		root.push_input(e, true)
 
 
+func wheel(button):
+	var event = InputEventMouseButton.new()
+	event.position = root.get_visible_rect().size * .5
+	event.button_index = button
+	event.pressed = true
+	root.push_input(event, true)
+
+
+func aim_walk(game, target):
+	var offset = game.walker.position - target
+	game.camera.rotation.y = atan2(offset.x, offset.z)
+
+
+func check_walker(game):
+	var body = game.walker
+	game.home()
+	check(not body.is_visible_in_tree(), "no walker in flight")
+	game.switch_mode("walk")
+	for tick in 5:
+		await physics_frame
+	check(body.avatar.is_visible_in_tree(), "walk starts in third person")
+	check(body.position.distance_to(game.camera.position) > 3., "camera follows behind walker")
+	key(KEY_ALT, true)
+	key(KEY_ALT, false)
+	check(game.free_cursor, "Alt releases cursor without holding")
+	game.hud.panel("map")
+	key(KEY_SPACE, true)
+	key(KEY_SPACE, false)
+	game.hud.close()
+	check(game.free_cursor and body.velocity.y <= 0., "map preserves cursor choice and ignores jump")
+	key(KEY_ALT, true)
+	key(KEY_ALT, false)
+	check(not game.free_cursor, "Alt returns to mouse look")
+	var start = body.position
+	aim_walk(game, Vector3(-36, start.y, -19))
+	key(KEY_W, true)
+	key(KEY_SPACE, true)
+	for tick in 16:
+		await physics_frame
+	check(not body.is_on_floor() and body.position.y > start.y + .55, "Space lifts walker")
+	check(body.position.x > start.x + .35, "can move in air")
+	check((-body.avatar.basis.z).dot(-game.camera.basis.z) > .9, "avatar faces travel")
+	key(KEY_SPACE, false)
+	key(KEY_SPACE, true)
+	for tick in 30:
+		await physics_frame
+	check(body.is_on_floor(), "no mid-air jump")
+	for tick in 12:
+		await physics_frame
+	check(body.is_on_floor(), "holding Space does not repeat jump")
+	key(KEY_W, false)
+	key(KEY_SPACE, false)
+	wheel(MOUSE_BUTTON_WHEEL_UP)
+	check(not body.avatar.visible and body.first_person, "scroll in to eye level")
+	wheel(MOUSE_BUTTON_WHEEL_DOWN)
+	check(body.avatar.visible and not body.first_person, "scroll out to follow")
+	for id in game.stops:
+		game.selected = id
+		game.switch_mode("walk")
+		for tick in 5:
+			await physics_frame
+		check(body.avatar.is_visible_in_tree() and body.arm > 3., id + " clear follow view")
+	game.visit("rani_pokhari")
+	game.switch_mode("walk")
+	for tick in 5:
+		await physics_frame
+	aim_walk(game, body.position + Vector3.BACK)
+	key(KEY_W, true)
+	key(KEY_SHIFT, true)
+	key(KEY_SPACE, true)
+	key(KEY_SPACE, false)
+	for tick in 45:
+		await physics_frame
+	key(KEY_W, false)
+	key(KEY_SHIFT, false)
+	check(body.is_on_floor(), "jump lands against bridge edge")
+	check(not game.city.blocked(Vector2(body.position.x, body.position.z)), "jump stays on bridge")
+	game.home()
+
+
 func walk_route(game, stops):
 	key(KEY_SHIFT, true)
 	key(KEY_W, true)
 	for stop in stops:
 		var target = Vector2(stop[0], stop[1])
 		var start = Vector2(game.walker.position.x, game.walker.position.z)
-		game.camera.look_at(Vector3(target.x, game.camera.position.y, target.y))
+		aim_walk(game, Vector3(target.x, 0, target.y))
 		for tick in ceili(start.distance_to(target) * 13) + 20:
 			await physics_frame
 			if Vector2(game.walker.position.x, game.walker.position.z).distance_to(target) < .25:
@@ -107,7 +187,7 @@ func check_market_walk(game):
 	# Approach the first Thamel bike broadside, then walk past the rickshaw down the open lane.
 	var approach = bikes[0].position + bikes[0].basis.x * 3.
 	await walk_route(game, [[approach.x, approach.z]])
-	game.camera.look_at(bikes[0].position + Vector3.UP * 1.65)
+	aim_walk(game, bikes[0].position)
 	key(KEY_W, true)
 	for tick in 110:
 		await physics_frame
@@ -256,6 +336,7 @@ func check_rebuilt(game, mid):
 	check(city.after and not city.blocked(footprint), "return to damaged 2015 map and paths")
 	game.visit("dharahara")
 	game.switch_mode("walk")
+	wheel(MOUSE_BUTTON_WHEEL_UP)
 	game.walker.position = city.tower
 	game.camera.position = city.tower + Vector3.UP * 1.65
 	game.photo.open()
@@ -264,6 +345,7 @@ func check_rebuilt(game, mid):
 	var walker = game.walker.position
 	check(not city.blocked(Vector2(walker.x, walker.z)), "walker clears new podium")
 	check(game.camera.position == walker + Vector3.UP * 1.65, "photo restores safe walking position")
+	wheel(MOUSE_BUTTON_WHEEL_DOWN)
 	game.home()
 
 
@@ -409,6 +491,7 @@ func run():
 		check(edge.has_point(point), "minimap stays within its atlas tile")
 	check_graphics(game)
 	check_lighting(game)
+	await check_walker(game)
 	check_water(game)
 	await check_photo(game)
 	for pair in game.city.models.values():
@@ -456,6 +539,10 @@ func run():
 		await physics_frame
 	key(KEY_W, false)
 	check(absf(game.walker.position.z + 1399.18) < .3, "district wall collision")
+	game.camera.rotation.y += PI
+	await physics_frame
+	await physics_frame
+	check(game.walker.arm < 1., "wall behind the walker pulls camera in")
 	game.hud.panel("map")
 	check(game.hud.sheet_id == "region", "district map opens outside old city")
 	click(top_left + Vector2(533, (game.hud.size.y - 189) * .5 - 12))
@@ -480,6 +567,7 @@ func run():
 	key(KEY_ESCAPE, true)
 	key(KEY_ESCAPE, false)
 	check(game.hud.page == "", "dismiss map")
+	wheel(MOUSE_BUTTON_WHEEL_UP)
 	for id in game.stops:
 		game.visit(id, true)
 		check(game.hud.page == "info", id + " panel")
@@ -514,6 +602,7 @@ func run():
 		check(game.camera.transform == viewpoint, id + " view preserved")
 		game.compare()
 		check(pair[0].visible, id + " restore")
+	wheel(MOUSE_BUTTON_WHEEL_DOWN)
 	# Cross the old edge of the Boudha visit on a continuous street from Tusal.
 	game.visit("tusal")
 	await walk_route(game, [
@@ -530,14 +619,14 @@ func run():
 	check(game.mode == "walk", "G shortcut")
 	var from = game.walker.position
 	var target = Vector3(-36, from.y, -19)
-	game.camera.look_at(target + Vector3.UP * 1.65)
+	aim_walk(game, target)
 	key(KEY_W, true)
 	key(KEY_SHIFT, true)
 	for tick in 199:
 		await physics_frame
 	var delta = game.walker.position.distance_to(target)
 	check(delta < .45, "Yogbir Singh Marg walk, miss distance " + str(delta))
-	game.camera.look_at(game.city.pins.maju_dega + Vector3.UP * 1.65)
+	aim_walk(game, game.city.pins.maju_dega)
 	for tick in 265:
 		await physics_frame
 	key(KEY_W, false)

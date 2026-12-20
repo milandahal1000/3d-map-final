@@ -40,7 +40,10 @@ From the project root on this laptop, run `./build/linux/Kathmandu2071.x86_64`. 
 |---|---|
 | Fly / walk / orbit / tour | F / G / O / T |
 | Move / move faster | WASD / hold Shift |
-| Look around | Drag with either mouse button or use arrow keys |
+| Jump in Walk mode | Space |
+| Look around | Move the mouse in Walk mode. With the cursor visible, drag with either button. Arrow keys also turn the view. |
+| Show or hide the cursor while walking | Tap Alt |
+| Switch between first person and the follow camera | Scroll up for first person, down to see the character |
 | Fly down / up / change speed | Q / E / mouse wheel |
 | Orbit around a site / zoom | Drag or A and D / wheel or W and S |
 | Choose a site | Click a model or label, open the map with M, or use [ and ] |
@@ -53,7 +56,7 @@ From the project root on this laptop, run `./build/linux/Kathmandu2071.x86_64`. 
 | Hide interface / fullscreen | H / F11 |
 | Close a panel / return to the square | Esc / Home |
 
-Press **M** for the map. Choose a landmark on the left to orbit it, or a walk on the right to start at street level in Ratna Park, Tundikhel, Indra Chowk, Asan or Thamel. The blue dot marks the camera. Use **G** at Rani Pokhari to stand on the bridge or at Sundhara to look down into the stepped courtyard. The 36-stop tour starts at the selected destination and ends at Boudhanath.
+Press **M** for the map. Choose a landmark on the left to orbit it, or a walk on the right to start at street level in Ratna Park, Tundikhel, Indra Chowk, Asan or Thamel. The blue dot follows the character in Walk mode and the camera in other modes. Use **G** at Rani Pokhari to stand on the bridge or at Sundhara to look down into the stepped courtyard. The 36-stop tour starts at the selected destination and ends at Boudhanath.
 
 On the old city map, choose **Kathmandu & Patan**. Click land inside the outline for an aerial view, or select one of 13 neighbourhood walks. Use **O** for an orbit. Choose **Old city and landmarks** to return to the detailed plan.
 
@@ -61,9 +64,15 @@ Choose **Valley heritage** on either map. Select Patan Durbar Square, Bhaktapur 
 
 Use the language button for Nepali. Open **Settings** for the time of day, rain, graphics, labels and credits.
 
+### Phase 13 walking and jumping
+
+Press **G** to walk with a backpacker. The camera follows behind and moves closer near walls. Use **WASD** to move relative to the view. Hold **Shift** to run. Tap **Space** to jump from the ground, including while running. Land before jumping again.
+
+The cursor disappears when you enter Walk mode. Move the mouse to look around without hitting the screen edge. Tap **Alt** to show the cursor and click a landmark, water or a menu. Tap **Alt** again to resume mouse look. Opening the map or photo mode also releases the cursor.
+
 ### Phase 12 parks, stone and water
 
-- Open **M** and choose **Rani Pokhari**. Look for the dome and arches in the water, then press **G** and turn sideways on the bridge. Click the water beyond the railing to send out a ripple. Nearby clicks make waves that cross each other.
+- Open **M** and choose **Rani Pokhari**. Look for the dome and arches in the water, then press **G** and turn sideways on the bridge. Tap **Alt** and click the water beyond the railing to send out a ripple. Nearby clicks make waves that cross each other.
 - Walk through **Ratna Park** for branching trees, wind in the leaves and grass along the paths. **Tundikhel** has a wider view of the grass moving in patches.
 - At **Pashupatinath**, follow the Bagmati footpath to see the stones on the bank. Raise **Rain** in **Settings** to see a wider, faster current. For a calmer reflection, visit **Kamal Pokhari**.
 - Look closely at the joints between stones at **Sundhara**. The shallow water around the inner paving reflects the walls. Clicking the basin selects the landmark.
@@ -139,6 +148,10 @@ The old city has the most detail. Most surrounding districts use simple blocks. 
 Sixteen landmarks show reported damage through May 2015. Kal Bhairav and Sundhara retain their original appearance because their condition is unverified. Compare the model with the dated photographs in each site panel. See the [accuracy notes](docs/ACCURACY_LOG.md) and [sources](docs/SOURCES.md).
 
 ## Screenshots
+
+### Walk mode
+
+![The backpacker walking, running and jumping on the Kathmandu map.](docs/walk.jpg)
 
 ### City streets and landmarks
 

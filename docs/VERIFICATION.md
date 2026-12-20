@@ -1,5 +1,22 @@
 # Desktop verification
 
+## Phase 13 character and Walk controls
+
+- All 30 Python tests passed. A clean Godot 4.8 import passed the scene checks. Each of the 36 stops showed the character with at least 3 m of camera clearance and retained the 1.65 m first-person view. The Swayambhunath start moved 3 m toward the stupa to clear the wall behind the character.
+- The movement tests covered steering during a jump, landing at the Rani Pokhari bridge edge, holding Space, trying to jump again in midair and turning next to a wall. The existing walking routes, landmark selection and water clicks also passed.
+- On an isolated Linux X11 display, keyboard and mouse events verified capture with G, mouse look, dragging, jumping with Space and both Alt states. The map, photo mode and window focus changes released and restored the cursor. Switching to Fly released it and hid the character.
+- Both ZIPs passed integrity and SHA-256 checks. The extracted Linux player rendered Kasthamandap and Swayambhunath. Under Wine, the Windows ZIP rendered the Nepali bridge walk and the standalone EXE rendered Thamel. Wine logged an SDR white level warning. Native Windows input remains untested.
+
+The following Linux measurements used the follow camera on Medium at 08:30 with Intel Iris Xe and a 1920 × 1043 viewport. Each sample covers 1.8 seconds after 20 warm-up frames at the start of the walk.
+
+| Walk | Average FPS |
+|---|---:|
+| Kasthamandap | 71.5 |
+| Ratna Park | 49.0 |
+| Thamel | 57.5 |
+| Rani Pokhari | 45.6 |
+| Swayambhunath | 40.4 |
+
 ## Phase 12 parks, stone and water
 
 The 36 morning stops on Medium had a median of **64.5 FPS** on Linux with Intel Iris Xe. The slowest average was 41.3 FPS at Swayambhunath. Godot 4.8 reported a 1920 × 1043 viewport for the 1920 × 1080 window request. Each measurement covers 1.8 seconds after 20 warm-up frames. Travel and loading are excluded. The scene loaded in 9.38 seconds. The highest counts were 596 draws, 2,682,596 primitives and 586 MiB of texture memory.
