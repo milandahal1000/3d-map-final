@@ -9,7 +9,7 @@ const GROUND = preload("res://ground.gdshader")
 const BRICK = ["a65940", "b66647", "964c39", "b97457", "975842", "b06a50"]
 const RCC = ["dfbe94", "cfa898", "ded1b4", "a9b5ac", "c7bb9d", "bea392", "d5987e", "cfb985", "9aafb1"]
 const WOOD = Color("4d3026")
-const ROOF = Color("994832")
+const ROOF = ["994832", "ae563d", "89513f", "b96445", "934333", "995945", "864333", "aa5136"]
 const HIDE_FROM_MIRROR = 2
 const RANI = "way/21565774"
 const PODIUM_RADIUS = 13.5
@@ -110,9 +110,8 @@ func _ready():
 	)
 	count = districts.building_count
 	terrain()
-	var masonry = ShaderMaterial.new()
-	masonry.shader = preload("res://masonry.gdshader")
-	masonry.set_shader_parameter("relief", preload("res://map/relief.png"))
+	var finishes = {"lm_stone": 0, "lm_tile": 1, "lm_brick": 2, "lm_lime": 3}
+	var masonry = {}
 	var replaced = {"way/194744621": true}
 	for key in landmarks:
 		var p = landmarks[key]
@@ -144,15 +143,27 @@ func _ready():
 				model.add_child(body)
 				for mesh in model.find_children("*", "MeshInstance3D", true, false):
 					mesh.visibility_range_end = districts.VIEW_DISTANCE
-					var finish = mesh.get_active_material(0).resource_name
-					if finish == "lm_stone":
-						mesh.material_override = masonry
-					elif key == "sundhara" and finish == "lm_lime":
+					var source = mesh.get_active_material(0)
+					var finish = source.resource_name
+					if key == "sundhara" and finish == "lm_lime":
 						# The model's shallow pool surrounds the slightly raised inner paving.
 						basin = pins.sundhara + Vector3.DOWN * 4.45
 						mesh.material_override = ground
 						mesh.set_instance_shader_parameter("wave_scale", .16)
 						mesh.layers = HIDE_FROM_MIRROR
+					elif finish in finishes:
+						# All landmark variants embed the same grain for each finish.
+						if not masonry.has(finish):
+							var mat = ShaderMaterial.new()
+							mat.shader = preload("res://masonry.gdshader")
+							mat.set_shader_parameter("finish", finishes[finish])
+							if finish == "lm_stone":
+								mat.set_shader_parameter("relief", preload("res://map/relief.png"))
+							else:
+								mat.set_shader_parameter("grain", source.albedo_texture)
+							masonry[finish] = mat
+						mesh.material_override = masonry[finish]
+						mesh.set_instance_shader_parameter("tile_seed", (key.hash() % 255) / 255.)
 					var shape = CollisionShape3D.new()
 					shape.shape = mesh.mesh.create_trimesh_shape()
 					shape.transform = model.global_transform.affine_inverse() * mesh.global_transform
@@ -416,14 +427,14 @@ func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: Color, kind := 
 	vertex(a, Vector2.ZERO)
 
 
-func box(center: Vector3, half: Vector3, color: Color):
+func box(center: Vector3, half: Vector3, color: Color, kind := 0):
 	var lo = center - half
 	var hi = center + half
 	var r = [lo, Vector3(hi.x, lo.y, lo.z), Vector3(hi.x, lo.y, hi.z), Vector3(lo.x, lo.y, hi.z)]
 	var rise = Vector3.UP * 2. * half.y
 	for i in 4:
-		quad(r[i], r[i] + rise, r[i - 1] + rise, r[i - 1], color)
-	quad(r[0] + rise, r[1] + rise, r[2] + rise, r[3] + rise, color)
+		quad(r[i], r[i] + rise, r[i - 1] + rise, r[i - 1], color, kind)
+	quad(r[0] + rise, r[1] + rise, r[2] + rise, r[3] + rise, color, kind)
 
 
 func select_block(pivot):
@@ -569,6 +580,8 @@ func building(b: Dictionary, replaced: bool):
 	if roof != "":
 		base = h * (.22 if roof == "dome" else .64)
 		tint = Color("d3c7ae") if roof == "dome" else Color("a78262")
+	# The opaque facade shader uses vertex alpha to match the roof and wall palettes.
+	tint.a = (1 + b.id.hash() % 254) / 255.
 	var pitched = simple and wood and not palace and h >= 2.5 and rings.size() == 1 and rings[0].size() <= 7
 	var top = low + base
 	if pitched:
@@ -576,6 +589,7 @@ func building(b: Dictionary, replaced: bool):
 	var skirt = Vector3.UP * (low - .48)
 	var ridge = Vector3.UP * top
 	var closing = Vector3.UP * (low + h + 2.)
+	var axis = Vector3.ZERO
 	for r in rings:
 		for i in r.size():
 			var a = r[i]
@@ -583,8 +597,10 @@ func building(b: Dictionary, replaced: bool):
 			wall_faces.append_array([a + skirt, a + closing, d + closing, d + closing, d + skirt, a + skirt])
 			if replaced:
 				continue
+			if r == rings[0] and a.distance_squared_to(d) > axis.length_squared():
+				axis = d - a
 			if base < 2.5 or roof != "":
-				quad(a + skirt, a + ridge, d + ridge, d + skirt, tint.darkened(.14))
+				quad(a + skirt, a + ridge, d + ridge, d + skirt, tint.darkened(.14), -6)
 				continue
 			var wall_type = style
 			if r == rings[0] and b.party_wall_edges.has(float(i)):
@@ -612,7 +628,7 @@ func building(b: Dictionary, replaced: bool):
 			)
 	if replaced:
 		if b.id == "way/194744621":
-			preload("res://clock_tower.gd").build(self, pivot + Vector3.UP * low)
+			preload("res://clock_tower.gd").build(self, pivot + Vector3.UP * low, tint.a)
 		return
 	if b.id in Markets.FRONTS:
 		Markets.storefronts(self, rings[0], Markets.FRONTS[b.id])
@@ -628,9 +644,10 @@ func building(b: Dictionary, replaced: bool):
 		upper_part({
 			"center": [pivot.x, -pivot.z], "profile": profile, "outer": b.outer, "faces": b.roof_faces,
 			"color": "f1e9d8" if dome else "775647"
-		}, low, dome)
+		}, low, tint.a, dome)
 		return
-	var roof_color = ROOF.lightened((seed_id % 8) * .032) if wood else tint.darkened(.19)
+	var roof_color = Color(ROOF[seed_id % ROOF.size()]) if wood else tint.darkened(.19)
+	roof_color.a = tint.a
 	var cap = ridge
 	if pitched:
 		var tiers = 2 if temple else 1
@@ -663,33 +680,41 @@ func building(b: Dictionary, replaced: bool):
 		for i in flat.size():
 			flat[i] = pivot + (flat[i] - pivot) * .17
 	batch.set_color(roof_color)
-	batch.set_uv2(Vector2.ZERO)
+	batch.set_uv2(Vector2(-5 if wood else -4, 0))
 	batch.set_normal(Vector3.UP)
+	# Align every triangle and courtyard edge to the same metre grid.
+	axis = axis.normalized()
+	var across = axis.cross(Vector3.UP)
 	for i in range(0, b.roof_faces.size(), 3):
 		for k in [2, 1, 0]:
-			vertex(flat[b.roof_faces[i + k]] + cap, Vector2.ZERO)
+			var point = flat[b.roof_faces[i + k]]
+			var delta = point - flat[0]
+			vertex(point + cap, Vector2(delta.dot(axis), delta.dot(across)))
 	for part in b.get("parts", []):
-		upper_part(part, low)
+		upper_part(part, low, tint.a)
 	if simple and not wood and seed_id % 3 == 0 and b["class"] == "rcc_modern" and h > 5.:
 		box(pivot + ridge + Vector3.UP * .6, Vector3(.66, .6, .66), Color("393937"))
 
 
 # Mapped upper parts share their plinth's elevation and exterior collision.
-func upper_part(part, low, dome := false):
+func upper_part(part, low, tile_seed, dome := false):
 	var center = Vector3(part.center[0], low, -part.center[1])
 	var color = Color(part.color)
+	color.a = tile_seed
 	var ring = PackedVector3Array()
 	for point in part.outer:
 		ring.append(Vector3(point[0], low, -point[1]) - center)
 	# Corner walls can be concave. Use the same triangulation as the footprint roofs.
 	batch.set_color(color)
-	batch.set_uv2(Vector2.ZERO)
+	var finish = -5 if part.profile[-1][1] < part.profile[-2][1] else -4
 	for side in [0, -1]:
 		var level = part.profile[side]
+		batch.set_uv2(Vector2.ZERO if side == 0 else Vector2(-6 if dome else finish, 0))
 		batch.set_normal(Vector3.DOWN if side == 0 else Vector3.UP)
 		for i in part.faces.size():
 			var index = part.faces[i if side == 0 else -i - 1]
-			vertex(center + ring[index] * level[1] + Vector3.UP * level[0], Vector2.ZERO)
+			var offset = ring[index] * level[1]
+			vertex(center + offset + Vector3.UP * level[0], Vector2(offset.x, offset.z))
 	for i in ring.size() - 1:
 		var a = ring[i]
 		var d = ring[i + 1]
@@ -705,7 +730,7 @@ func upper_part(part, low, dome := false):
 				var previous = part.profile[j - 1]
 				var rise = level[0] - previous[0]
 				if dome:
-					quad(prev_a, u, v, prev_d, color)
+					quad(prev_a, u, v, prev_d, color, -6)
 				elif level[1] < previous[1]:
 					quad(prev_a, u, v, prev_d, color, -3, width)
 					# Timber fascia beneath the eaves. Keep the mapped roof's outer edge.

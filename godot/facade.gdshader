@@ -1,35 +1,50 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://tiles.gdshaderinc"
 uniform float electricity = 0.;
 uniform float monsoon = 0.;
 uniform sampler2D streetlights : filter_linear_mipmap, repeat_disable;
 uniform sampler2D shop_signs : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 core;
 varying vec3 world;
-void vertex(){world=VERTEX;}
-float hash(vec2 p){
-    vec3 f=fract(vec3(p.xyx)*.1031);
-    f+=dot(f,f.yzx+33.33);
-    return fract((f.x+f.y)*f.z);
+varying vec2 roof_uv;
+void vertex(){
+    world=VERTEX;
+    roof_uv=UV;
+    if (UV2.x==5. || UV2.x==-3.) {
+        // Project onto the slope so courses stay parallel on tapered tiers.
+        vec3 across=normalize(cross(NORMAL,vec3(0.,1.,0.)));
+        roof_uv=vec2(dot(VERTEX,across),dot(VERTEX,cross(across,NORMAL)));
+    }
 }
 void fragment(){
     float kind=round(UV2.x);
+    bool clay_roof=kind==5. || kind==-5. || kind==-3.;
     float d=length(VERTEX);
     vec3 c=COLOR.rgb;
     float fine=1.-smoothstep(23.,82.,d);
     float grit=hash(floor(vec2(world.x+world.z,world.y-world.z)*50.))-.5;
-    if(kind==-3.) {
-        // Folded roof seams and narrow metal edging on the mapped tiers.
-        float rib=abs(fract(UV.x*3.)-.5);
-        float edge=1.-smoothstep(.018,.045,UV.y);
-        c=mix(c,vec3(.29,.131,.072),.20)*(.76+.18*UV.y);
-        c*=1.+fine*(.16*step(.44,rib)-.10*step(.87,fract(UV.y*14.)));
-        c=mix(c,vec3(.81,.50,.17),edge);
+    // Opaque building vertices store a stable palette seed in the spare alpha channel.
+    if(kind==-6.) {
+        c*=tile_tint(vec2(world.x+world.z,world.y)*1.6,COLOR.a,0.,.31);
+    } else if(kind==-4.) {
+        vec2 slab=UV*1.6;
+        vec2 edge=abs(fract(slab)-.5);
+        c*=tile_tint(slab,COLOR.a,0.,.83);
+        c*=1.-.13*tile_detail(slab)*smoothstep(.45,.5,max(edge.x,edge.y));
+    } else if(clay_roof) {
+        vec2 tile=roof_uv*vec2(6.,3.6);
+        float detail=tile_detail(tile);
+        if(kind==-3.) c=mix(c,vec3(.29,.131,.072),.20)*(.76+.18*UV.y);
+        c*=tile_tint(tile,COLOR.a,1.,1.);
+        c*=1.+detail*(.10*sin(tile.x*6.283)-.24*pow(fract(tile.y),6.));
+        if(kind==-3.) c=mix(c,vec3(.81,.50,.17),1.-smoothstep(.018,.045,UV.y));
     } else if(kind==-2.) {
         vec2 block=UV*vec2(1.7,4.);
         block.x+=.5*mod(floor(block.y),2.);
         c=mix(c,vec3(.40,.21,.13),.48);
-        c*=.85+fine*(.11*(hash(floor(block))-.5)-.19*step(.90,max(fract(block.x),fract(block.y))));
+        c*=tile_tint(block,COLOR.a,1.,.68);
+        c*=.85-.19*tile_detail(block)*step(.90,max(fract(block.x),fract(block.y)));
     } else if(kind==-1.) {
         // Estimated timber bays and lattice screens. No historical inscriptions.
         vec2 p=abs(fract(UV)-.5);
@@ -54,9 +69,6 @@ void fragment(){
         EMISSION=c*vec3(1.,.81,.56)*electricity*.48;
     } else if(kind==6.) {
         EMISSION=vec3(2.7,1.52,.68)*electricity;
-    } else if(kind==5.) {
-        vec2 t=UV*vec2(6.,5.);
-        c+=fine*(.05*sin(t.x*6.283)-.14*pow(fract(t.y),6.));
     } else if(kind>=1. && kind<=4.) {
         bool wood=kind==1.;
         bool palace=kind==3.;
@@ -70,9 +82,11 @@ void fragment(){
         if(wood){
             vec2 brick=UV*vec2(10.,28.);
             brick.x+=mod(floor(brick.y),2.)*.5;
-            c+=fine*(.082*(hash(floor(brick))-.5)-.085*step(.89,fract(brick.y)));
+            c*=tile_tint(brick,COLOR.a,1.,.72);
+            c*=1.-.18*tile_detail(brick)*step(.89,fract(brick.y));
             if(f>.92 || f<.046) c=dark;
         }else{
+            c*=tile_tint(UV,COLOR.a,0.,palace?.23:.44);
             if(f>.94 || p.x>.47) c*=.81;
             if(palace && (p.x>.397 || f<.11 || f>.91)) c=vec3(.99,.935,.794);
         }
@@ -112,7 +126,7 @@ void fragment(){
             EMISSION+=c*vec3(.87,.47,.21)*electricity*pool;
         }
     }
-    float wet = monsoon * (kind == 6. ? 0. : (kind == 5. ? 1. : .55));
+    float wet = monsoon * (kind == 6. ? 0. : (clay_roof ? 1. : .55));
     ALBEDO=(c+grit*.052*fine)*(1.-.21*wet);
     ROUGHNESS=.90-.48*wet;
     SPECULAR=.14+.21*wet;

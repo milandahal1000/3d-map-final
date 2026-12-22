@@ -64,6 +64,7 @@ class TerrainTest(unittest.TestCase):
 
     def test_district_meshes(self):
         offset = count = 0
+        palette = set()
         with (MAP / "blocks.bin").open("rb") as stream:
             for x1, z1, x2, z2, at, length, raw, buildings in self.city["tiles"]:
                 self.assertEqual(offset, at)
@@ -77,10 +78,28 @@ class TerrainTest(unittest.TestCase):
                 np.testing.assert_allclose(np.linalg.norm(normals, axis=1), 1, atol=1e-5)
                 np.testing.assert_allclose(xyz.min(axis=0)[[0, 2]], [x1, z1], atol=0.001)
                 np.testing.assert_allclose(xyz.max(axis=0)[[0, 2]], [x2, z2], atol=0.001)
-                self.assertGreaterEqual((normals[:, 1] == 1).sum(), 3 * buildings)
+                roof = normals[:, 1] == 1
+                self.assertGreaterEqual(roof.sum(), 3 * buildings)
+                seeds = values[6 * n + 3 : 10 * n : 4]
+                self.assertTrue(((seeds > 0) & (seeds < 1)).all())
+                self.assertFalse(np.ptp(seeds.reshape(-1, 3), axis=1).any())
+                roof_seeds = np.unique(seeds[roof])
+                np.testing.assert_array_equal(roof_seeds, np.unique(seeds[~roof]))
+                palette.update(roof_seeds)
+                kinds = values[12 * n :: 2]
+                self.assertTrue(np.isin(kinds[roof], [-5, -4]).all())
+                self.assertTrue(np.isin(kinds[~roof], [1, 2]).all())
+                # Even diagonals between a courtyard and outer ring must keep their metre scale.
+                uv = values[10 * n : 12 * n].reshape(-1, 2)
+                lengths = []
+                for points in (xyz, uv):
+                    triangles = points[roof].reshape(-1, 3, points.shape[1])
+                    lengths.append(np.linalg.norm(np.roll(triangles, 1, axis=1) - triangles, axis=2))
+                np.testing.assert_allclose(*lengths, atol=0.001)
                 count += buildings
                 offset += length
             self.assertFalse(stream.read(1))
+        self.assertEqual(len(palette), 254)
         records = json.loads(city_data.OUTPUT.read_text())["buildings"]
         detailed = {r["id"] for p in self.city["valley"].values() for r in p["buildings"]}
         extra = {r["id"] for r in self.city["district_details"]}

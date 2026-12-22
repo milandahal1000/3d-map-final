@@ -5,11 +5,13 @@ const GOLD = Color("dcac59")
 const INK = Color("302b2c")
 
 
-static func build(city, pivot: Vector3):
+static func build(city, pivot: Vector3, tile_seed: float):
 	var up = Vector3.UP
 	var trim = Color("d7c7aa")
-	city.box(pivot + up * 2.75, Vector3(3.8, 3.25, 6.1), trim)
-	city.box(pivot + up * 16., Vector3(3.72, 12., 3.72), WHITE)
+	trim.a = tile_seed
+	var plaster = Color(WHITE, tile_seed)
+	city.box(pivot + up * 2.75, Vector3(3.8, 3.25, 6.1), trim, -6)
+	city.box(pivot + up * 16., Vector3(3.72, 12., 3.72), plaster, -6)
 	for band in [[27.45, 3.98, .15], [27.92, 4.22, .34], [28.53, 4.4, .3], [31.23, 5.18, .23]]:
 		city.box(pivot + up * band[0], Vector3(band[1], band[2], band[1]), trim)
 	for i in 4:
@@ -51,7 +53,7 @@ static func build(city, pivot: Vector3):
 		for j in range(1, 7):
 			var next = pivot + up * (32.54 + 3. * sin(j * PI / 12.))
 			var radius = maxf(.08, 2.95 * cos(j * PI / 12.))
-			city.quad(last + a * r, next + a * radius, next + b * radius, last + b * r, WHITE)
+			city.quad(last + a * r, next + a * radius, next + b * radius, last + b * r, plaster, -6)
 			last = next
 			r = radius
 	city.box(pivot + up * 36.21, Vector3(.18, .82, .18), GOLD)

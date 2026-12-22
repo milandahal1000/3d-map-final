@@ -64,6 +64,12 @@ Choose **Valley heritage** on either map. Select Patan Durbar Square, Bhaktapur 
 
 Use the language button for Nepali. Open **Settings** for the time of day, rain, graphics, labels and credits.
 
+### Phase 15 roof tiles and masonry
+
+Fly over **Kasthamandap** to see the deep red tiles on its tiers and the mix of terracotta and brown on nearby houses. At **Thamel**, look down at the paler slabs on flat terraces. Walk closer to see individual bricks and the softer changes in colour on plaster and stone.
+
+Each building keeps its palette when you leave and return. Individual tile colours blend together in the distance to reduce shimmer. The colours and patterns are estimates.
+
 ### Phase 14 light, wind and water
 
 - At **Ratna Park**, set the clock to **06:30** in Settings. Look east through the trees for sunbeams between the branches. The same gusts move the instanced trees and grass. Increase **Rain** to strengthen the wind and thicken the haze in the valley.
@@ -166,6 +172,10 @@ Sixteen landmarks show reported damage through May 2015. Kal Bhairav and Sundhar
 ![Kathmandu Durbar Square, Rani Pokhari at dusk, Pashupatinath Temple and a street lined with shops in Thamel.](docs/city.jpg)
 
 [Market streets](docs/markets.jpg) · [Asan at night](docs/night.jpg) · [Monsoon rain](docs/monsoon.jpg) · [Rani Pokhari and its bridge](docs/old-core.png) · [Kamal Pokhari](docs/districts.png)
+
+### Roof tiles and masonry
+
+![Clay tiles at Kasthamandap, old city brick houses, flat terraces at Thamel and roofs around Bhaktapur Durbar Square.](docs/tiles.jpg)
 
 ### Valley heritage
 

@@ -1,5 +1,14 @@
 # Desktop verification
 
+## Phase 15 roof tiles and masonry
+
+- Godot 4.8 imported a fresh copy of the staged project and completed the scene tests with zero failures. All 30 Python tests and Ruff passed. The scene tests check roof scale across courtyards, shared wall and roof palettes, landmark textures across periods and the water at Sundhara.
+- An audit of 5,123 detailed footprints found one consistent colour seed per building. The 501 streamed blocks contain 64,371 additional buildings. The new data preserved their positions, normals, wall coordinates and base colours. The compressed blocks grew by 2.75 MB.
+- Compared 12 views from the same cameras before and after the change. Additional High views covered roofs, brickwork, lime and stone in sunlight and rain. On Low, a trip to Bhaktapur unloaded 146 blocks. Five sampled rooftop areas were pixel-identical on returning to the original viewpoint.
+- Both ZIPs passed CRC and SHA-256 checks. The extracted Linux build rendered Kasthamandap on High and Thamel in rain. Under Wine, the Windows ZIP rendered Bhaktapur on High and the standalone EXE rendered Asan in rain at night. Wine reported an SDR white level warning. Native Windows remains untested.
+
+Short Medium samples in Walk mode at 08:30 on Linux with Intel Iris Xe and a 1920 × 1043 viewport averaged 50.8 FPS at Kasthamandap, 44.5 at Ratna Park, 50.8 at Thamel, 42.0 at Rani Pokhari and 36.8 at Swayambhunath. Each sample lasted 1.8 seconds after 20 warm-up frames.
+
 ## Phase 14 light, wind and water
 
 - Godot 4.8 imported a fresh copy of the staged project and ran the scene checks without warnings or errors. All 30 Python tests passed. Scene checks cover the lighting presets, the direction of the sun, rain and height fog, bank currents and the Bagmati bend. Click waves on Rani Pokhari stayed in place.

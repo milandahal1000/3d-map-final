@@ -164,6 +164,7 @@ def elevation(grid, points):
 def mesh(rows, grid):
     # Index the roof rings, preserving holes, then process all walls of a tile together.
     footprints, faces, edges, offsets, seeds = [], [], [], [], []
+    roof_uv = []
     count = 0
     for b in rows:
         corners = []
@@ -177,6 +178,10 @@ def mesh(rows, grid):
             edges.extend(range(start + 1, count + len(corners)))
             edges.append(start)
         xy = np.asarray(corners)
+        # Project every ring onto the longest exterior edge, with north pointing along -Z.
+        border = np.diff(b["outer"], axis=0)
+        dx, dn = border[(border**2).sum(axis=1).argmax()]
+        roof_uv.append((xy - xy[0]) @ [[dx, dn], [dn, -dx]] / np.hypot(dx, dn))
         triangles = mapbox_earcut.triangulate_float64(xy, np.asarray(ends, "uint32"))
         assert triangles.size, b["id"]
         faces.append(triangles.reshape(-1, 3)[:, ::-1] + count)
@@ -191,7 +196,9 @@ def mesh(rows, grid):
     levels = np.array([max(1, b["levels"]) for b in rows])[owner]
     brick = np.array([b["class"] in ("newari_traditional", "temple_pagoda") for b in rows])
     palette = np.where(brick, 8 + np.asarray(seeds) % 2, np.asarray(seeds) % 8)
-    rgb = PALETTE[palette][owner]
+    # Opaque façades use alpha as a stable dye seed shared by walls and roof.
+    variation = [(1 + zlib.crc32(b["id"].encode()) % 254) / 255 for b in rows]
+    rgba = np.column_stack([PALETTE[palette], variation])[owner]
     points = np.column_stack([xy[:, 0], top[owner], -xy[:, 1]])
     end = points[edges]
     base, far = points.copy(), end.copy()
@@ -206,16 +213,16 @@ def mesh(rows, grid):
     edge[:, [0, 2]] = -edge[:, [2, 0]] * [1, -1]
     normal[: len(walls)] = (edge / length[:, None]).repeat(6, axis=0)
     normal[len(walls) :, 1] = 1
-    tint = np.ones((len(xyz), 4))
-    tint[: len(walls), :3] = rgb.repeat(6, axis=0)
-    tint[len(walls) :, :3] = rgb[roof] * 0.76
-    uv = np.zeros((len(xyz), 2))
+    tint = np.vstack([rgba.repeat(6, axis=0), rgba[roof] * [0.76, 0.76, 0.76, 1]])
+    uv = np.empty((len(xyz), 2))
     uv[: len(walls)] = (
         np.stack([np.maximum(1, np.floor(length / 2.5)), levels], axis=1)[:, None, :]
         * [[0, 0], [0, 1], [1, 1], [1, 1], [1, 0], [0, 0]]
     ).reshape(-1, 2)
+    uv[len(walls) :] = np.concatenate(roof_uv)[roof]
     style = np.zeros_like(uv)
     style[: len(walls), 0] = np.where(brick[owner], 1, 2).repeat(6)
+    style[len(walls) :, 0] = np.where(brick[owner[roof]], -5, -4)
     return b"".join(a.astype("<f4").tobytes() for a in [xyz, normal, tint, uv, style])
 
 

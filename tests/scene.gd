@@ -124,9 +124,42 @@ func walk_route(game, stops):
 	key(KEY_SHIFT, false)
 
 
+func check_roof_tiles(model, buildings):
+	# Two courtyards and a pitched roof with a small flat cap.
+	var samples = {"relation/1573442": -4, "relation/1650246": -5, "way/85560855": -5}
+	var seeds = {}
+	for b in buildings:
+		if not b.id in samples:
+			continue
+		model.building(b, false)
+		var arrays = model.batch.commit_to_arrays()
+		var vertices = arrays[Mesh.ARRAY_VERTEX]
+		var styles = arrays[Mesh.ARRAY_TEX_UV2]
+		var uv = arrays[Mesh.ARRAY_TEX_UV]
+		var colors = arrays[Mesh.ARRAY_COLOR]
+		var seed_value = colors[0].a
+		seeds[seed_value] = true
+		check(seed_value > 0. and seed_value < 1., b.id + " wall palette")
+		var roof_count = 0
+		for i in vertices.size():
+			if styles[i].x == 5.:
+				check(colors[i].a == seed_value, b.id + " pitched roof palette")
+			if styles[i].x != samples[b.id]:
+				continue
+			check(colors[i].a == seed_value, b.id + " cap palette")
+			var j = i + 1 if i % 3 < 2 else i - 2
+			check(absf(uv[i].distance_to(uv[j]) - vertices[i].distance_to(vertices[j])) < .001,
+				b.id + " roof tiles in metres")
+			roof_count += 1
+		check(roof_count == b.roof_faces.size(), b.id + " textured roof triangles")
+		model.blocks.clear()
+	check(seeds.size() == samples.size(), "distinct building palettes")
+
+
 func check_building_heights(game, map):
 	var model = game.City.new()
 	model.grid = map.grid
+	check_roof_tiles(model, map.buildings)
 	var detailed = map.district_details.duplicate()
 	for site in map.valley.values():
 		detailed.append_array(site.buildings)
@@ -622,6 +655,19 @@ func run():
 			check(game.camera.position.distance_to(game.city.pins[id]) > 20, id + " orbit")
 			continue
 		var pair = game.city.models[id]
+		for model in pair:
+			var textured = false
+			for mesh in model.find_children("*", "MeshInstance3D", true, false):
+				var finish = mesh.mesh.surface_get_material(0).resource_name
+				if id == "sundhara" and finish == "lm_lime":
+					check(mesh.material_override == game.city.ground, "Sundhara retains water")
+				elif finish in ["lm_tile", "lm_brick", "lm_lime", "lm_stone"]:
+					var material = mesh.material_override
+					var texture = "relief" if finish == "lm_stone" else "grain"
+					check(material is ShaderMaterial and material.get_shader_parameter(texture) != null,
+						id + " keeps " + finish + " texture")
+					textured = true
+			check(textured, id + " masonry in each period")
 		check(record.photo_count >= 10 and record.sources.size() >= 2, id + " references")
 		var variants = 1 if record.damage_2015 == "unknown" else 2
 		check(pair.size() == variants + int("rebuilt" in record), id + " landmark variants")
