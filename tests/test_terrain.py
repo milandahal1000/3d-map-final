@@ -121,6 +121,27 @@ class TerrainTest(unittest.TestCase):
         self.assertEqual(len(streamed) - len(outlines), 31)
         self.assertEqual(count, len(outlines))
 
+    def test_rooftop_tanks(self):
+        detailed = self.city["buildings"] + self.city["district_details"]
+        for site in self.city["valley"].values():
+            detailed.extend(site["buildings"])
+        sites = [b for b in detailed if "tank" in b]
+        self.assertTrue(sites)
+        for b in sites:
+            self.assertEqual(b["class"], "rcc_modern")
+            self.assertNotIn("parts", b)
+            self.assertNotIn("roof_shape", b)
+            x, z = b["tank"]
+            self.assertTrue(Polygon(b["outer"], b["holes"]).covers(Point(x, -z).buffer(0.8)), b["id"])
+
+        outer = np.fromfile(MAP / "tanks.bin", "<f4").reshape(-1, 3)
+        self.assertGreater(len(outer), 0)
+        self.assertTrue(np.isfinite(outer).all())
+        records = json.loads(city_data.OUTPUT.read_text())["buildings"]
+        roofs = STRtree([Polygon(b["outer"], b["holes"]) for b in records if b["class"] == "rcc_modern"])
+        for x, _, z in outer:
+            self.assertTrue(roofs.query(Point(x, -z).buffer(0.8), predicate="covered_by").size)
+
     def test_district_walks(self):
         data = json.loads((OUTPUT.parent / "extension.json").read_text())
         roads = STRtree([LineString(r["line"]) for r in data["roads"]])

@@ -161,7 +161,18 @@ def elevation(grid, points):
     return np.where(u + v <= 1, a + (b - a) * u + (c - a) * v, d + (c - d) * (1 - u) + (b - d) * (1 - v))
 
 
-def mesh(rows, grid):
+def tank_site(row, seed):
+    if row["class"] != "rcc_modern" or row["height_m"] <= 5 or seed % 3 or "parts" in row or "roof_shape" in row:
+        return None
+    # The mean of the corners can fall in a courtyard or outside a concave terrace.
+    inset = Polygon(row["outer"], row["holes"]).buffer(-0.85)
+    if inset.is_empty:
+        return None
+    point = inset.representative_point()
+    return round(point.x, 3), round(-point.y, 3)
+
+
+def mesh(rows, grid, tanks):
     # Index the roof rings, preserving holes, then process all walls of a tile together.
     footprints, faces, edges, offsets, seeds = [], [], [], [], []
     roof_uv = []
@@ -192,6 +203,10 @@ def mesh(rows, grid):
     heights = elevation(grid, xy)
     low = np.minimum.reduceat(heights, offsets)
     top = np.maximum(low + [r["height_m"] for r in rows], np.maximum.reduceat(heights, offsets) + 1.0)
+    for row, seed, height in zip(rows, seeds, top):
+        site = tank_site(row, seed)
+        if site:
+            tanks.append((site[0], height, site[1]))
     owner = np.repeat(np.arange(len(rows)), np.diff(offsets + [count]))
     levels = np.array([max(1, b["levels"]) for b in rows])[owner]
     brick = np.array([b["class"] in ("newari_traditional", "temple_pagoda") for b in rows])
@@ -233,9 +248,10 @@ def blocks(data, grid):
         groups[(floor(x / BLOCK_SIZE), floor(-n / BLOCK_SIZE))].append(row)
     arrays = [np.asarray(grid[key]) for key in ("east", "south", "y")]
     tiles = []
+    tanks = []
     with (MAP / "blocks.bin").open("wb") as stream:
         for key, rows in sorted(groups.items()):
-            raw = mesh(rows, arrays)
+            raw = mesh(rows, arrays, tanks)
             blob = zlib.compress(raw, 4)
             points = np.asarray([p for row in rows for p in row["outer"]]) * [1, -1]
             tiles.append(
@@ -243,4 +259,5 @@ def blocks(data, grid):
             )
             stream.write(blob)
     assert sum(tile[-1] for tile in tiles) == len(data["buildings"])
+    np.asarray(tanks, dtype="<f4").tofile(MAP / "tanks.bin")
     return tiles

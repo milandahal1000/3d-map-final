@@ -420,6 +420,9 @@ def export(data):
             points, np.cumsum([len(r) - 1 for r in rings], dtype="uint32")
         )
         row["roof_faces"] = indices.tolist()
+        site = region.tank_site(row, row["seed"])
+        if site:
+            row["tank"] = site
         for part in row.get("parts", []):
             ring = np.array(part["outer"][:-1])
             part["faces"] = mapbox_earcut.triangulate_float64(ring, np.array([len(ring)], "uint32")).tolist()

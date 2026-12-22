@@ -1,5 +1,14 @@
 # Desktop verification
 
+## Phase 16 windows, balconies and water tanks
+
+- A fresh Godot 4.8 import loaded 69,494 buildings and 18 landmarks. The scene checks passed, including the height of the parapet above a terrace, the tank base and the street selected for projecting balconies. All 35 Python tests and Ruff passed.
+- The build placed 1,349 tanks on detailed terraces and 19,742 in the outer districts. Roof clearance tests used an 80 cm radius, including around courtyard openings. A separate check matched all 19,742 district positions to horizontal roof triangles at the same height. The streamed building meshes retained their earlier checksum.
+- The [new Swayambhunath view](../screenshots/step2.png) used the [earlier camera position](../screenshots/step1.png) and settings. The sample averaged 55.4 FPS on Medium at 1280 × 720. The 3.2 second samples are too short to infer a speed improvement. Street views covered timber screens, plaster and exposed brick, balconies, tanks and night lighting in rain.
+- Both ZIPs passed CRC, SHA-256, file comparison and relative link checks. The extracted Linux player rendered Thamel and Swayambhunath on High. Under Wine, the Windows ZIP rendered Bhaktapur on High and the standalone EXE rendered Asan in rain at night. The EXE checksum passed. Wine reported an SDR white level warning. Native Windows remains untested.
+
+On Linux with Intel Iris Xe, Medium at 1920 × 1043 averaged 59.2 FPS at Kasthamandap, 42.8 at Ratna Park, 47.6 at Thamel, 39.1 at Rani Pokhari and 35.8 at Swayambhunath. These 08:30 walking samples lasted 1.8 seconds after 20 warm-up frames. None reached the 60 FPS target.
+
 ## Valley data and building heights
 
 The [Swayambhunath view](../screenshots/step1.png) uses Medium at 1280 × 720 on Intel Iris Xe with vertical sync disabled. A 3.2 second sample after 25 warm-up frames averaged 52.2 FPS, below the 60 FPS target. The terrain at the summit platform is 95.08 m above the map origin.

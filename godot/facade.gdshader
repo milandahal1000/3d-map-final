@@ -19,6 +19,8 @@ void vertex(){
 }
 void fragment(){
     float kind=round(UV2.x);
+    bool projecting=kind==-7.;
+    if(projecting) kind=2.;
     bool clay_roof=kind==5. || kind==-5. || kind==-3.;
     float d=length(VERTEX);
     vec3 c=COLOR.rgb;
@@ -75,19 +77,35 @@ void fragment(){
         bool blank=kind==4.;
         vec2 v=fract(UV);
         vec2 p=abs(v-.5);
-        float bay=hash(floor(UV)+COLOR.rg*100.);
-        float f=fract(UV.y);
-        vec3 dark=wood?vec3(.184,.095,.061):vec3(.19,.195,.19);
-        vec3 glass=mix(vec3(.105,.14,.154),vec3(.35,.392,.40),bay);
-        if(wood){
+        // Keep the framing consistent across a house, with different interiors in each bay.
+        float id=floor(COLOR.a*255.+.5);
+        float layout=fract(id*.618034);
+        float paint=fract(id*.414214);
+        float bay=hash(floor(UV)+vec2(id,-id));
+        float f=v.y;
+        bool modern=kind==2.;
+        bool balcony=modern && (projecting || layout<.31) && UV.y>=1.;
+        bool gallery=wood && UV.y>=1. && UV.y<3. && layout>.3;
+        vec3 dark=wood?vec3(.162,.084,.056):vec3(.146,.158,.163);
+        vec3 trim=mix(COLOR.rgb*.54,vec3(.98,.925,.807),step(.38,paint));
+        if(wood || blank){
             vec2 brick=UV*vec2(10.,28.);
             brick.x+=mod(floor(brick.y),2.)*.5;
+            // Shared walls remain windowless above a lower neighbour.
+            if(blank) c=mix(vec3(.58,.32,.225),c,.23);
             c*=tile_tint(brick,COLOR.a,1.,.72);
-            c*=1.-.18*tile_detail(brick)*step(.89,fract(brick.y));
-            if(f>.92 || f<.046) c=dark;
+            c*=1.-.18*tile_detail(brick)*max(step(.89,fract(brick.y)),step(.955,fract(brick.x)));
+            if(blank && (f>.94 || p.x>.47)) c=mix(COLOR.rgb,vec3(.54,.49,.43),.78);
+            if(wood && (f>.94 || f<.036)) c=dark;
+            if(gallery && p.y>.38) c=dark*(1.17+.57*fine*step(abs(p.y-.401),.011));
         }else{
             c*=tile_tint(UV,COLOR.a,0.,palace?.23:.44);
-            if(f>.94 || p.x>.47) c*=.81;
+            if(modern){
+                c*=mix(vec3(.82,1.,1.03),vec3(1.03,.90,.80),paint);
+                if(balcony && !projecting) c*=.50+.34*(1.-f);
+                if(f>.925 || f<.03 || (layout<.55 && p.x>.455)) c=trim;
+                else if(f>.855) c*=.78;
+            }
             if(palace && (p.x>.397 || f<.11 || f>.91)) c=vec3(.99,.935,.794);
         }
         if(!blank && UV.y>=0.){
@@ -97,18 +115,27 @@ void fragment(){
                 if(f>.72) c=mix(vec3(.174,.294,.285),vec3(.606,.189,.109),step(.56,bay));
                 else if(p.x<.39 && f<.682) c=mix(dark,vec3(.51,.46,.39),bay)*(.95+.05*cos(230.*f));
             } else if(!shop){
-                float half_w=wood?.309:.258;
+                float half_w=wood?(gallery?.405:.215+.085*paint):.258;
+                if(modern) half_w=projecting || layout<.55?.325:(layout<.8?.172:.265);
                 bool door=UV.y<1. && floor(UV.x)==0.;
-                float bottom=door?0.:.265;
-                float top=palace?.62+sqrt(max(0.,.0625-p.x*p.x)):.79;
-                if(p.x<half_w+.058 && f>bottom-.042 && f<top+.06){
-                    c=dark;
+                float bottom=door?0.:(balcony?.105:(gallery?.215:.255+.10*paint));
+                float top=palace?.62+sqrt(max(0.,.0625-p.x*p.x)):.794;
+                float panes=wood?(gallery?5.:3.):(half_w>.30?3.:2.);
+                if(p.x<half_w+.042 && f>bottom-.038 && f<top+.041){
+                    c=modern && paint>.68?trim:dark;
                     if(p.x<half_w && f>bottom && f<top) {
-                        c=wood||door?mix(dark,vec3(.33,.19,.12),bay):glass;
-                        float joint=abs(fract((v.x-.5)*(wood?6.5:4.))-.5);
-                        bool frame=joint>.454 || abs(f-.609)<.018;
+                        float pane=(v.x-.5)/(2.*half_w)+.5;
+                        float joint=abs(fract(pane*panes)-.5);
+                        bool frame=joint>.46 || abs(f-(top-.14))<.014;
+                        c=mix(dark,vec3(.33,.19,.12),bay);
+                        if(!wood && !door){
+                            c=mix(vec3(.077,.12,.146),vec3(.32,.43,.48),bay);
+                            c*=.74+.42*f;
+                            if(bay>.77 && p.x>half_w*.49) c=mix(c,vec3(.79,.67,.50),.56);
+                        }
+                        c*=.66+.34*smoothstep(0.,.074,top-f);
                         if(frame)c=dark*.6;
-                        float lattice=wood?fine*step(.66,fract(v.x*21.))*step(.65,fract(f*24.)):0.;
+                        float lattice=wood?fine*step(.61,fract(v.x*21.))*step(.61,fract(f*24.)):0.;
                         c*=1.-.46*lattice;
                         if(electricity>0. && !frame && !door && bay>.68){
                             vec3 lamp=mix(vec3(.93,.52,.21),vec3(.88,.77,.55),step(.94,bay));
@@ -116,7 +143,14 @@ void fragment(){
                         }
                     }
                 }
-                if(p.x<half_w+.115 && abs(f-top-.054)<.024)c=wood?dark:COLOR.rgb*1.05;
+                if(p.x<half_w+.081 && (abs(f-top-.054)<.022 || abs(f-bottom+.045)<.02))
+                    c=wood?dark:trim;
+                if(balcony && !projecting && f<.388){
+                    if(f<.12) c=trim*.84;
+                    else if(f>.36 || abs(f-.234)<.008 || fract(v.x*9.)<.115*fine) c=dark;
+                    else c*=.8;
+                    EMISSION=vec3(0.);
+                }
             }
         }
         c*=.78+.22*smoothstep(0.,.77,UV.y);

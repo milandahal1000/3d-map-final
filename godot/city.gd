@@ -9,6 +9,7 @@ const GROUND = preload("res://ground.gdshader")
 const BRICK = ["a65940", "b66647", "964c39", "b97457", "975842", "b06a50"]
 const RCC = ["dfbe94", "cfa898", "ded1b4", "a9b5ac", "c7bb9d", "bea392", "d5987e", "cfb985", "9aafb1"]
 const WOOD = Color("4d3026")
+const BALCONY_WALL = -7
 const ROOF = ["994832", "ae563d", "89513f", "b96445", "934333", "995945", "864333", "aa5136"]
 const HIDE_FROM_MIRROR = 2
 const RANI = "way/21565774"
@@ -58,6 +59,7 @@ var extent: Rect2
 var picks := {}
 var blocks := {}
 var wall_faces := PackedVector3Array()
+var tanks := PackedVector3Array()
 var batch: SurfaceTool
 var count := 0
 
@@ -178,6 +180,9 @@ func _ready():
 	for b in data.buildings:
 		building(b, replaced.has(b.id))
 		count += 1
+	tanks.append_array(FileAccess.get_file_as_bytes("res://map/tanks.bin").to_vector3_array())
+	preload("res://tanks.gd").build(self, tanks)
+	tanks.clear()
 	utilities(data.poles)
 	Markets.build(self)
 	pond_edge()
@@ -546,6 +551,24 @@ func utilities(groups):
 	)
 
 
+func balcony(a: Vector3, d: Vector3, tint: Color):
+	var right = a.direction_to(d)
+	var depth = right.cross(Vector3.UP) * .78
+	var span = d - a - right * .76
+	var front = (a + d) * .5 + depth
+	var steel = Color("384142")
+	Markets.panel(self, front, span, -depth, tint.darkened(.2))
+	Markets.panel(self, front - Vector3.UP * .13, span, Vector3.UP * .33, tint.lightened(.12))
+	for side in [-.5, .5]:
+		Markets.panel(self, front + side * span - depth * .5, depth * side * 2., Vector3.UP * .92, tint)
+	for h in [.39, .65, .91]:
+		Markets.panel(self, front + Vector3.UP * h, span, Vector3.UP * .044, steel)
+	var posts = ceili(span.length() / .94)
+	for j in posts + 1:
+		var foot = front + span * (float(j) / posts - .5) + Vector3.UP * .2
+		Markets.panel(self, foot, right * .046, Vector3.UP * .75, steel)
+
+
 func building(b: Dictionary, replaced: bool):
 	var low = INF
 	var pivot = Vector3.ZERO
@@ -577,6 +600,7 @@ func building(b: Dictionary, replaced: bool):
 	var base = b.get("base_m", h)
 	var roof = b.get("roof_shape", "")
 	var simple = not b.has("parts") and roof == ""
+	var terrace = simple and b["class"] == "rcc_modern" and h > 5.
 	if roof != "":
 		base = h * (.22 if roof == "dome" else .64)
 		tint = Color("d3c7ae") if roof == "dome" else Color("a78262")
@@ -588,6 +612,8 @@ func building(b: Dictionary, replaced: bool):
 		top -= h * .54 if temple else 1.6
 	var skirt = Vector3.UP * (low - .48)
 	var ridge = Vector3.UP * top
+	# Keep the parapet at the mapped height and recess the usable roof.
+	var cap = ridge - Vector3.UP * .34 if terrace else ridge
 	var closing = Vector3.UP * (low + h + 2.)
 	var axis = Vector3.ZERO
 	for r in rings:
@@ -605,8 +631,17 @@ func building(b: Dictionary, replaced: bool):
 			var wall_type = style
 			if r == rings[0] and b.party_wall_edges.has(float(i)):
 				wall_type = 4
-			var bays = maxf(1., floor(a.distance_to(d) / 2.5))
-			var shop = r == rings[0] and b.street_facing_edges.has(float(i)) and seed_id % 10 < 7
+			var width = a.distance_to(d)
+			var bays = maxf(1., floor(width / 2.5))
+			var street = r == rings[0] and b.street_facing_edges.has(float(i))
+			var shop = street and seed_id % 10 < 7
+			if terrace and street and wall_type == 2 and seed_id % 5 in [0, 2] and width >= 3.8 and width <= 16.:
+				var storey = (ridge - skirt) / b.levels
+				if b.levels > 1 and storey.y >= 2.8 and b.id not in Markets.FRONTS:
+					wall_type = BALCONY_WALL
+					for level in range(1, int(b.levels)):
+						var floor_pos = skirt + storey * level
+						balcony(a + floor_pos, d + floor_pos, tint)
 			quad(
 				a + skirt,
 				a + ridge,
@@ -618,7 +653,13 @@ func building(b: Dictionary, replaced: bool):
 				2. if temple else float(b.levels),
 				shop
 			)
-			var out = Vector3.UP.cross(d - a).normalized() * .09
+			var normal = (d - a).cross(Vector3.UP).normalized()
+			if terrace:
+				var lip = normal * .16
+				quad(a + ridge, a + ridge - lip, d + ridge - lip, d + ridge, tint.lightened(.18))
+				quad(a + ridge - lip, a + cap - lip, d + cap - lip, d + ridge - lip, tint.darkened(.16))
+				continue
+			var out = normal * .09
 			quad(
 				a + ridge + out - Vector3.UP * .21,
 				a + ridge + out,
@@ -648,7 +689,6 @@ func building(b: Dictionary, replaced: bool):
 		return
 	var roof_color = Color(ROOF[seed_id % ROOF.size()]) if wood else tint.darkened(.19)
 	roof_color.a = tint.a
-	var cap = ridge
 	if pitched:
 		var tiers = 2 if temple else 1
 		for tier in tiers:
@@ -692,8 +732,8 @@ func building(b: Dictionary, replaced: bool):
 			vertex(point + cap, Vector2(delta.dot(axis), delta.dot(across)))
 	for part in b.get("parts", []):
 		upper_part(part, low, tint.a)
-	if simple and not wood and seed_id % 3 == 0 and b["class"] == "rcc_modern" and h > 5.:
-		box(pivot + ridge + Vector3.UP * .6, Vector3(.66, .6, .66), Color("393937"))
+	if b.has("tank"):
+		tanks.append(Vector3(b.tank[0], cap.y, b.tank[1]))
 
 
 # Mapped upper parts share their plinth's elevation and exterior collision.

@@ -64,6 +64,12 @@ Choose **Valley heritage** on either map. Select Patan Durbar Square, Bhaktapur 
 
 Use the language button for Nepali. Open **Settings** for the time of day, rain, graphics, labels and credits.
 
+### Phase 16 windows, balconies and water tanks
+
+In **Thamel**, look above the shops for projecting balconies with metal rails, pastel plaster and windows with different frames and curtains. Fly just above the roofs to see parapets and ribbed water tanks. The tanks appear on selected flat concrete roofs, clear of courtyard openings.
+
+Around **Asan** and **Durbar Square**, look for rows of broad timber lattice windows between narrower openings. Exposed shared walls have brick infill. At night, the frames and screens stay visible in front of the lit rooms.
+
 ### Phase 15 roof tiles and masonry
 
 Fly over **Kasthamandap** to see the deep red tiles on its tiers and the mix of terracotta and brown on nearby houses. At **Thamel**, look down at the paler slabs on flat terraces. Walk closer to see individual bricks and the softer changes in colour on plaster and stone.
@@ -173,6 +179,10 @@ Sixteen landmarks show reported damage through May 2015. Kal Bhairav and Sundhar
 
 [Market streets](docs/markets.jpg) · [Asan at night](docs/night.jpg) · [Monsoon rain](docs/monsoon.jpg) · [Rani Pokhari and its bridge](docs/old-core.png) · [Kamal Pokhari](docs/districts.png)
 
+### Windows and terraces
+
+![Thamel balconies, a rooftop water tank, timber screens in the old city and evening lights.](docs/buildings.jpg)
+
 ### Roof tiles and masonry
 
 ![Clay tiles at Kasthamandap, old city brick houses, flat terraces at Thamel and roofs around Bhaktapur Durbar Square.](docs/tiles.jpg)
@@ -197,7 +207,7 @@ Use `.tools/godot` in place of `godot` on the development machine. The renderer 
 
 ## Reproduce the map and models
 
-For the [Swayambhunath height check](screenshots/step1.png), run `godot --path godot --resolution 1280x720 --disable-vsync --script ../tests/render_step.gd` from the project root. The check reports the frame rate after warming up, then saves the screenshot.
+Compare the Swayambhunath view [after the height update](screenshots/step1.png) and [with the new façades](screenshots/step2.png). To reproduce the second view, run `godot --path godot --resolution 1280x720 --disable-vsync --script ../tests/render_step.gd` from the project root. The check reports the frame rate after warming up, then saves the screenshot.
 
 The [wider valley dataset](data/processed/valley-2015-04-01.json.gz) contains **134,161 building records and 13,522 road segments** from 1 April 2015. Coordinates are local east and north metres. The dataset spans 85.20–85.50° E and 27.58–27.82° N. The app uses the [smaller playable areas](#map-coverage).
 

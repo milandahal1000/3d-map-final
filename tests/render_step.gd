@@ -20,7 +20,7 @@ func run():
 	game.camera.position = Vector3(-1730., game.city.height_at(-1730., -1330.) + 62., -1330.)
 	game.camera.look_at(Vector3(-1579., game.city.height_at(-1579., -1245.) - 9., -1245.))
 	game.city.districts.stream(game.camera.position)
-	await capture("step1")
+	await capture("step2")
 
 
 func capture(label):

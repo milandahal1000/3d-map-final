@@ -172,10 +172,39 @@ func check_shrine_tiles(model):
 	check(walls.size() == 3 and walls == roofs and not walls.has(1.), "three distinct market shrine palettes")
 
 
+func check_terraces(model, buildings):
+	var count = 0
+	for b in buildings:
+		if b.id not in ["way/274291492", "way/206617821"]:
+			continue
+		model.building(b, false)
+		var mesh = model.batch.commit_to_arrays()
+		var vertices = mesh[Mesh.ARRAY_VERTEX]
+		var styles = mesh[Mesh.ARRAY_TEX_UV2]
+		var peak = -INF
+		var deck = -INF
+		var balcony_vertices = 0
+		for i in vertices.size():
+			peak = maxf(peak, vertices[i].y)
+			if styles[i].x == -4.:
+				deck = vertices[i].y
+			if styles[i].x == model.BALCONY_WALL:
+				balcony_vertices += 1
+		check(absf(peak - deck - .34) < .001, "recessed terrace with parapet")
+		if b.id == "way/274291492":
+			check(balcony_vertices == 6, "only the street wall has projecting balconies")
+		else:
+			check(model.tanks[-1].is_equal_approx(Vector3(b.tank[0], deck, b.tank[1])), "tank on terrace")
+		model.blocks.clear()
+		count += 1
+	check(count == 2, "Thamel terrace samples")
+
+
 func check_building_heights(game, map):
 	var model = game.City.new()
 	model.grid = map.grid
 	check_roof_tiles(model, map.buildings)
+	check_terraces(model, map.buildings)
 	var detailed = map.district_details.duplicate()
 	for site in map.valley.values():
 		detailed.append_array(site.buildings)
