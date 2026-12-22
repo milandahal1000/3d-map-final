@@ -63,6 +63,31 @@ class MapTest(unittest.TestCase):
         concrete = house["tags"] | {"building:structure": "concrete"}
         self.assertEqual(osm.building_class(concrete, Polygon(house["outer"])), "rcc_modern")
 
+    def test_height_priority(self):
+        def classify(key, **tags):
+            building = {"id": key, "tags": {"building": "office"} | tags}
+            osm.classify(building, osm.box(0, 0, 10, 15))
+            return building
+
+        tagged = classify("way/1", height="32 m", **{"building:levels": "10"})
+        self.assertEqual((tagged["height_m"], tagged["height_source"]), (32, "height_tag"))
+        floors = classify("way/2", height="unknown", **{"building:levels": "2"})
+        self.assertEqual((floors["height_m"], floors["height_source"]), (6, "levels_tag"))
+        kiosk = classify("way/3", building="roof")
+        self.assertEqual(
+            (kiosk["levels"], kiosk["height_m"], kiosk["height_source"]), (1, 2.5, "profile_estimate")
+        )
+        self.assertEqual(classify("way/4", building="roof", height="6")["height_m"], 6)
+        self.assertEqual(classify("way/5", building="temple")["height_m"], 12)
+        for i in range(100):
+            key = f"way/{i}"
+            fallback = classify(key)
+            self.assertEqual(fallback["height_source"], "fallback")
+            self.assertIn(fallback["levels"], range(3, 8))
+            self.assertEqual(fallback["height_m"], classify(key + "#1")["height_m"])
+            brick = classify(key, building="yes")
+            self.assertIn(brick["levels"], range(3, 6))
+
     def test_geometry(self):
         self.assertEqual(len(self.features), sum(map(len, self.data.values())))
         for f in self.data["buildings"] + self.data["areas"]:

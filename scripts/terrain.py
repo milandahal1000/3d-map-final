@@ -3,6 +3,7 @@
 import hashlib
 import json
 import random
+from collections import Counter
 
 import city_data
 import mapbox_earcut
@@ -379,9 +380,19 @@ def export(data):
         if b["id"] in upgraded:
             continue
         outline = shape(b).normalize()
-        if outline not in blocks or blocks[outline]["height_source"] == "fallback":
+        if outline not in blocks or blocks[outline]["height_source"] in ("fallback", "profile_estimate"):
             blocks[outline] = b
     tiles = region.blocks({"buildings": list(blocks.values())}, grid)
+    sources = Counter(b["height_source"] for b in blocks.values())
+    sources.update(b["height_source"] for b in data["buildings"] + detailed)
+    for patch in patches.values():
+        sources.update(b["height_source"] for b in patch["buildings"])
+    tagged = sources["height_tag"] + sources["levels_tag"]
+    print(
+        f"Playable footprints: {tagged:,} tagged heights or levels, {sources['fallback']:,} "
+        f"seeded 3–7 floor fallbacks, {sources.total() - tagged - sources['fallback']:,} "
+        f"mapped parts or special profiles. {dict(sources)}"
+    )
     cover = paint(data)
     vegetation = trees(data, cover) + trees(extension, region_cover, grid["region"])
     atlas = Image.new("RGBA", (valley.SIDE * 2 * SCALE,) * 2)

@@ -116,9 +116,10 @@ def polygons(data):
         if number in assigned or len(row["nodes"]) < 4 or row["nodes"][0] != row["nodes"][-1]:
             continue
         info = tags(row)
-        # Several Patan outlines carry both tags. Keep the ground-level
-        # buildings but skip individual roof and column parts.
-        if not info or ("building:part" in info and info.get("building") != "yes"):
+        # Keep Patan's ground-level buildings and Dharahara's tower above its separate plinth.
+        if not info or (
+            "building:part" in info and info.get("building") != "yes" and info.get("man_made") != "tower"
+        ):
             continue
         region = Polygon(osm.vertices(row))
         yield f"way/{number}", info, region if region.is_valid else make_valid(region)
@@ -142,9 +143,9 @@ def segment_id(key, index):
     return f"{key}#{index}" if index else key
 
 
-def project(data, boundary, *, detailed=False):
+def project(data, boundary, *, detailed=False, include_core=False):
     prepare(boundary)
-    core = {r["id"] for r in json.loads(osm.OUTPUT.read_text())["buildings"]}
+    core = set() if include_core else {r["id"] for r in json.loads(osm.OUTPUT.read_text())["buildings"]}
     result = {k: [] for k in ("buildings", "roads", "rivers", "areas", "places")}
     for number, node in data["node"].items():
         point = osm.local(node)
@@ -193,10 +194,14 @@ def project(data, boundary, *, detailed=False):
                     footprint.convex_hull
                 ):
                     block["roof_shape"] = info["roof:shape"]
-                    if block["roof_shape"] == "pyramidal" and block["height_source"] == "fallback":
-                        # Scale small structures to the nearby 8 m examples with 32 m² plans.
-                        block["height_m"] = round(8 * (footprint.area / 32) ** 0.5, 2)
-                        block["levels"] = 1
+                    if block["height_source"] in ("fallback", "profile_estimate"):
+                        # Preserve the modelled shrine profiles instead of assigning residential floors.
+                        block["height_source"] = "profile_estimate"
+                        if block["roof_shape"] == "pyramidal":
+                            block["height_m"] = round(8 * (footprint.area / 32) ** 0.5, 2)
+                            block["levels"] = 1
+                        else:
+                            block.update(height_m=12, levels=4)
                 result["buildings"].append({"id": segment_id(key, i)} | block | osm.polygon(footprint))
         elif any(
             k in info for k in ("natural", "waterway", "landuse", "leisure", "area", "amenity", "surface")

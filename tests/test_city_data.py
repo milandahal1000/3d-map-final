@@ -1,13 +1,16 @@
 """Offline checks for the April 2015 districts and the historical queries."""
 
+import gzip
 import json
 import unittest
 from collections import Counter
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from shapely import LineString, Point, Polygon, box, prepare, union_all
 
-from scripts import city_data, osm
+from scripts import city_data, fetch_data, osm
 
 
 class CityDataTest(unittest.TestCase):
@@ -40,6 +43,56 @@ class CityDataTest(unittest.TestCase):
         ):
             city_data.read()
 
+    def test_valley_archive(self):
+        with gzip.open(fetch_data.ARCHIVE) as stream:
+            data = json.load(stream)
+        self.assertEqual(data["date"], osm.DATE)
+        self.assertEqual(data["bbox_wgs84"], list(fetch_data.BBOX))
+        self.assertEqual(data["missing_tiles_wgs84"], [])
+        for layer, size in (("roads", 13522), ("buildings", 134161)):
+            self.assertEqual(len(data[layer]), size)
+            self.assertEqual(len({row["id"] for row in data[layer]}), size)
+        self.assertTrue(all(b["height_m"] > 0 and b["levels"] > 0 for b in data["buildings"]))
+        ids = {b["id"] for b in data["buildings"]}
+        for path in (osm.OUTPUT, city_data.OUTPUT):
+            self.assertFalse({b["id"] for b in json.loads(path.read_text())["buildings"]} - ids)
+        tower = next(b for b in data["buildings"] if b["id"] == "way/196249779")
+        self.assertEqual((tower["height_m"], tower["height_source"]), (61.8, "height_tag"))
+
+    def test_valley_cache_and_missing_area(self):
+        tile, missing = fetch_data.TILES[:2]
+        points = [{"lon": x, "lat": y} for x, y in box(85.29, 27.70, 85.2901, 27.7001).exterior.coords]
+        building = {
+            "type": "way",
+            "id": 100,
+            "timestamp": osm.DATE,
+            "nodes": [1, 2, 3, 4, 1],
+            "geometry": points,
+            "tags": {"building": "yes", "building:levels": "2"},
+        }
+        road = building | {"id": 101, "nodes": [1, 2], "geometry": points[:2], "tags": {"highway": "service"}}
+        with (
+            TemporaryDirectory() as folder,
+            patch.object(city_data, "RAW", Path(folder)),
+            patch.object(fetch_data, "TILES", (tile, missing)),
+            patch.object(osm.requests, "get", side_effect=AssertionError("offline network request")),
+        ):
+            osm.save(
+                city_data.tile_path(*tile), {"query": city_data.query(*tile), "elements": [building, road]}
+            )
+            data, gaps = fetch_data.download(offline=True)
+            result = fetch_data.project(data, gaps)
+            self.assertEqual(result["missing_tiles_wgs84"], [missing])
+            self.assertEqual(result["roads"][0]["id"], "way/101")
+            self.assertEqual(result["buildings"][0]["levels"], 2)
+            osm.save(city_data.tile_path(*missing), {"query": city_data.query(*missing), "elements": [road]})
+            complete, gaps = fetch_data.download(offline=True)
+            self.assertEqual(gaps, [])
+            self.assertEqual(len(complete["way"]), 2)
+            osm.save(city_data.tile_path(*missing), {"query": "wrong date", "elements": [road]})
+            with self.assertRaisesRegex(ValueError, "Invalid historical cache"):
+                fetch_data.download(offline=True)
+
     @unittest.skipUnless(
         all(city_data.tile_path(*t).exists() for t in city_data.TILES), "Historical cache is local only"
     )
@@ -64,8 +117,15 @@ class CityDataTest(unittest.TestCase):
         self.assertEqual(sum(len(r["holes"]) for r in blocks), 98)
         self.assertEqual(
             Counter(r["height_source"] for r in blocks),
-            {"height_tag": 62, "levels_tag": 10293, "fallback": 54824, "building_part": 17},
+            {
+                "height_tag": 62,
+                "levels_tag": 10293,
+                "fallback": 54457,
+                "building_part": 17,
+                "profile_estimate": 367,
+            },
         )
+        self.assertEqual({r["levels"] for r in blocks if r["height_source"] == "fallback"}, set(range(3, 8)))
         for row in blocks + self.data["areas"]:
             shape = Polygon(row["outer"], row["holes"])
             self.assertTrue(shape.is_valid and shape.exterior.is_ccw, row["id"])

@@ -41,9 +41,12 @@ def build(key):
         if b["id"] in building_parts.PARTS:
             building_parts.add_parts(b, data["way"])
         elif b["class"] == "temple_pagoda" and b["height_m"] < 2.5:
-            b.update(height_m=12 if p.area > 55 else 6, height_source="fallback")
+            b.update(height_m=12 if p.area > 55 else 6, height_source="profile_estimate")
         if key in ("patan", "bhaktapur") and b["class"] == "rcc_modern" and p.distance(Point(x, n)) < 130:
-            b["class"] = "newari_traditional"
+            if "parts" in b:
+                b["class"] = "newari_traditional"
+            else:
+                osm.classify(b, p, kind="newari_traditional")
     result.update(bounds=[west, -north, SIDE, SIDE], pin=[*pin, osm_id], spawn=spawn)
     return result
 

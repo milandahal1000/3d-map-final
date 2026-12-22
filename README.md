@@ -197,6 +197,14 @@ Use `.tools/godot` in place of `godot` on the development machine. The renderer 
 
 ## Reproduce the map and models
 
+For the [Swayambhunath height check](screenshots/step1.png), run `godot --path godot --resolution 1280x720 --disable-vsync --script ../tests/render_step.gd` from the project root. The check reports the frame rate after warming up, then saves the screenshot.
+
+The [wider valley dataset](data/processed/valley-2015-04-01.json.gz) contains **134,161 building records and 13,522 road segments** from 1 April 2015. Coordinates are local east and north metres. The dataset spans 85.20–85.50° E and 27.58–27.82° N. The app uses the [smaller playable areas](#map-coverage).
+
+To rebuild the dataset, install the dependencies below and run `.venv/bin/python scripts/fetch_data.py`. It verifies the Copernicus GLO-30 tile, checks the historical Overpass responses and saves the projection as JSON and a compressed archive. Use `--offline` to reuse cached tiles. If a download fails, the extractor lists the missing areas in `data/raw/valley/2015-04-01.partial.json` and leaves the complete archive intact. Retry online to fill the gaps.
+
+The terrain rises about 95 m from Durbar Square to Swayambhunath. The map uses tagged heights first, then floor counts. Where both are missing, it estimates 3–5 floors for traditional houses, 3–6 for mixed construction and 3–7 for modern concrete buildings. The same OSM ID gives the same estimate on each build. Small kiosks default to one floor. Shrines and mapped tiers use separate profiles.
+
 The optional pipeline runs on Python 3.12. Map and terrain fetches cache downloads under data/raw. Keep those local. The reference logs list 250 distinct photographs from before 1 April 2015. The two rebuilt panels have separate photographs and credits in the landmark records. Two additional Sundhara photographs are linked for research only. Add `--fetch` to the references check to restore missing reference thumbnails.
 
 ```sh

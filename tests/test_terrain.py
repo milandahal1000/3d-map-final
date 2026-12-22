@@ -8,9 +8,9 @@ import zlib
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy.ndimage import label
-from shapely import LineString, Point, Polygon, STRtree
+from shapely import LineString, Point, Polygon, STRtree, box, union_all
 
-from scripts import city_data, osm, valley
+from scripts import city_data, fetch_data, osm, valley
 from scripts.osm import OUTPUT, ROOT, X0, Y0
 
 MAP = ROOT / "godot/map"
@@ -61,6 +61,16 @@ class TerrainTest(unittest.TestCase):
         heights = raw[np.ix_(rows, cols)] * quantum + meta["minH"]
         floor = self.y[start:-start, start:-start] + self.grid["origin_height_m"]
         np.testing.assert_allclose(floor, heights, rtol=0, atol=quantum / 2 + 0.001)
+
+    def test_valley_extent_and_relief(self):
+        bounds = box(*fetch_data.BBOX)
+        self.assertTrue(union_all([box(*tile) for tile in fetch_data.TILES]).covers(bounds))
+        for lon, lat in bounds.exterior.coords:
+            x, north = osm.local({"lon": lon, "lat": lat})
+            self.assertTrue(self.x[0] <= x <= self.x[-1] and self.z[0] <= -north <= self.z[-1])
+        # Metres above Durbar Square on the Swayambhunath summit platform.
+        self.assertAlmostEqual(self.y[self.z == -1240, self.x == -1580].item(), 95.079, places=2)
+        self.assertGreater(self.y.max() + self.grid["origin_height_m"], 2600)
 
     def test_district_meshes(self):
         offset = count = 0

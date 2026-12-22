@@ -1,6 +1,7 @@
 """Fetch the April 2015 Overpass snapshot and build the local metre map."""
 
 import json
+import random
 from datetime import datetime
 from itertools import pairwise
 from pathlib import Path
@@ -67,8 +68,11 @@ ENDPOINTS = (
 
 def read(raw=RAW, query=QUERY, endpoints=ENDPOINTS):
     if raw.exists():
-        cached = json.loads(raw.read_text())
-        validate(cached, query)
+        try:
+            cached = json.loads(raw.read_text())
+            validate(cached, query)
+        except (ValueError, KeyError, TypeError, AttributeError) as error:
+            raise ValueError(f"Invalid historical cache {raw}: {error}") from error
         return cached["elements"]
     headers = {"User-Agent": "Kathmandu2071/0.1 (+https://github.com/milandahal1000/3d-map-final)"}
     for endpoint in endpoints:
@@ -151,6 +155,8 @@ FLOOR = {
     "stupa": 2.5,
     "tower": 3.5,
 }
+PROFILE_LEVELS = {"shed_kiosk": 1, "rana_palace": 3, "temple_pagoda": 4, "stupa": 2}
+MAX_LEVELS = {"newari_traditional": 5, "rcc_mixed": 6}
 
 
 def local(p):
@@ -204,10 +210,10 @@ def building_class(tags, shape):
     return "rcc_modern"
 
 
-def classify(record, shape):
+def classify(record, shape, *, kind=None):
     seed = int(record["id"].split("/")[1].split("#")[0])
     tags = record["tags"]
-    kind = building_class(tags, shape)
+    kind = kind or building_class(tags, shape)
     floor = FLOOR[kind]
     h = number(tags.get("height", ""))
     levels = number(tags.get("building:levels", ""))
@@ -219,10 +225,12 @@ def classify(record, shape):
         source = "height_tag"
     elif levels:
         h, source = levels * floor + roof, "levels_tag"
+    elif kind in PROFILE_LEVELS:
+        levels = PROFILE_LEVELS[kind]
+        h, source = levels * floor + roof, "profile_estimate"
     else:
-        levels = {"shed_kiosk": 1, "rana_palace": 3, "temple_pagoda": 4, "stupa": 2}.get(
-            kind, 4 + (seed % 3) - 1
-        )
+        # Stable across downloads, tile order and split multipolygons.
+        levels = random.Random(record["id"].split("#")[0]).randint(3, MAX_LEVELS.get(kind, 7))
         h, source = levels * floor + roof, "fallback"
     record.update(
         {

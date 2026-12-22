@@ -1,5 +1,11 @@
 # Desktop verification
 
+## Valley data and building heights
+
+The [Swayambhunath view](../screenshots/step1.png) uses Medium at 1280 × 720 on Intel Iris Xe with vertical sync disabled. A 3.2 second sample after 25 warm-up frames averaged 52.2 FPS, below the 60 FPS target. The terrain at the summit platform is 95.08 m above the map origin.
+
+The app build logged 68 tagged heights, 10,503 tagged floor counts, 58,336 seeded estimates, 19 buildings with mapped parts, 567 special profiles and one height override across 69,494 distinct footprints. These counts describe the playable map. The [wider valley extract](../data/processed/valley-2015-04-01.json.gz) was built offline from 20 verified Overpass tiles for 1 April 2015. All 134,161 building records and 13,522 road segments have distinct IDs within their respective layers. This includes the Dharahara tower above its plinth. All 4,216 core and 65,196 district building IDs are present. The compressed archive expands to the same JSON as the local projection.
+
 ## Phase 15 roof tiles and masonry
 
 - Godot 4.8 imported a fresh copy of the staged project and completed the scene tests with zero failures. All 30 Python tests and Ruff passed. The scene tests check roof scale across courtyards, shared wall and roof palettes, landmark textures across periods and the water at Sundhara.
