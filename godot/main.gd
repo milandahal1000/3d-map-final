@@ -7,6 +7,8 @@ var water = preload("res://water.gd").new()
 var nature_time := 0.
 var camera = Camera3D.new()
 var sun = DirectionalLight3D.new()
+var solar_disc = DirectionalLight3D.new()
+var shafts: MeshInstance3D
 var night_fill = DirectionalLight3D.new()
 var env = Environment.new()
 
@@ -72,7 +74,13 @@ func _ready():
 	add_child(camera)
 	add_child(water)
 	water.setup(city)
+	# The sky disc needs a bright radiance even when direct light is weak at sunrise.
+	sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	add_child(sun)
+	solar_disc.sky_mode = DirectionalLight3D.SKY_MODE_SKY_ONLY
+	solar_disc.light_angular_distance = .53
+	add_child(solar_disc)
+	shafts = camera_effect(preload("res://sunbeams.gdshader"), 126)
 	# Soft directional fill keeps stairs and roof profiles visible during an outage.
 	night_fill.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	night_fill.rotation_degrees = Vector3(-48., -36., 0.)
@@ -85,7 +93,13 @@ func _ready():
 	env.sky = Sky.new()
 	env.sky.sky_material = ProceduralSkyMaterial.new()
 	env.sky.sky_material.sky_cover = cloud_cover()
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_white = 4.
+	env.ssao_radius = 1.25
+	env.ssao_intensity = 2.3
+	env.fog_height = 42.
 	env.fog_enabled = true
 	env.fog_sky_affect = .12
 	# The vertex shader places the drops around the camera across the entire map.
@@ -104,7 +118,8 @@ func _ready():
 	city.add_child(butter_lamps)
 	butter_lamps.setup(city)
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.shadow_bias = .045
+	sun.shadow_bias = .035
+	sun.directional_shadow_blend_splits = true
 	camera.fov = 54.
 	camera.far = 32000.
 	camera.position = Vector3(-9, 29, 46)
@@ -140,6 +155,22 @@ func _ready():
 	)
 	if "--capture" in OS.get_cmdline_user_args():
 		capture()
+
+
+# Render focus, sunbeams and nearby rain in that order, before the interface.
+func camera_effect(shader: Shader, priority: int) -> MeshInstance3D:
+	var effect = MeshInstance3D.new()
+	effect.layers = City.HIDE_FROM_MIRROR
+	effect.mesh = QuadMesh.new()
+	effect.mesh.size = Vector2(2., 2.)
+	effect.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	effect.extra_cull_margin = 16384.
+	effect.material_override = ShaderMaterial.new()
+	effect.material_override.shader = shader
+	effect.material_override.render_priority = priority
+	camera.add_child(effect)
+	effect.hide()
+	return effect
 
 
 func cloud_cover():
@@ -181,7 +212,14 @@ func light():
 	night_fill.visible = night > 0.
 	night_fill.light_energy = night * lerpf(.19, .105, rain)
 	env.ambient_light_color = Color("708bb8").lerp(Color("ebf1ff"), day)
-	env.ambient_light_energy = lerpf(.22, .33 + high * .15, day)
+	env.ambient_light_sky_contribution = lerpf(.36, .72, day)
+	env.ambient_light_energy = lerpf(.41, .435 + high * .15, day)
+	env.tonemap_exposure = lerpf(1.33, .98, day)
+	env.glow_intensity = lerpf(.78, .33, day)
+	env.glow_hdr_threshold = lerpf(.48, .95, day)
+	env.glow_bloom = lerpf(.056, .013, day)
+	env.fog_height_density = lerpf(.00065, .0019, rain)
+	sun.shadow_blur = lerpf(1.55, 2.5, rain)
 	env.fog_density = lerpf(.00098, .0024, rain)
 	var haze = Color("f0c29d").lerp(Color("b5bfc5"), minf(high * 1.6, 1.))
 	env.fog_light_color = Color("283756").lerp(haze.lerp(Color("b4bbc5"), rain), day)
@@ -189,10 +227,16 @@ func light():
 	sky.sky_top_color = Color("080f29").lerp(Color("638ea7").lerp(Color("4c5e70"), rain), day)
 	var horizon = Color("d7d8d9").lerp(Color("a6b1bc"), rain)
 	sky.sky_cover_modulate = Color(.78, .84, .92, rain * lerpf(.09, .35, day))
-	sky.sun_angle_max = 30. * (1. - smoothstep(0., .4, rain))
-	sun.sky_mode = (
-		DirectionalLight3D.SKY_MODE_LIGHT_ONLY if rain >= .4 else DirectionalLight3D.SKY_MODE_LIGHT_AND_SKY
-	)
+	sky.sun_angle_max = 7.
+	solar_disc.basis = sun.basis
+	solar_disc.light_color = sun.light_color
+	var clear = 1. - smoothstep(.05, .4, rain)
+	solar_disc.light_energy = lerpf(1.15, 3.8, clear)
+	solar_disc.visible = sun.visible and rain < .4
+	var beams = shafts.material_override
+	beams.set_shader_parameter("sun_direction", sun.basis.z)
+	beams.set_shader_parameter("sunlight", sun.light_color)
+	beams.set_shader_parameter("strength", .76 * smoothstep(0., .1, high) * (1. - .64 * high) * clear)
 	sky.sky_horizon_color = Color("485273").lerp(horizon, day).lerp(Color("ffa776"), dusk * lerpf(.83, .2, rain))
 	sky.ground_horizon_color = env.fog_light_color
 	sky.ground_bottom_color = Color("10182c").lerp(Color("988474"), day)
@@ -210,6 +254,10 @@ func light():
 
 
 func _process(delta):
+	shafts.visible = (
+		city.visible and solar_disc.visible and sun.shadow_enabled and options.detail > 0
+		and -camera.basis.z.dot(sun.basis.z) > .36
+	)
 	if city.visible and DisplayServer.get_name() != "headless":
 		water.reflect_view(camera, options.detail)
 	# Keep vegetation and water still during framing and across both halves of a comparison.
@@ -230,7 +278,14 @@ func graphics(index):
 
 
 func apply_graphics():
+	env.ssao_enabled = options.detail > 0
+	env.glow_enabled = options.detail > 0
+	shafts.material_override.set_shader_parameter("samples", 28 if options.detail == 2 else 14)
 	sun.shadow_enabled = options.shadows > 0
+	var quality = RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM
+	if options.shadows == 2:
+		quality = RenderingServer.SHADOW_QUALITY_SOFT_HIGH
+	RenderingServer.directional_soft_shadow_filter_set_quality(quality)
 	sun.directional_shadow_max_distance = 310. if options.shadows == 2 else 175.
 	smoothing.visible = options.aa == 1
 	var view = get_viewport()

@@ -53,7 +53,7 @@ void fragment(){
         c=texture(shop_signs,(tile+uv)/vec2(4.,6.)).rgb;
         EMISSION=c*vec3(1.,.81,.56)*electricity*.48;
     } else if(kind==6.) {
-        EMISSION=vec3(1.6,1.08,.55)*electricity;
+        EMISSION=vec3(2.7,1.52,.68)*electricity;
     } else if(kind==5.) {
         vec2 t=UV*vec2(6.,5.);
         c+=fine*(.05*sin(t.x*6.283)-.14*pow(fract(t.y),6.));
@@ -98,7 +98,7 @@ void fragment(){
                         c*=1.-.46*lattice;
                         if(electricity>0. && !frame && !door && bay>.68){
                             vec3 lamp=mix(vec3(.93,.52,.21),vec3(.88,.77,.55),step(.94,bay));
-                            EMISSION=lamp*electricity*(.36+.53*f)*(1.-.88*lattice);
+                            EMISSION=lamp*electricity*(.42+.72*f)*(1.-.88*lattice);
                         }
                     }
                 }

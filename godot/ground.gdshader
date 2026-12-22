@@ -87,16 +87,11 @@ void fragment() {
     base=mix(base,grass,roads.g);
     vec2 bump=paving_axis*(surface.rg-.5)*fade*paving*(1.-road)*(1.-roads.g);
     NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*vec3(bump.x,0.,bump.y));
-    vec2 flow=vec2(0.);
     if(wave_scale>0.){
         roads=vec3(0.,0.,1.);
         occlusion=0.;
         river=0.;
     } else if(river>0.){
-        // Encoded angles cannot be interpolated across the channel and the dry bank.
-        vec2 cell=floor(city_uv*vec2(textureSize(regional_cover,0)));
-        float angle=(texelFetch(regional_cover,ivec2(cell),0).g*2.-1.)*PI;
-        flow=vec2(cos(angle),sin(angle));
         float wet_edge=smoothstep(.39,.65,outer.b+monsoon*.23+grit*.09);
         base=mix(base,vec3(.53,.465,.385)+stain+.32*grit-.105*wet_edge,river);
         roads.b=smoothstep(.60-monsoon*.26,.73-monsoon*.26,outer.b+grit*.038);
@@ -115,12 +110,24 @@ void fragment() {
     ROUGHNESS=mix(.98,.29,roads.b)-monsoon*.13;
     SPECULAR=.12+roads.b*.29;
     if(roads.b>.01){
-        vec2 adv=p-flow*nature_time*(.65+1.25*monsoon);
-        vec2 slope=waves(adv).yz*(wave_scale>0. ? wave_scale : 1.);
+        vec2 slope=waves(p).yz*(wave_scale>0. ? wave_scale : 1.);
+        float current=.5;
         if(d<85.){
-            float fine=noise(adv*4.7+vec2(-nature_time,0.))-.5;
-            float crosswind=noise(adv*8.3+vec2(0.,nature_time*1.7))-.5;
-            slope+=vec2(fine,crosswind)*(.033+.044*monsoon+.035*river)*(1.-smoothstep(9.,85.,d));
+            vec2 fine;
+            if(river>0.){
+                vec2 flow=flow_at(city_uv);
+                // Crossfade two short trips downstream so the texture never stretches at bends.
+                float phase=fract(nature_time*.5+.19*noise(p*.09));
+                vec2 drift=flow*(.65+1.25*monsoon)*2.;
+                vec3 a=stream(p-drift*(phase-.5),flow);
+                vec3 b=stream(p-drift*(fract(phase+.5)-.5)+vec2(8.,-7.),flow);
+                vec3 ripples=mix(a,b,smoothstep(0.,1.,abs(phase*2.-1.)));
+                fine=ripples.xy;
+                current=mix(.5,ripples.z,fade*smoothstep(0.,.5,length(flow)));
+            } else {
+                fine=vec2(noise(p*4.7-vec2(nature_time,0.)),noise(p*8.3+vec2(0.,nature_time*1.7)))-.5;
+            }
+            slope+=fine*(.033+.044*monsoon+.047*river)*(1.-smoothstep(9.,85.,d));
             if(monsoon>0.) slope+=drop_slope(p*1.7)*.16*monsoon*fade;
         }
         if(splash_on && distance(p,splash_origin+splash_size*.5)<splash_size*.72){
@@ -138,13 +145,12 @@ void fragment() {
         float fringe=max(abs(uv.x-.5),abs(uv.y-.5));
         float weight=(1.-smoothstep(.45,.50,fringe))*(1.-smoothstep(.8,4.,abs(world.y-mirror_level)));
         reflected=mix(reflected,texture(reflection,uv).rgb,weight);
-        float current=noise(vec2(dot(adv,flow)*.48,dot(adv,vec2(-flow.y,flow.x))*3.));
         vec3 pool=vec3(.115,.28,.228)+.045*stain;
         if(wave_scale>0. && wave_scale<.5) pool=vec3(.24,.27,.13)+stain*.37;
         vec3 silt=vec3(.245,.241,.192)+.11*(current-.45)+monsoon*vec3(.058,.006,-.022);
         vec3 tint=mix(pool,silt,river);
-        float froth=noise(adv*2.7+noise(p*1.9));
-        tint+=river*.23*smoothstep(.72,.94,.6*current+.4*froth)*fade;
+        float froth=smoothstep(.66,.90,current+.32*dot(slope,vec2(1.)));
+        tint+=river*(.18+.14*monsoon)*froth;
         ALBEDO=mix(ALBEDO,tint*(1.-fresnel),roads.b);
         EMISSION=mix(EMISSION,reflected*fresnel,roads.b);
         ROUGHNESS=mix(ROUGHNESS,.215+river*.19+monsoon*.06,roads.b);

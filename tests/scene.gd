@@ -218,10 +218,13 @@ func check_graphics(game):
 	check(view.msaa_3d == Viewport.MSAA_4X and game.sun.directional_shadow_max_distance == 310., "high preset")
 	click(origin + Vector2(75, 114))
 	check(not game.sun.shadow_enabled and view.msaa_3d == Viewport.MSAA_DISABLED, "low preset")
+	check(not game.env.ssao_enabled and not game.env.glow_enabled, "low skips occlusion and bloom")
 	click(origin + Vector2(190, hud.frame.size.y - 44))
 	check(hud.page == "settings", "graphics back button")
 	click_setting(hud, "Medium")
 	check(game.smoothing.visible and game.sun.shadow_enabled and view.scaling_3d_scale == 1., "medium preset")
+	check(game.env.ssao_enabled and game.env.glow_enabled, "medium restores occlusion and bloom")
+	check(game.sun.shadow_blur > 1. and game.sun.directional_shadow_blend_splits, "soft shadows")
 	hud.close()
 
 
@@ -231,6 +234,34 @@ func click_setting(hud, title):
 			click(item.get_global_rect().get_center())
 			return
 	check(false, "Missing setting " + title)
+
+
+func check_sunbeams(game):
+	var env = game.env
+	check(env.ambient_light_source == Environment.AMBIENT_SOURCE_SKY, "sky lights the scene")
+	check(env.reflected_light_source == Environment.REFLECTION_SOURCE_SKY, "sky reflections")
+	check(env.tonemap_mode != Environment.TONE_MAPPER_LINEAR, "HDR tone mapping")
+	var haze = env.fog_height_density
+	check(env.fog_enabled and haze > 0., "height haze")
+	var original = game.camera.transform
+	var sun = game.sun.basis.z
+	game.camera.look_at(game.camera.position + sun)
+	game._process(0.)
+	check(game.shafts.visible and game.solar_disc.basis.z.is_equal_approx(sun), "rays follow sun")
+	game.graphics(0)
+	game._process(0.)
+	check(not game.shafts.visible, "low skips sunbeams")
+	game.graphics(1)
+	game.rain = 1.
+	game.light()
+	game._process(0.)
+	check(not game.shafts.visible and env.fog_height_density > haze, "monsoon dims sun and thickens haze")
+	game.rain = 0.
+	game.light()
+	game.camera.look_at(game.camera.position - sun)
+	game._process(0.)
+	check(not game.shafts.visible, "skip rays when looking away")
+	game.camera.transform = original
 
 
 func check_lighting(game):
@@ -371,6 +402,9 @@ func check_water(game):
 		water.advance(water.DT, 0.)
 	check(water.remaining == 0. and not game.city.ground.get_shader_parameter("splash_on"), "wave fades")
 	check(water.disturb(Vector2(4202, -656), 1.), "Bagmati river click")
+	var bank = water.flow_at(Vector2(4197, -656))
+	check(bank.y > .5 and bank.length() < water.current.length(), "current slows by the bank")
+	check(water.flow_at(Vector2(4198, -647)).x < water.current.x and water.current.x < 0., "Bagmati bend")
 	var start = water.origin
 	check(water.wet.has(0) and water.wet.has(1), "river patch straddles shoreline")
 	for tick in 30:
@@ -490,6 +524,7 @@ func run():
 	for point in clipped:
 		check(edge.has_point(point), "minimap stays within its atlas tile")
 	check_graphics(game)
+	check_sunbeams(game)
 	check_lighting(game)
 	await check_walker(game)
 	check_water(game)

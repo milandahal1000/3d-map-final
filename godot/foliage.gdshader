@@ -1,18 +1,20 @@
 shader_type spatial;
 render_mode cull_disabled;
-global uniform float nature_time;
-global uniform float rainfall_strength;
+#include "res://wind.gdshaderinc"
 uniform sampler2D foliage : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 varying vec3 light_factor;
 varying float bloom;
 
 void vertex() {
     float h = max(0., VERTEX.y);
-    float phase = dot(MODEL_MATRIX[3].xz, vec2(.18, .12)) + nature_time * 1.8;
-    float gust = sin(phase) + .47 * sin(phase * 1.83 + INSTANCE_CUSTOM.r * 2.);
-    float flutter = UV2.x == 1. ? sin(phase * 3.2 + VERTEX.x * 7.) * (1. - UV.y) : 0.;
+    // Convert a world-space bend into the randomly rotated, non-uniform instance.
+    mat2 footprint = mat2(MODEL_MATRIX[0].xz, MODEL_MATRIX[2].xz);
+    vec2 lean = inverse(footprint) * WIND * MODEL_MATRIX[1].y;
+    float sway = gust(MODEL_MATRIX[3].xz);
+    float flutter = UV2.x == 1. ? sin(nature_time * 5.8 + VERTEX.x * 7. + INSTANCE_CUSTOM.r * TAU) * (1. - UV.y) : 0.;
     VERTEX.xz *= 1. + (INSTANCE_CUSTOM.b - .5) * (h - .65);
-    VERTEX.x += h * h * ((INSTANCE_CUSTOM.a - .5) * .19 + (.009 * gust + .018 * flutter) * (1. + 1.87 * rainfall_strength));
+    VERTEX.x += h * h * ((INSTANCE_CUSTOM.a - .5) * .19 + .014 * flutter * (.52 + sway));
+    VERTEX.xz += lean * (.016 * h * h * sway);
     VERTEX.y += h * .045 * sin(10. * VERTEX.x + 7. * VERTEX.z + 9. * INSTANCE_CUSTOM.r);
     bool spring = INSTANCE_CUSTOM.g < .09;
     vec2 tile = vec2(1.);

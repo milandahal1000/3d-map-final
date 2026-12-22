@@ -15,6 +15,7 @@ static func build(city):
 	mesh.rings = 5
 	var material = ShaderMaterial.new()
 	material.shader = preload("res://stones.gdshader")
+	material.set_shader_parameter("relief", preload("res://map/relief.png"))
 	mesh.material = material
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 2071

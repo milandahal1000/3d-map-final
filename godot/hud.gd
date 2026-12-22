@@ -667,7 +667,7 @@ func graphics_options():
 	)
 	option_row(335, lang("Shadow distance", "छायाको दूरी"), [off, "175 m", "310 m"], opts.shadows, "shadows")
 	var detail = lang(["Low", "Medium", "High"], ["न्यून", "मध्यम", "उच्च"])
-	option_row(427, lang("Model detail", "नमुनाको विवरण"), detail, opts.detail, "detail")
+	option_row(427, lang("Models and effects", "नमुना र प्रभावहरू"), detail, opts.detail, "detail")
 	button(
 		frame,
 		21,

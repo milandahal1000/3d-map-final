@@ -4,7 +4,7 @@ Explore a 3D reconstruction of Kathmandu on **1 April 2015**, before the earthqu
 
 [Start the app](#start-the-app) · [Map coverage](#map-coverage) · [Screenshots](#screenshots) · [Run from source](#run-from-source)
 
-![Views from the current build. Rani Pokhari temple reflected in the pond, trees in Ratna Park, grass at Tundikhel and stones on the Bagmati riverbank.](docs/nature.jpg)
+![Sunbeams through the trees at Ratna Park, Rani Pokhari reflected in the water, river stones beside the Bagmati and streetlights in Asan during rain.](docs/nature.jpg)
 
 ## Map coverage
 
@@ -64,6 +64,14 @@ Choose **Valley heritage** on either map. Select Patan Durbar Square, Bhaktapur 
 
 Use the language button for Nepali. Open **Settings** for the time of day, rain, graphics, labels and credits.
 
+### Phase 14 light, wind and water
+
+- At **Ratna Park**, set the clock to **06:30** in Settings. Look east through the trees for sunbeams between the branches. The same gusts move the instanced trees and grass. Increase **Rain** to strengthen the wind and thicken the haze in the valley.
+- Follow the **Bagmati** at **Pashupatinath**. A flow map steers foam and ripples around bends and slows the current at the riverbank. The stones use height displacement and triplanar texturing. Temple masonry uses the same texture projections while keeping its original shape.
+- Choose **Asan** and **Night**. Emissive windows, streetlights and butter lamps glow against the brickwork. Switch on **Load shedding** to see which lights stay on. Rain particles fade as they meet the paving and walls.
+
+The sky provides image-based lighting and reflections. Filmic tone mapping balances bright roofs and shaded alleys. Height fog gathers on lower ground. Medium and High add ambient occlusion, soft shadows, sunbeams and bloom.
+
 ### Phase 13 walking and jumping
 
 Press **G** to walk with a backpacker. The camera follows behind and moves closer near walls. Use **WASD** to move relative to the view. Hold **Shift** to run. Tap **Space** to jump from the ground, including while running. Land before jumping again.
@@ -77,7 +85,7 @@ The cursor disappears when you enter Walk mode. Move the mouse to look around wi
 - At **Pashupatinath**, follow the Bagmati footpath to see the stones on the bank. Raise **Rain** in **Settings** to see a wider, faster current. For a calmer reflection, visit **Kamal Pokhari**.
 - Look closely at the joints between stones at **Sundhara**. The shallow water around the inner paving reflects the walls. Clicking the basin selects the landmark.
 
-The nearest visible water surface reflects the scene. Distant water uses the sky colour. The model detail setting controls reflection resolution. A click starts a local four-second wave simulation. Clicking farther away moves the simulation to the new spot.
+The nearest visible water surface reflects the scene. Distant water uses the sky colour. The **Models and effects** setting controls reflection resolution. A click starts a local four-second wave simulation. Clicking farther away moves the simulation to the new spot.
 
 ### Phase 11 city coverage
 
@@ -133,13 +141,13 @@ Reference photos stay on your computer. The app keeps a preview in memory until 
 
 Choose **Settings → Adjust graphics** to see the frame rate while changing the current view. Select a preset to reset all four options. The app starts each session on Medium.
 
-| Preset | 3D resolution | Edge smoothing | Shadows | Model detail |
+| Preset | 3D resolution | Edge smoothing | Shadows | Models and effects |
 |---|---:|---|---|---|
 | Low | 75% | Off | Off | Low |
 | Medium | 100% | Fast | 175 m | Medium |
 | High | 100% | 4× MSAA | 310 m | High |
 
-Fast smooths edges before the map and text are drawn. For sharper thin details, try **2×** or **4×**. For a smoother walk, reduce **3D resolution** to 90% or 85%. The interface stays at the window resolution. Model detail controls how quickly imported meshes simplify with distance.
+Fast smooths edges before the map and text are drawn. For sharper thin details, try **2×** or **4×**. For a smoother walk, reduce **3D resolution** to 90% or 85%. The interface stays at the window resolution. **Models and effects** controls how quickly distant models simplify. Low also skips ambient occlusion, bloom and sunbeams. High uses more depth samples for the sunbeams. Turn off shadows to disable both cast shadows and sunbeams.
 
 ## Historical limits
 

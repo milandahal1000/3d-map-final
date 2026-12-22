@@ -65,7 +65,10 @@ func height_image():
 
 # The index is the district atlas's water and flow channels, in 16-pixel squares.
 func sample(point: Vector2) -> Vector2:
-	var coord = Vector2i((point - city.districts.bounds.position) * pixel_scale)
+	return sample_pixel(Vector2i(((point - city.districts.bounds.position) * pixel_scale).floor()))
+
+
+func sample_pixel(coord: Vector2i) -> Vector2:
 	if coord.x < 0 or coord.y < 0:
 		return Vector2.ZERO
 	var tile = tiles.get(coord / 16)
@@ -73,6 +76,24 @@ func sample(point: Vector2) -> Vector2:
 		return Vector2.ZERO
 	var i = 2 * ((coord.y % 16) * 16 + coord.x % 16)
 	return Vector2(tile[i], tile[i + 1])
+
+
+# Match flow_texel and flow_at in water.gdshaderinc, including slower high-water margins.
+func flow_texel(coord: Vector2i) -> Vector2:
+	var channel = sample_pixel(coord)
+	if channel.x == 0. or channel.x == 255.:
+		return Vector2.ZERO
+	var speed = 1. if channel.x == 198. else (.4 if channel.y else 0.)
+	return Vector2.from_angle((channel.y / 127.5 - 1.) * PI) * speed
+
+
+func flow_at(point: Vector2) -> Vector2:
+	var p = (point - city.districts.bounds.position) * pixel_scale - Vector2(.5, .5)
+	var cell = Vector2i(p.floor())
+	var f = p - Vector2(cell)
+	var a = flow_texel(cell).lerp(flow_texel(cell + Vector2i.RIGHT), f.x)
+	var b = flow_texel(cell + Vector2i.DOWN).lerp(flow_texel(cell + Vector2i.ONE), f.x)
+	return a.lerp(b, f.y)
 
 
 func reflect_view(camera, detail):
@@ -143,7 +164,7 @@ func disturb(point: Vector2, rain: float):
 		back.fill(0.)
 		center = Vector2i(SIDE / 2, SIDE / 2)
 		origin = point - (Vector2(center) + Vector2(.5, .5)) * STEP
-		current = Vector2.ZERO if channel.x == 255. else Vector2.from_angle((channel.y / 127.5 - 1.) * PI)
+		current = flow_at(point)
 		update_banks(limit)
 	# A short depression surrounded by a raised rim displaces water without adding a net wave.
 	for y in range(-5, 6):
@@ -187,6 +208,7 @@ func advance(delta: float, rain: float):
 	while elapsed >= DT:
 		elapsed -= DT
 		remaining = maxf(0., remaining - DT)
+		current = flow_at(origin + Vector2.ONE * (SIDE / 2 + .5) * STEP)
 		origin += current * (.65 + 1.25 * rain) * DT
 		var limit = lerpf(170., 103., rain)
 		if origin.distance_squared_to(mask_origin) > .36 or (limit <= 148.) != (bank_limit <= 148.):

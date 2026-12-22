@@ -11,7 +11,7 @@ var saved_fov: float
 var saved_ui: bool
 var focus := 25.
 var blur := 0.
-var lens = MeshInstance3D.new()
+var lens: MeshInstance3D
 var reference: ImageTexture
 var dialog: FileDialog
 var message := ""
@@ -23,17 +23,7 @@ var bearing_label: Label
 
 
 func _ready():
-	var quad = QuadMesh.new()
-	quad.size = Vector2(2, 2)
-	lens.mesh = quad
-	lens.layers = game.City.HIDE_FROM_MIRROR
-	lens.extra_cull_margin = 16384.
-	lens.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	lens.material_override = ShaderMaterial.new()
-	lens.material_override.shader = preload("res://photo_focus.gdshader")
-	lens.material_override.render_priority = 126
-	lens.hide()
-	camera.add_child(lens)
+	lens = game.camera_effect(preload("res://photo_focus.gdshader"), 125)
 	get_window().files_dropped.connect(drop_files)
 
 

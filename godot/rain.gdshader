@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, skip_vertex_transform, fog_disabled;
 
+uniform sampler2D depth : hint_depth_texture, filter_nearest, repeat_disable;
 uniform float rain_time = 0.;
 uniform float daylight = 1.;
 varying float opacity;
@@ -23,7 +24,11 @@ void vertex() {
 }
 
 void fragment() {
+    // Fade over the last 14 cm before a drop meets an opaque surface.
+    float z = mix(CLIP_SPACE_FAR, 1., textureLod(depth, SCREEN_UV, 0.).r);
+    vec4 surface = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2. - 1., z, 1.);
+    float fade = smoothstep(0., .14, VERTEX.z - surface.z / max(surface.w, .00001));
     vec2 edge = abs(2. * UV - 1.);
     ALBEDO = mix(vec3(.58, .69, .86), vec3(.84, .91, .97), daylight);
-    ALPHA = opacity * (1. - edge.x * edge.x) * (1. - edge.y * edge.y) * mix(.59, 1., daylight);
+    ALPHA = opacity * fade * (1. - edge.x * edge.x) * (1. - edge.y * edge.y) * mix(.59, 1., daylight);
 }

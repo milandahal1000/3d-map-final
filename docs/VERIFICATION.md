@@ -1,5 +1,25 @@
 # Desktop verification
 
+## Phase 14 light, wind and water
+
+- Godot 4.8 imported a fresh copy of the staged project and ran the scene checks without warnings or errors. All 30 Python tests passed. Scene checks cover the lighting presets, the direction of the sun, rain and height fog, bank currents and the Bagmati bend. Click waves on Rani Pokhari stayed in place.
+- In OpenGL, paired 1152 × 648 captures held the camera and animation time fixed. Switching ambient occlusion, shadow filtering, bloom and sunbeams independently changed the rendered pixels. The comparison views used Ratna Park for occlusion and sunbeams, Kasthamandap for shadows and Asan for bloom.
+- Separate tests checked wind and rain in OpenGL and Vulkan. In OpenGL, pausing the wind produced identical frames. Rain softened against an opaque test wall and kept the same appearance against the sky. A 1600 × 900 run also covered the photo lens and split comparison with the sun behind a tree.
+- Both ZIPs passed CRC and SHA-256 checks. The Linux ZIP rendered Ratna Park on High and Pashupatinath in rain. Under Wine, the Windows ZIP rendered the Nepali bridge walk in rain and the standalone EXE rendered Asan at night in rain. Wine reported an SDR white level warning. Native Windows remains untested.
+- The project uses [Godot’s Compatibility renderer](https://docs.godotengine.org/en/stable/tutorials/rendering/renderers.html). Sunbeams use a screen-space approximation of volumetric light scattering. The shader samples depth 14 times per pixel on Medium and 28 on High where shafts are visible. Shadows outside the frame are missing from this estimate.
+
+These measurements used the follow camera on Medium at 08:30 with Intel Iris Xe on Linux. Godot reported a 1920 × 1043 viewport. Each average covers 1.8 seconds after 20 warm-up frames. These short samples exclude travel and loading.
+
+| Walk | Average FPS |
+|---|---:|
+| Kasthamandap | 59.9 |
+| Ratna Park | 43.8 |
+| Thamel | 50.1 |
+| Rani Pokhari | 39.7 |
+| Swayambhunath | 38.4 |
+
+A separate High preset run at 1280 × 720 averaged 48.6 FPS at Ratna Park, 64.5 FPS at Kasthamandap and 39.4 FPS at Rani Pokhari. The lower resolution limits direct comparisons with the Medium results.
+
 ## Phase 13 character and Walk controls
 
 - All 30 Python tests passed. A clean Godot 4.8 import passed the scene checks. Each of the 36 stops showed the character with at least 3 m of camera clearance and retained the 1.65 m first-person view. The Swayambhunath start moved 3 m toward the stupa to clear the wall behind the character.
