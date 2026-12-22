@@ -156,6 +156,22 @@ func check_roof_tiles(model, buildings):
 	check(seeds.size() == samples.size(), "distinct building palettes")
 
 
+func check_shrine_tiles(model):
+	var walls = {}
+	var roofs = {}
+	model.Markets.build(model)
+	for block in model.blocks.values():
+		var arrays = block.commit_to_arrays()
+		var colors = arrays[Mesh.ARRAY_COLOR]
+		var styles = arrays[Mesh.ARRAY_TEX_UV2]
+		for i in styles.size():
+			if styles[i].x == 1.:
+				walls[colors[i].a] = true
+			elif styles[i].x == 5.:
+				roofs[colors[i].a] = true
+	check(walls.size() == 3 and walls == roofs and not walls.has(1.), "three distinct market shrine palettes")
+
+
 func check_building_heights(game, map):
 	var model = game.City.new()
 	model.grid = map.grid
@@ -179,6 +195,7 @@ func check_building_heights(game, map):
 		model.blocks.clear()
 		count += 1
 	check(count == 44, "19 layered buildings, 23 shaped roofs, a low plinth and an unpitched temple")
+	check_shrine_tiles(model)
 	model.halos.free()
 	model.districts.free()
 	model.free()

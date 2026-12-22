@@ -63,6 +63,10 @@ static func base(city, x, z, size):
 static func shrine(city, x, z, width, depth, tiers):
 	var size = Vector3(width, 0, depth)
 	var p = base(city, x, z, size + Vector3.UP * 8.)
+	# These hand-built shrines have no footprint ID. Keep one palette across all tiers.
+	var tile_seed = (1 + hash(Vector2(x, z)) % 254) / 255.
+	var brick = Color("a35838", tile_seed)
+	var roof = Color(Color("b14d34") if tiers == 1 else BRASS, tile_seed)
 	city.box(p, size * .5 + Vector3.UP * .27, Color("91816d"))
 	var y = .27
 	for i in tiers:
@@ -83,7 +87,7 @@ static func shrine(city, x, z, width, depth, tiers):
 				eave + r * a,
 				eave + r * b,
 				floor_pos + r * b,
-				Color("a35838"),
+				brick,
 				1,
 				bays,
 				2. if tiers == 1 else 1.
@@ -93,7 +97,7 @@ static func shrine(city, x, z, width, depth, tiers):
 				ridge + inner * a,
 				ridge + inner * b,
 				eave + outer * b,
-				Color("b14d34") if tiers == 1 else BRASS,
+				roof,
 				5,
 				bays * 2.,
 				2.
