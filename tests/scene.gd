@@ -102,6 +102,8 @@ func check_walker(game):
 	game.switch_mode("walk")
 	for tick in 5:
 		await physics_frame
+	var deck_y = game.city.pins.rani_pokhari.y + .15
+	check(absf(body.position.y - deck_y) < .02, "feet on raised bridge at spawn")
 	aim_walk(game, body.position + Vector3.BACK)
 	key(KEY_W, true)
 	key(KEY_SHIFT, true)
@@ -111,7 +113,7 @@ func check_walker(game):
 		await physics_frame
 	key(KEY_W, false)
 	key(KEY_SHIFT, false)
-	check(body.is_on_floor(), "jump lands against bridge edge")
+	check(body.grounded and absf(body.position.y - deck_y) < .02, "jump lands on top of bridge deck")
 	check(not game.city.blocked(Vector2(body.position.x, body.position.z)), "jump stays on bridge")
 	game.home()
 
@@ -779,7 +781,8 @@ func run():
 	check(game.walker.position.distance_to(game.city.pins.sundhara) > 13., "pit rim collision")
 	game.visit("rani_pokhari")
 	game.switch_mode("walk")
-	await walk_route(game, [[790, -430], [782, -430]])
+	await walk_route(game, [[790, -430], [782, -430], [793, -430]])
+	check(absf(game.walker.position.y - game.city.pins.rani_pokhari.y - .15) < .02, "walk onto raised bridge from bank")
 	game.home()
 	game.switch_mode("walk")
 	# Follow the historic Yogbir Singh Marg from the square, keeping left through narrow bends.

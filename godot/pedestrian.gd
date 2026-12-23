@@ -1,14 +1,24 @@
 extends Node3D
 
 const APPEARANCE_SEED := 2
+const BLEND_TIME := .14
+const TAKEOFF_TIME := .10
+const MIN_FALL_TIME := .13
+const LAND_TIME := .20
+
+enum State { IDLE, WALK, RUN, JUMP_START, AIRBORNE, FALL, LAND }
+
+var state := State.IDLE
+var state_time := 0.
 var rig = preload("res://pedestrian_model.gd").new()
 var phase := 0.
 var breath := 0.
 var motion := 0.
 var run := 0.
 var air := 0.
-var landing := 0.
-var impact := 0.
+var rise := 0.
+var tuck := 0.
+var lead := 1.
 
 
 func _ready():
@@ -25,50 +35,92 @@ func rotate_joint(index: int, angles: Vector3):
 	rig.set_bone_pose_rotation(index, Quaternion.from_euler(angles))
 
 
+func reset():
+	state = State.IDLE
+	state_time = 0.
+	phase = 0.
+	motion = 0.
+	run = 0.
+	air = 0.
+	rise = 0.
+	tuck = 0.
+	animate(0., 0., true, 0.)
+
+
+func next_state(speed: float, grounded: bool, vertical_speed: float) -> State:
+	if not grounded:
+		if vertical_speed <= 0.:
+			return State.FALL
+		if state == State.AIRBORNE or (state == State.JUMP_START and state_time >= TAKEOFF_TIME):
+			return State.AIRBORNE
+		return State.JUMP_START
+	if state == State.FALL and state_time > MIN_FALL_TIME:
+		return State.LAND
+	if state == State.LAND and state_time < LAND_TIME:
+		return State.LAND
+	if speed < .10:
+		return State.IDLE
+	return State.RUN if speed >= 3.5 else State.WALK
+
+
 func animate(delta: float, speed: float, grounded: bool, vertical_speed: float):
+	var next = next_state(speed, grounded, vertical_speed)
+	if next != state:
+		state = next
+		state_time = 0.
+		if state == State.JUMP_START:
+			# Lead with the foot that is already forward.
+			lead = 1. if phase > .5 else -1.
+	state_time += delta
 	breath += delta * 2.1
-	var blend = 1. - exp(-delta * 14.)
-	motion = lerpf(motion, smoothstep(.05, 1.45, speed), blend)
-	run = lerpf(run, smoothstep(2., 5., speed), blend)
-	# Soften the knees on impact and reach for the ground while descending.
-	impact = impact * exp(-delta * 10.) if grounded else smoothstep(1., 5., -vertical_speed)
-	landing = lerpf(landing, impact if grounded else 0., 1. - exp(-delta * 24.))
-	air = lerpf(air, 0. if grounded else 1., blend)
-	var tuck = 0. if grounded else smoothstep(-6., -.5, vertical_speed)
-	# Stance occupies just over half a walking cycle and less than a third of a run.
-	# Derive cadence from distance travelled so shoes track the ground.
-	var duty = lerpf(.52, .28, run)
-	var stride = lerpf(72., 79., run)
+	var blend = delta / BLEND_TIME
+	motion = move_toward(motion, smoothstep(.1, 1.5, speed), blend)
+	run = move_toward(run, smoothstep(2., 5., speed), blend)
+	air = move_toward(air, 0. if grounded else 1., blend)
+	rise = move_toward(rise, 1. if state in [State.JUMP_START, State.AIRBORNE] else 0., blend)
+	tuck = move_toward(tuck, 1. if state == State.AIRBORNE else 0., blend)
+	var landing = pow(sin(PI * minf(1., state_time / LAND_TIME)), 2) if state == State.LAND else 0.
+
+	# Advance the stance foot by the distance travelled, then swing it forward.
+	var duty = lerpf(.52, .27, run)
+	var stride = lerpf(70., 72., run)
 	phase = fposmod(phase + delta * speed * 100. * duty / stride, 1.)
-	var cycle = TAU * (phase - duty * .5)
-	var step = motion * (1. - air)
+	var cycle = TAU * phase
+	var airborne = smoothstep(0., 1., air)
+	var step = motion * (1. - airborne)
 	var lean = sin(cycle) * step
-	var bob = (3. - 7. * run) * cos(2. * cycle)
-	var height = 91.5 + step * (bob - 3.5 - 6. * run) - landing * 13.
-	rig.set_bone_pose_position(rig.hips, Vector3(-1.8 * cos(cycle) * step, height, 0.))
-	var chest = Vector3(
-		-.045 - .06 * motion - .12 * run - .14 * landing + .014 * sin(breath), -.14 * lean, .029 * lean
-	)
+	var bob = (3. - 5.7 * run) * cos(2. * cycle)
+	var height = 92.3 + step * (bob - 4.6 - 4.1 * run) - landing * (12. - 6. * run)
+	var sway = -1.8 * cos(cycle) * step + .65 * sin(breath) * (1. - motion)
+	rig.set_bone_pose_position(rig.hips, Vector3(sway, height, landing * 2.))
+	var chest = Vector3(-.035 - .06 * motion - .12 * run - .26 * landing + .012 * sin(breath),
+		-.14 * lean + .16 * lead * rise, .029 * lean)
 	rotate_joint(rig.chest, chest)
-	rotate_joint(rig.head, -chest * .8 + Vector3(.018 * sin(breath), 0, 0))
+	rotate_joint(rig.head, -chest * .76 + Vector3(.018 * sin(breath), .05 * sin(breath * .6), 0))
 	for i in 2:
 		var s = i * 2 - 1
-		var t = fposmod(phase + i * .5, 1.)
-		# Constant-speed stance, then the foot lifts and swings forward.
+		var t = fposmod(phase + i * .5 + duty * .5, 1.)
 		var swing = clampf((t - duty) / (1. - duty), 0., 1.)
-		var lift = sin(swing * PI)
-		var z = stride * ((t / duty - .5) if t < duty else (.5 - smoothstep(0., 1., swing)))
-		var y = 9. + lift * motion * (10. + run * 20.)
-		z = lerpf(z * motion, s * (14. + 7. * tuck), air)
-		y = lerpf(y, 9. + tuck * (13. + 7. * s + 4. * clampf(vertical_speed * .2, -1., 1.)), air)
-		# Equal thigh and shin lengths give a closed-form two-joint solution.
-		var down = height - y
-		var bend = acos(clampf(Vector2(down, z).length() / (2. * rig.SEGMENT), 0., 1.))
-		var angle = atan2(-z, down) + bend
-		rotate_joint(rig.legs[i][0], Vector3.RIGHT * angle)
-		rotate_joint(rig.legs[i][1], Vector3.RIGHT * (-2. * bend))
-		var pitch = 2. * bend - angle - (.47 + .46 * run) * lift * step - (.29 + s * .19) * air * tuck
-		rotate_joint(rig.legs[i][2], Vector3.RIGHT * pitch)
-		var swing_arm = -.09 - .10 * run - (.34 + .37 * run) * s * lean + .018 * sin(breath)
-		rotate_joint(rig.arms[i][0], Vector3(lerpf(swing_arm, -.11 + s * .78, air), 0., s * (.095 + .31 * air + .09 * landing)))
-		rotate_joint(rig.arms[i][1], Vector3.RIGHT * lerpf(.32 + .13 * motion + .90 * run, 1.08, air))
+		var lift = pow(sin(swing * PI), 1.6)
+		var stride_z = stride * ((t / duty - .5) if t < duty else (.5 - smoothstep(0., 1., swing)))
+		# Extend on descent. Keep both soles planted through a stationary landing.
+		var z = lerpf(s * 6., stride_z, motion)
+		z = lerpf(z, s * 6. + s * lead * (12. * rise + 6. * tuck), airborne) - landing * 2.
+		var y = 9. + lift * step * (10. + run * 20.) + air * (rise * 7. + tuck * (17. + s * lead * 6.))
+		var pitch = -(.38 + .47 * run) * lift * step - (.29 + s * lead * .14) * air * tuck
+		plant(i, height - y, z, pitch)
+		var swing_arm = -.09 + .025 * run - (.34 + .37 * run) * s * lean + .018 * sin(breath)
+		var reach = lerpf(swing_arm, -.10 + s * lead * .88 * rise, air)
+		var spread = .095 + .60 * air - .40 * rise + .17 * landing
+		rotate_joint(rig.arms[i][0], Vector3(reach - .28 * landing, 0., s * spread))
+		var elbow = lerpf(.32 + .13 * motion + .90 * run, .68 + .54 * rise, air)
+		rotate_joint(rig.arms[i][1], Vector3.RIGHT * elbow)
+
+
+func plant(i: int, down: float, z: float, pitch: float):
+	# Equal thigh and shin lengths give a closed-form two-joint solution.
+	var bend = acos(clampf(Vector2(down, z).length() / (2. * rig.SEGMENT), 0., 1.))
+	var angle = atan2(-z, down) + bend
+	rotate_joint(rig.legs[i][0], Vector3.RIGHT * angle)
+	rotate_joint(rig.legs[i][1], Vector3.RIGHT * (-2. * bend))
+	rotate_joint(rig.legs[i][2], Vector3.RIGHT * (2. * bend - angle + pitch))

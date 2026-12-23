@@ -260,6 +260,17 @@ func blocked(pos):
 func pond_edge():
 	var ring = water[RANI]
 	var level = pins.rani_pokhari.y
+	# Match old_core_models.causeway and ease the 15 cm step at the west bank.
+	var deck = StaticBody3D.new()
+	var profile = CollisionPolygon3D.new()
+	profile.depth = 3.2
+	profile.polygon = PackedVector2Array([
+		Vector2(-85.8, -.13), Vector2(-85.8, 0), Vector2(-85, .15), Vector2(-6.9, .15), Vector2(-6.9, -.13)
+	])
+	deck.position = pins.rani_pokhari
+	deck.rotation.y = deg_to_rad(landmarks.rani_pokhari[2])
+	deck.add_child(profile)
+	add_child(deck)
 	select_block(pins.rani_pokhari)
 	for i in range(1, ring.size()):
 		var a = Vector3(ring[i - 1].x, level, ring[i - 1].y)
@@ -391,7 +402,7 @@ func terrain_patch(x0, z0, openings):
 				if opening.has_point(center):
 					cut_out = true
 					break
-			# Keep the walking floor at bridge level even where the visual surface has a cutout.
+			# Keep the terrain beneath the raised bridge, including the water cutout.
 			var on_map = playable.has_point(center)
 			for index in [a - width - 1, a - width, a - 1, a - 1, a - width, a]:
 				if not cut_out:

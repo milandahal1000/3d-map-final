@@ -50,5 +50,31 @@ func run():
 	check(hash(rig.get_node("Top").mesh.surface_get_arrays(0)) == outfits[0], "Swapped to first outfit")
 	rig.set_appearance(0)
 	check(hash(rig.get_node("Body").mesh.surface_get_arrays(0)) == portraits[0], "Repeatable seed")
+	check_motion(avatar)
 	print("Avatar test failures: ", failures)
 	quit(int(failures > 0))
+
+
+func check_motion(avatar):
+	var dt = 1. / 60.
+	var states = avatar.State
+	avatar.reset()
+	for i in 6:
+		avatar.animate(dt, 0., false, -1.)
+	check(avatar.state == states.FALL, "Walk-off goes straight to fall")
+	avatar.animate(dt, 0., true, 0.)
+	check(avatar.state == states.IDLE, "Small step down skips landing")
+	for i in 12:
+		avatar.animate(dt, 2., true, 0.)
+	check(avatar.state == states.WALK and avatar.run == 0., "Walk at 2 m/s")
+	for i in 12:
+		avatar.animate(dt, 3.5, true, 0.)
+	check(is_equal_approx(avatar.run, .5), "Blend strides at intermediate speed")
+	for i in 12:
+		avatar.animate(dt, 5., true, 0.)
+	check(avatar.state == states.RUN and avatar.run == 1., "Run at 5 m/s")
+	avatar.animate(dt, 0., true, 0.)
+	check(avatar.run > .8 and avatar.motion > .8, "Do not snap to idle")
+	for i in 10:
+		avatar.animate(dt, 0., true, 0.)
+	check(avatar.motion == 0. and avatar.run == 0., "Return to idle within 0.2 s")

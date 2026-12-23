@@ -27,6 +27,7 @@ Walk mode on Intel Iris Xe, Linux, OpenGL Compatibility, 1280 × 720 Medium, 08:
 | 1 · Baseline | 91.1 | 67.5 | 45.0 |
 | 2 · Controller | 93.9 | 68.5 | 47.7 |
 | 3 · Rig and clothing | 94.9 | 69.0 | 49.9 |
+| 4 · Animation | 95.9 | 69.9 | 49.8 |
 
 ## 2. Controller on a flat floor, ledge and gap
 
@@ -44,6 +45,8 @@ Walk mode on Intel Iris Xe, Linux, OpenGL Compatibility, 1280 × 720 Medium, 08:
 | Press 100 ms after leaving the ledge | 1.100 m | 0.517 s |
 
 A late takeoff starts below the opposite ledge so the feet meet the platform sooner. Both grace windows accept six ticks at 60 Hz. Seven and eight ticks are rejected. The test also checks the 22 m/s fall limit, sliding along a blocked edge, holding Space through contact and resetting a queued jump on teleport.
+
+The headless course produced the same jump heights and airtimes at simulated frame rates of 30, 60 and 144 FPS with physics fixed at 60 Hz.
 
 The foot sphere sweeps to 3.5 cm below the soles. A walkable surface and a slide contact must agree before the controller accepts a landing. Gravity is 24 m/s² on ascent and 39.6 m/s² on descent. Ground steering responds immediately on tight corners.
 
@@ -70,3 +73,21 @@ The four original characters share a 13-bone skeleton. Elbow and knee weights be
 | 3 | Patterned sweater | 1.75 m | 3,854 |
 
 The previous model used 9,136 triangles. Each seed also selects the hairstyle and skin tone. Run `godot --path godot -- --outfit=1` and press **G** to see the kurta. In code, `rig.dress(1)` changes only the clothes.
+
+## 4. Movement and landing
+
+![Idle, walk, run, jump start, airborne, fall and land on the gap course](step-4.jpg)
+
+[Watch the gap crossing and quarter-speed landing](step-4.mp4) · [Animation settings](../../godot/pedestrian.gd)
+
+The rig blends poses over 0.14 seconds. The walk and run stride mix follows speed between 2 and 5 m/s. The forward foot leads takeoff. During descent, the legs extend and the arms open for balance.
+
+Only a descent longer than 0.13 seconds triggers the 0.20-second landing. The test measures a 12 cm hip drop on a standing landing, with both heels and toes on the ground. A short step down returns directly to locomotion. A buffered jump can interrupt the landing immediately.
+
+The final build cleared 60 FPS in two of the three measured views. Swayambhunath still averaged 49.8 FPS on the test laptop. Its view drew about 2.82 million primitives, including the character. All four comparisons used Medium. A separate run at Swayambhunath reached 150.8 FPS on the existing Low preset, which renders at 75% resolution and disables shadows.
+
+### Checking contact on the map
+
+![The walker in Thamel and Kasthamandap, a jump at Kamal Pokhari and a landing at Rani Pokhari](../walk.jpg)
+
+At Rani Pokhari the rendered causeway sits 15 cm above the pond's underlying terrain collision. A matching deck collider with a sloped west approach now supports the walker. The city test checks the starting height, landing near the railing, and walking from the deck to the bank and back.

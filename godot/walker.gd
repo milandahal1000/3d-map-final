@@ -57,6 +57,7 @@ func place(x, z, city, camera, target = null):
 	buffered_ticks = 0
 	jump_held = false
 	can_cut = false
+	avatar.reset()
 	if target != null:
 		camera.look_at_from_position(position + Vector3.UP * 1.65, target)
 		avatar.rotation.y = camera.rotation.y

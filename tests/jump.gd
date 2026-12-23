@@ -41,6 +41,7 @@ func start():
 func flight(label, direction := Vector3.ZERO, tap := false, press_tick := -1):
 	var takeoff = body.position.y
 	var apex = 0.
+	var states = []
 	for elapsed in 60:
 		if tap and elapsed == 4:
 			body.release_jump()
@@ -48,8 +49,14 @@ func flight(label, direction := Vector3.ZERO, tap := false, press_tick := -1):
 			body.release_jump()
 			body.jump()
 		await tick(direction)
+		var state = body.avatar.state
+		if states.is_empty() or states.back() != state:
+			states.append(state)
 		apex = maxf(apex, body.position.y - takeoff)
 		if body.grounded:
+			if label == "Held":
+				var anim = body.avatar.State
+				check(states == [anim.JUMP_START, anim.AIRBORNE, anim.FALL, anim.LAND], "Jump animation order")
 			print("%s  %.3f m  %.3f s" % [label, apex, (elapsed + 1) * DT])
 			if tap:
 				check(apex > 0. and apex < body.JUMP_HEIGHT * .8, "Early release cuts the ascent")
@@ -77,9 +84,18 @@ func run():
 	await start()
 	body.jump()
 	var duration = await flight("Held")
-	for i in 10:
+	var rig = body.avatar.rig
+	var squat = 0.
+	for i in 14:
 		await tick()
 		check(body.grounded, "Holding Space repeated the jump")
+		squat = maxf(squat, 92.3 - rig.get_bone_pose_position(rig.hips).y)
+		for leg in rig.legs:
+			var ankle = rig.get_bone_global_pose(leg[2])
+			for z in [-19, 7]:
+				var sole = ankle * Vector3(0, -9, z)
+				check(absf(sole.y) < .1, "Keep heel and toe planted through impact")
+	check(squat > 10. and body.avatar.state == body.avatar.State.IDLE, "Landing compresses and recovers")
 	body.release_jump()
 	body.jump()
 	var short_duration = await flight("Tap", Vector3.ZERO, true)
