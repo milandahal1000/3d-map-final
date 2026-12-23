@@ -1,4 +1,4 @@
-"""Illustrative parked commuter bike in metres, facing Godot's -Z direction."""
+"""Parked and rideable commuter bikes in metres, facing Godot's -Z direction."""
 
 from math import cos, radians, sin, tau
 
@@ -10,9 +10,10 @@ from trimesh.visual.texture import TextureVisuals
 
 BLACK, RUBBER, STEEL, CHROME = "222329", "18181b", "646b71", "bac5c8"
 PAINT, CREAM, AMBER = "b92929", "ffdea0", "ff931e"
+HEADLIGHT, TAILLIGHT = "fff4c4", "f3341d"
 
 
-def bike_parts(parked):
+def bike_parts(parked, wheels=None):
     parts = []
 
     def add(mesh, color):
@@ -34,6 +35,7 @@ def bike_parts(parked):
 
     # Turn the tyre, rim and raised mudguard around the X axle.
     for z in (-0.655, 0.655):
+        start = len(parts)
         axle = [[0, 0, 1, 0], [1, 0, 0, 0.31], [0, 1, 0, z], [0, 0, 0, 1]]
         add(tm.creation.torus(0.26, 0.05, 24, 8, transform=axle), RUBBER)
         add(tm.creation.annulus(0.199, 0.22, 0.055, sections=24, transform=axle), CHROME)
@@ -43,6 +45,9 @@ def bike_parts(parked):
             a = i * tau / 16
             tip = (0, 0.31 + 0.21 * cos(a), z + 0.21 * sin(a))
             rod(((-1) ** i * 0.036, 0.31, z), tip, 0.004, CHROME, 3)
+        if wheels is not None:
+            wheels["front" if z < 0 else "rear"] = parts[start:]
+            del parts[start:]
         profile = [
             (0.32, -0.06),
             (0.34, -0.051),
@@ -81,7 +86,7 @@ def bike_parts(parked):
     )
     shell([(0.38, 0.772, 0.174, 0.069), (0.42, 0.775, 0.174, 0.069)], "453e38")
     box((0, 0.713, 0.749), (0.106, 0.083, 0.157), BLACK)
-    box((0, 0.713, 0.846), (0.155, 0.085, 0.088), "f3341d")
+    box((0, 0.713, 0.846), (0.155, 0.085, 0.088), TAILLIGHT)
     rod((-0.17, 0.86, 0.84), (0.17, 0.86, 0.84), 0.015, CHROME)
 
     # Air-cooled single, cooling fins, kickstand, pegs and swept exhaust.
@@ -122,41 +127,62 @@ def bike_parts(parked):
             box((side * 0.189, y, z), (0.06, 0.05, 0.058), AMBER)
     rod((0, 0.881, -0.489), (0, 0.881, -0.646), 0.101, BLACK, 14)
     rod((0, 0.881, -0.63), (0, 0.881, -0.656), 0.104, CHROME, 14)
-    rod((0, 0.881, -0.656), (0, 0.881, -0.666), 0.089, "fff4c4", 14)
+    rod((0, 0.881, -0.656), (0, 0.881, -0.666), 0.089, HEADLIGHT, 14)
     return parts
 
 
-def build():
-    parts = bike_parts(parked=True)
-    lean = tm.transformations.rotation_matrix(radians(6), [0, 0, 1])
-    for part, _ in parts:
-        part.apply_transform(lean)
-    points = np.vstack([m.bounds for m, _ in parts])
-    center = (points.min(axis=0) + points.max(axis=0)) * [0.5, 0, 0.5]
+def build(parked=True):
+    groups = {"bike": [], "paint": []}
+    parts = bike_parts(parked, None if parked else groups)
+    center = np.zeros(3)
+    colors = {PAINT: "paint"}
+    if parked:
+        lean = tm.transformations.rotation_matrix(radians(6), [0, 0, 1])
+        for part, _ in parts:
+            part.apply_transform(lean)
+        points = np.vstack([m.bounds for m, _ in parts])
+        center = (points.min(axis=0) + points.max(axis=0)) * [0.5, 0, 0.5]
+    else:
+        colors.update({HEADLIGHT: "headlight", TAILLIGHT: "taillight"})
+    for part, color in parts:
+        groups.setdefault(colors.get(color, "bike"), []).append((part, color))
+    lights = {"headlight": [1.0, 0.83, 0.53], "taillight": [0.8, 0.025, 0.005]}
     scene = tm.Scene()
-    for name, painted in [("bike", False), ("paint", True)]:
-        group = [(mesh, color) for mesh, color in parts if (color == PAINT) == painted]
+    for name, group in groups.items():
+        painted = name == "paint"
         mesh = tm.util.concatenate([m for m, _ in group])
+        paint = PAINT if parked else "ac1520"
         material = PBRMaterial(
             name=name,
-            baseColorFactor=colour(PAINT if painted else "ffffff"),
+            baseColorFactor=colour(paint if painted else "ffffff"),
+            emissiveFactor=lights.get(name),
             metallicFactor=0.12,
-            roughnessFactor=0.33 if painted else 0.64,
+            roughnessFactor=(0.33 if parked else 0.24) if painted else 0.64,
         )
         mesh.visual = TextureVisuals(material=material)
         if not painted:
             mesh.visual.vertex_attributes["color"] = np.repeat(
                 [colour(c) for _, c in group], [len(m.vertices) for m, _ in group], axis=0
             ).astype(np.uint8)
-        scene.add_geometry(mesh.apply_translation(-center), geom_name=name, node_name=name)
+        axle = mesh.bounds.mean(axis=0) if name in ("front", "rear") else np.zeros(3)
+        scene.add_geometry(
+            mesh.apply_translation(-center - axle), geom_name=name, node_name=name,
+            transform=tm.transformations.translation_matrix(axle),
+        )
     triangles = sum(len(m.faces) for m in scene.geometry.values())
     assert triangles < 4000
     assert all(m.area_faces.min() > 1e-10 and np.isfinite(m.vertices).all() for m in scene.geometry.values())
-    np.testing.assert_allclose(scene.bounds, [[-0.4, 0, -0.965], [0.4, 1.296, 0.965]], atol=0.002)
-    print(f"motorbike: {triangles} triangles, {scene.extents.round(3)} m")
+    if parked:
+        np.testing.assert_allclose(scene.bounds, [[-0.4, 0, -0.965], [0.4, 1.296, 0.965]], atol=0.002)
+    else:
+        for name, z in [("front", -0.655), ("rear", 0.655)]:
+            np.testing.assert_allclose(scene.graph[name][0][:3, 3], [0, 0.31, z], atol=1e-6)
+        np.testing.assert_allclose(scene.bounds[0, 1], 0, atol=1e-6)
+    print(f"{'motorbike' if parked else 'ride'}: {triangles} triangles, {scene.extents.round(3)} m")
     return scene
 
 
 if __name__ == "__main__":
-    bike = build()
-    (OUTPUT / "motorbike.glb").write_bytes(tm.exchange.gltf.export_glb(bike, include_normals=True))
+    for name in ("motorbike", "ride"):
+        bike = build(parked=name == "motorbike")
+        (OUTPUT / f"{name}.glb").write_bytes(tm.exchange.gltf.export_glb(bike, include_normals=True))

@@ -6,7 +6,7 @@ const TAKEOFF_TIME := .10
 const MIN_FALL_TIME := .13
 const LAND_TIME := .20
 
-enum State { IDLE, WALK, RUN, JUMP_START, AIRBORNE, FALL, LAND }
+enum State { IDLE, WALK, RUN, JUMP_START, AIRBORNE, FALL, LAND, RIDE }
 
 var state := State.IDLE
 var state_time := 0.
@@ -126,3 +126,44 @@ func plant(i: int, down: float, z: float, pitch: float):
 	rotate_joint(rig.legs[i][0], Vector3.RIGHT * angle)
 	rotate_joint(rig.legs[i][1], Vector3.RIGHT * (-2. * bend))
 	rotate_joint(rig.legs[i][2], Vector3.RIGHT * (2. * bend - angle + pitch))
+
+
+func ride(delta: float, speed: float):
+	state = State.RIDE
+	breath += delta * 2.1
+	# Match the saddle, grips and foot pegs in scripts/motorbike.py, in centimetres.
+	var hips = Vector3(0, 90, 20)
+	rig.set_bone_pose_position(rig.hips, hips)
+	var lean = -.32 - .055 * smoothstep(2., 12., absf(speed)) + .008 * sin(breath)
+	var spine = Quaternion(Vector3.RIGHT, lean)
+	rig.set_bone_pose_rotation(rig.chest, spine)
+	rotate_joint(rig.head, Vector3(-lean * .85, .025 * sin(breath), 0))
+	for i in 2:
+		var side = i * 2 - 1
+		var shoulder = hips + spine * Vector3(side * 20., 45, 0)
+		var grip = Vector3(side * 31.8, 105.6, -39.1)
+		reach(rig.arms[i], grip - shoulder, Vector3(side * .65, -1., 0.), 31., 32., spine)
+		var ankle = Vector3(side * 22.5, 38.8, 10.8)
+		if i == 0:
+			# Swing the left boot around the peg and plant it as the bike stops.
+			var down = 1. - smoothstep(.1, 2., absf(speed))
+			ankle = ankle.lerp(Vector3(-28.5, 9., 15.), down)
+			ankle.x -= 14. * down * (1. - down)
+		var leg = ankle - hips - Vector3(side * 9., 0, 0)
+		reach(rig.legs[i], leg, Vector3(side * .38, 0., -1.), rig.SEGMENT, rig.SEGMENT)
+
+
+func reach(
+	bones: Array, target: Vector3, pole: Vector3, upper: float, lower: float, parent := Quaternion.IDENTITY
+):
+	# Solve the elbow or knee in the plane of the target and its outward bend.
+	var axis = target.normalized()
+	var along = (target.length_squared() + upper * upper - lower * lower) / (2. * target.length())
+	var bend = sqrt(maxf(0., upper * upper - along * along))
+	var joint = axis * along + pole.slide(axis).normalized() * bend
+	var first = Quaternion(Vector3.DOWN, joint.normalized())
+	var second = Quaternion(Vector3.DOWN, (target - joint).normalized())
+	rig.set_bone_pose_rotation(bones[0], parent.inverse() * first)
+	rig.set_bone_pose_rotation(bones[1], first.inverse() * second)
+	if bones.size() == 3:
+		rig.set_bone_pose_rotation(bones[2], second.inverse())

@@ -321,6 +321,7 @@ func sync_mouse(focused := true):
 func switch_mode(next):
 	dragging = false
 	hud.close()
+	walker.dismount()
 	walker.hide()
 	if next == "walk":
 		free_cursor = false
@@ -541,6 +542,12 @@ func _unhandled_input(event):
 			KEY_SPACE:
 				if mode == "walk" and not hud.page:
 					walker.jump()
+			KEY_V:
+				if mode == "walk" and not hud.page:
+					if walker.toggle_bike(city, camera):
+						hud.refresh()
+					else:
+						hud.bike_hint()
 			KEY_P:
 				photo.open()
 			KEY_ESCAPE:
@@ -679,6 +686,9 @@ func _physics_process(delta):
 		camera.position.y = clampf(
 			camera.position.y, city.height_at(camera.position.x, camera.position.z) + 1., 650.
 		)
+	elif walker.bike.visible:
+		var vel = walker.bike.drive(move, boost, Input.is_key_pressed(KEY_SPACE), camera, city, delta)
+		walker.move(vel, camera, city, delta)
 	else:
 		move.y = 0.
 		var vel = move.rotated(Vector3.UP, camera.rotation.y).normalized() * (5. if boost else 2.)
@@ -693,6 +703,14 @@ func capture():
 		match action:
 			"walk", "fly", "tour", "orbit":
 				switch_mode(action)
+			"ride":
+				if mode != "walk":
+					switch_mode("walk")
+				for tick in 4:
+					await get_tree().physics_frame
+				if not walker.toggle_bike(city, camera):
+					push_error("No room to mount the motorbike")
+				hud.refresh()
 			"after":
 				set_period(City.Period.AFTER)
 			"rebuilt":

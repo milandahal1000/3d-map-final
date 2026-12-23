@@ -18,6 +18,8 @@ func run():
 	root.add_child(avatar)
 	var rig = avatar.rig
 	check(rig is Skeleton3D and rig.get_bone_count() >= 13, "Articulated skeleton")
+	rig.helmet(false)
+	check(not rig.has_node("Helmet"), "Walkers skip helmet geometry")
 	var outfits = []
 	var portraits = []
 	for id in 4:
@@ -43,6 +45,18 @@ func run():
 		check(top not in outfits and face not in portraits, "Distinct outfit and appearance")
 		outfits.append(top)
 		portraits.append(face)
+		rig.helmet(true)
+		var helmet = rig.get_node("Helmet")
+		var shell = helmet.mesh.surface_get_arrays(0)
+		check(helmet.visible and helmet.skin == rig.binding, "Helmet uses the rider skeleton")
+		for i in shell[Mesh.ARRAY_VERTEX].size():
+			check(shell[Mesh.ARRAY_BONES][4 * i] == rig.head, "Helmet follows head")
+		var body_data = rig.get_node("Body").mesh.surface_get_arrays(0)
+		for i in body_data[Mesh.ARRAY_VERTEX].size():
+			if body_data[Mesh.ARRAY_BONES][4 * i] == rig.head:
+				check(helmet.mesh.get_aabb().has_point(body_data[Mesh.ARRAY_VERTEX][i]), "Helmet fits hair and face")
+		rig.helmet(false)
+		check(not helmet.visible, "Dismount hides helmet")
 
 	var body = rig.get_node("Body").mesh
 	rig.dress(0)
@@ -51,6 +65,7 @@ func run():
 	rig.set_appearance(0)
 	check(hash(rig.get_node("Body").mesh.surface_get_arrays(0)) == portraits[0], "Repeatable seed")
 	check_motion(avatar)
+	check_rider(avatar)
 	print("Avatar test failures: ", failures)
 	quit(int(failures > 0))
 
@@ -78,3 +93,24 @@ func check_motion(avatar):
 	for i in 10:
 		avatar.animate(dt, 0., true, 0.)
 	check(avatar.motion == 0. and avatar.run == 0., "Return to idle within 0.2 s")
+
+
+func check_rider(avatar):
+	var rig = avatar.rig
+	for speed in [0., 1., 5., 12., -3.]:
+		avatar.ride(1. / 60., speed)
+		check(avatar.state == avatar.State.RIDE, "Motorbike pose")
+		for i in 2:
+			var side = i * 2 - 1
+			var palm = rig.get_bone_global_pose(rig.arms[i][1]) * (Vector3.DOWN * 32.)
+			check(palm.distance_to(Vector3(side * 31.8, 105.6, -39.1)) < .1, "Hand on grip")
+			var knee = rig.get_bone_global_pose(rig.legs[i][1]).origin
+			check(knee.x * side > 20., "Knee clears bike frame")
+			var boot = rig.get_bone_global_pose(rig.legs[i][2])
+			var sole = boot * Vector3(0, -9, -5)
+			if i == 1 or absf(speed) >= 2.:
+				check(sole.distance_to(Vector3(side * 22.5, 29.8, 5.8)) < .1, "Boot on foot peg")
+			elif speed == 0.:
+				check(absf(sole.y) < .1, "Left foot touches ground at rest")
+	avatar.reset()
+	check(avatar.state == avatar.State.IDLE, "Dismount returns to standing")

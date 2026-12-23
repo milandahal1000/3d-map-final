@@ -36,6 +36,7 @@ var frames = []
 var split := .5
 var frame
 var rate: Label
+var tips: Label
 
 
 func setup(node):
@@ -158,6 +159,11 @@ func current_record():
 
 func description():
 	return current_record()["description_ne" if game.nepali else "description_en"]
+
+
+func bike_hint():
+	tips.text = lang("Stand on open ground to mount the motorbike.", "मोटरसाइकल चढ्न खुला ठाउँमा उभिनुहोस्।")
+	tips.create_tween().tween_callback(refresh).set_delay(2.)
 
 
 func refresh():
@@ -301,13 +307,18 @@ func refresh():
 		)
 		if game.mode == "walk":
 			hint = lang(
-				"WASD  walk   ·   Shift  run   ·   Space  jump   ·   " + (
-					"Drag  look   ·   Alt  lock mouse" if game.free_cursor else "Mouse  look   ·   Alt  cursor"
+				"WASD walk  ·  Shift run  ·  Space jump  ·  V motorbike  ·  " + (
+					"Drag look  ·  Alt lock" if game.free_cursor else "Mouse look  ·  Alt cursor"
 				),
-				"WASD  हिँड्नुहोस्   ·   Shift  दौड   ·   Space  उफ्रनुहोस्   ·   " + (
+				"WASD हिँड्नुहोस्  ·  Shift दौड  ·  Space उफ्रनुहोस्  ·  V मोटरसाइकल  ·  " + (
 					"Alt  कर्सर लुकाउनुहोस्" if game.free_cursor else "Alt  कर्सर देखाउनुहोस्"
 				)
 			)
+			if game.walker.bike.visible:
+				hint = lang(
+					"W accelerate  ·  A/D steer  ·  S reverse  ·  Space brake  ·  Shift faster  ·  V dismount",
+					"W अगाडि  ·  A/D मोड्नुहोस्  ·  S पछाडि  ·  Space ब्रेक  ·  Shift छिटो  ·  V ओर्लनुहोस्"
+				)
 		if game.mode == "orbit":
 			hint = lang(
 				"Drag  rotate      ·      Scroll  zoom      ·      [  ]  change site",
@@ -318,7 +329,7 @@ func refresh():
 			label(caption, 18, 6, 546, 29, site_name(game.selected), 19, GOLD, true)
 			label(caption, 18, 34, 546, 61, description(), 15).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		else:
-			var tips = label(self, mid - 287, h - 114, 574, 25, hint, 14)
+			tips = label(self, mid - 287, h - 114, 574, 25, hint, 14)
 			tips.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			tips.add_theme_constant_override("outline_size", 5)
 			tips.add_theme_color_override("font_outline_color", Color("172222c9"))

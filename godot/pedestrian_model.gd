@@ -212,6 +212,28 @@ func coiffure(hair: Color, style: int):
 		band(Color("c69d62"), Vector3(-4.8, 16., 14.), Vector3(4.8, 19., 14.), .53, .58)
 
 
+func helmet(on: bool):
+	if has_node("Helmet"):
+		$Helmet.visible = on
+	elif on:
+		begin()
+		attach(head)
+		var stripe = [[17, 12.8, 15.9, 2.2], [19, 12.5, 15.6, 2.2]]
+		shape(INK, [[1, 6, 7], [0, 9, 12, -2], [4, 11, 14, -.5],
+			[10, 12.6, 15, 1], stripe[0]], 0., .83)
+		shape(Color("ba2430"), stripe, 0., .83)
+		shape(INK, [stripe[1], [23, 10.8, 13.2, 2], [26, 7.4, 9, 1.8], [27.5, 0, 0]], 0., .83)
+		var brow = [13, 12.7, 12, -4]
+		shape(Color("425c71"), [[7, 10, 9, -4], [8.5, 11.3, 11.5, -5],
+			[11, 12.3, 12, -4.6], brow], 0., .82)
+		shape(Color("718fa3"), [brow, [15, 12, 11.3, -4], [16, 10, 9, -4]], 0., .82)
+		for side in [-1, 1]:
+			oval(Color("778390"), side * 12.5, 13, -3, .8, 1.7, 1.7)
+		finish("Helmet")
+		$Helmet.material_override = fabric.duplicate()
+		$Helmet.material_override.roughness = .29
+
+
 func set_appearance(seed_id: int):
 	var style = posmod(seed_id, 4)
 	var skin = SKIN[posmod(seed_id + floori(seed_id / 4.), SKIN.size())]

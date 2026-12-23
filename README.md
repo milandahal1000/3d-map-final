@@ -41,7 +41,9 @@ From the project root on this laptop, run `./build/linux/Kathmandu2071.x86_64`. 
 |---|---|
 | Fly / walk / orbit / tour | F / G / O / T |
 | Move / move faster | WASD / hold Shift |
-| Jump in Walk mode | Space |
+| Jump on foot | Space |
+| Mount or dismount a motorbike in Walk mode | V |
+| Accelerate / steer / brake / reverse | W / A and D / Space / hold S |
 | Look around | Move the mouse in Walk mode. With the cursor visible, drag with either button. Arrow keys also turn the view. |
 | Show or hide the cursor while walking | Tap Alt |
 | Switch between first person and the follow camera | Scroll up for first person, down to see the character |
@@ -66,6 +68,12 @@ Choose **Bhaktapur** for the streets around Durbar Square. Select **Taumadhi Squ
 Choose **Valley heritage** for the four heritage sites. Select Patan Durbar Square, Bhaktapur Durbar Square, Swayambhunath Stupa or Boudhanath Stupa. Press **G** for a street view, **C** to compare dates or **I** for a dated photo and sources. The Swayambhu street walk on the Kathmandu & Patan map is a separate stop.
 
 Use the language button for Nepali. Open **Settings** for the time of day, rain, graphics, labels and credits.
+
+### Ride a motorbike
+
+Choose **Jagati** on the Bhaktapur map or **New Baneshwor** on the Kathmandu & Patan map for a long stretch of road. At a landmark, press **G** to enter Walk mode. Face the direction you want to travel, stand on open ground and press **V**.
+
+Hold **W** to accelerate, **Shift** for extra speed and **A** or **D** to steer. Release the throttle to coast. **Space** brakes to a stop. **S** slows the bike and then reverses. Use the mouse to look around and scroll up for first person. Tap **V** again to get off where you are. Changing stops or leaving Walk mode also puts the bike away.
 
 ### Street traffic
 
@@ -187,6 +195,10 @@ Sixteen landmarks show reported damage through May 2015. Kal Bhairav and Sundhar
 ![Day and night traffic in Kathmandu and Bhaktapur.](docs/traffic.jpg)
 
 ### Walk mode
+
+[![Riding in Jagati, Thamel and New Baneshwor](docs/motorbike.jpg)](docs/movement/motorbike.mp4)
+
+[Watch the 14-second motorbike ride](docs/movement/motorbike.mp4)
 
 ![Walking, running and jumping in Kathmandu](docs/walk.jpg)
 

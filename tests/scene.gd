@@ -94,6 +94,83 @@ func check_traffic(game):
 	check(false, "missing straight lane for brake test")
 
 
+func check_motorbike(game):
+	var body = game.walker
+	var bike = body.bike
+	game.home()
+	key(KEY_V, true)
+	key(KEY_V, false)
+	check(not bike.visible, "V is exclusive to Walk mode")
+	game.visit("tundikhel")
+	for i in 5:
+		await physics_frame
+	game.hud.panel("map")
+	key(KEY_V, true)
+	key(KEY_V, false)
+	game.hud.close()
+	check(not bike.visible, "map ignores V")
+	key(KEY_V, true)
+	key(KEY_V, false)
+	check(bike.is_visible_in_tree() and body.avatar.state == body.avatar.State.RIDE, "V mounts the motorbike")
+	check(body.avatar.rig.get_node("Helmet").is_visible_in_tree(), "rider wears a helmet")
+	check(not bike.fits(game.city, Vector3(870, 0, -420), 0.), "bike cannot enter Rani Pokhari")
+	check("dismount" in game.hud.tips.text, "riding controls")
+	var start = body.position
+	var yaw = game.camera.rotation.y
+	key(KEY_W, true)
+	key(KEY_SHIFT, true)
+	for tick in 135:
+		await physics_frame
+	check(body.position.distance_to(start) > 11. and bike.speed > bike.CRUISE, "Shift accelerates past cruising speed")
+	check(bike.spin != 0., "wheels turn")
+	key(KEY_W, false)
+	key(KEY_SHIFT, false)
+	key(KEY_A, true)
+	for tick in 14:
+		await physics_frame
+	key(KEY_A, false)
+	check(game.camera.rotation.y > yaw + .1 and body.avatar.rotation.z > .1, "camera and rider turn left")
+	key(KEY_SPACE, true)
+	for tick in 70:
+		await physics_frame
+		check(body.grounded, "braking never jumps")
+	key(KEY_SPACE, false)
+	check(bike.speed == 0., "Space stops the bike")
+	var stopped = body.position
+	key(KEY_S, true)
+	for tick in 48:
+		await physics_frame
+	key(KEY_S, false)
+	check((body.position - stopped).dot(body.avatar.basis.z) > 1., "S reverses")
+	wheel(MOUSE_BUTTON_WHEEL_UP)
+	check(body.first_person and not bike.is_visible_in_tree(), "first person hides rider and bike")
+	wheel(MOUSE_BUTTON_WHEEL_DOWN)
+	key(KEY_V, true)
+	key(KEY_V, false)
+	check(not bike.visible and body.velocity.length() < .1, "V dismounts without sliding")
+	check(not body.avatar.rig.get_node("Helmet").visible, "helmet comes off with the bike")
+	key(KEY_SPACE, true)
+	for tick in 6:
+		await physics_frame
+	key(KEY_SPACE, false)
+	key(KEY_V, true)
+	key(KEY_V, false)
+	check(not body.grounded and not bike.visible, "walking jump restored and mounting blocked midair")
+	game.visit("jagati")
+	for tick in 5:
+		await physics_frame
+	key(KEY_V, true)
+	key(KEY_V, false)
+	check(bike.visible, "mount in Bhaktapur")
+	var walker = game.city.crowd.walkers[0]
+	check(not bike.fits(game.city, walker.actor.position, 0.), "leave room for a pedestrian")
+	var car = game.city.traffic.vehicles[0]
+	var road = game.city.height_at(car.point.x, car.point.y)
+	check(not bike.fits(game.city, Vector3(car.point.x, road, car.point.y), 0.), "leave room for traffic")
+	game.home()
+	check(not bike.visible, "leaving Walk mode dismounts")
+
+
 func check_walker(game):
 	var body = game.walker
 	game.home()
@@ -902,5 +979,6 @@ func run():
 	game.hour = 17.
 	game.light()
 	await check_traffic(game)
+	await check_motorbike(game)
 	print("Scene checks complete. Failures = ", failures)
 	quit(failures)

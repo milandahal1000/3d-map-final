@@ -4,7 +4,17 @@ import json
 from pathlib import Path
 
 import numpy as np
-from shapely import LineString, Point, Polygon, STRtree, buffer, get_parts, linestrings, points, union_all
+from shapely import (
+    LineString,
+    Point,
+    Polygon,
+    STRtree,
+    buffer,
+    get_parts,
+    linestrings,
+    points,
+    union_all,
+)
 from shapely.ops import substring
 
 ROOT = Path(__file__).resolve().parents[1]

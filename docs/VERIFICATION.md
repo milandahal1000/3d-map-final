@@ -1,5 +1,23 @@
 # Desktop verification
 
+## Street traffic and the Walk mode motorbike
+
+A clean Godot 4.8 import loaded 72,151 buildings and 18 landmarks. The avatar, jump and city tests passed, along with 44 Python tests and Ruff. The scene tests cover traffic braking and resuming, photo mode, mounting, steering, accelerating, braking, reversing, switching cameras and jumping after dismounting.
+
+The rider mounted at all 42 walk starts. All 42 had pedestrians nearby and 41 had vehicles. At Pashupatinath the closest eligible lane is 288 m from the start, outside the 235 m loading radius. The two maps contain 20,115 pedestrian paths and 105,915 directed lane segments. The simulation loads up to 22 pedestrians and 64 vehicles near the visitor.
+
+These short samples used Intel Iris Xe on Linux with a 1280 × 720 window, VSync off and the 08:30 dry setting. Each ride started from rest after 20 warm-up frames and covered about 15 m in 2.5 seconds. Low uses 75% 3D resolution and disables shadows. Thamel and Kalimati averaged below 60 FPS even on Low.
+
+| Ride | Medium FPS | Low FPS |
+|---|---:|---:|
+| Jagati | 57.0 | 96.9 |
+| New Baneshwor | 43.8 | 70.5 |
+| Thamel | 44.1 | 58.3 |
+| Kalimati | 32.0 | 45.6 |
+| Suryabinayak | 63.2 | 112.1 |
+
+Both ZIPs passed CRC, checksum, file comparison and relative link checks. The extracted Linux player rendered Jagati. Under Wine the extracted Windows player rendered New Baneshwor at night and the standalone EXE rendered Kalimati. Wine warned about the SDR white level. Native Windows remains untested.
+
 ## Phase 16 windows, balconies and water tanks
 
 - A fresh Godot 4.8 import loaded 69,494 buildings and 18 landmarks. The scene checks passed, including the height of the parapet above a terrace, the tank base and the street selected for projecting balconies. All 35 Python tests and Ruff passed.

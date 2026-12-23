@@ -18,6 +18,7 @@ var buffered_ticks := 0
 var jump_held := false
 var can_cut := false
 var avatar = preload("res://pedestrian.gd").new()
+var bike = preload("res://motorbike.gd").new()
 var first_person := false
 var arm := FOLLOW_DISTANCE
 var floor_y := 0.
@@ -45,10 +46,43 @@ func _ready():
 	probe.shape = SphereShape3D.new()
 	probe.shape.radius = .18
 	add_child(avatar)
+	avatar.add_child(bike)
 	hide()
 
 
+func dismount():
+	if not bike.visible:
+		return
+	bike.hide()
+	avatar.rig.helmet(false)
+	bike.speed = 0.
+	bike.steer = 0.
+	velocity.x = 0.
+	velocity.z = 0.
+	avatar.rotation = Vector3.UP * avatar.rotation.y
+	avatar.reset()
+
+
+func toggle_bike(city, camera) -> bool:
+	if bike.visible:
+		dismount()
+	elif grounded and bike.fits(city, position, camera.rotation.y):
+		buffered_ticks = 0
+		jump_held = false
+		grace_ticks = 0
+		velocity = Vector3.ZERO
+		avatar.rotation.y = camera.rotation.y
+		bike.show()
+		avatar.rig.helmet(true)
+		bike.update_pose(city, Vector2.ZERO, 0.)
+	else:
+		return false
+	follow(camera)
+	return true
+
+
 func place(x, z, city, camera, target = null):
+	dismount()
 	position = Vector3(x, city.height_at(x, z) + .02, z)
 	floor_y = position.y
 	velocity = Vector3.ZERO
@@ -68,6 +102,8 @@ func place(x, z, city, camera, target = null):
 
 
 func jump():
+	if bike.visible:
+		return
 	buffered_ticks = roundi(JUMP_BUFFER_TIME * Engine.physics_ticks_per_second)
 	jump_held = true
 
@@ -87,9 +123,10 @@ func supported() -> bool:
 
 
 func follow(camera, delta := 0.):
+	var eye = position + Vector3.UP * (1.54 if bike.visible else 1.65)
 	if first_person:
 		avatar.hide()
-		camera.position = position + Vector3.UP * 1.65
+		camera.position = eye
 		return
 	# Let the character rise in the frame during a jump.
 	var pivot = position + Vector3.UP * (1.18 - .45 * maxf(position.y - floor_y, 0.))
@@ -99,7 +136,6 @@ func follow(camera, delta := 0.):
 	# Pull in immediately at walls and ease back out into the street.
 	arm = minf(safe, arm + 7. * delta) if delta else safe
 	avatar.visible = arm >= 1.8
-	var eye = position + Vector3.UP * 1.65
 	camera.position = eye.lerp(pivot + camera.basis.z * arm, smoothstep(.4, 1.8, arm))
 
 
@@ -107,7 +143,9 @@ func move(direction, camera, city, delta):
 	var planar = Vector2(velocity.x, velocity.z)
 	var target = Vector2(direction.x, direction.z)
 	# Turn immediately on narrow streets. Preserve momentum in the air.
-	if grounded and target:
+	if bike.visible:
+		planar = target
+	elif grounded and target:
 		planar = target.normalized() * move_toward(planar.length(), target.length(), GROUND_ACCELERATION * delta)
 	else:
 		var acceleration = GROUND_ACCELERATION if grounded else AIR_ACCELERATION
@@ -151,7 +189,10 @@ func move(direction, camera, city, delta):
 		buffered_ticks = maxi(0, buffered_ticks - 1)
 	var travel = Vector2(position.x - old.x, position.z - old.z)
 	var pace = travel.length() / delta
-	if pace > .1:
-		avatar.rotation.y = lerp_angle(avatar.rotation.y, atan2(-travel.x, -travel.y), 1. - exp(-15. * delta))
-	avatar.animate(delta, pace, grounded, velocity.y)
+	if bike.visible:
+		bike.update_pose(city, travel, delta)
+	else:
+		if pace > .1:
+			avatar.rotation.y = lerp_angle(avatar.rotation.y, atan2(-travel.x, -travel.y), 1. - exp(-15. * delta))
+		avatar.animate(delta, pace, grounded, velocity.y)
 	follow(camera, delta)
