@@ -20,6 +20,7 @@ var sources := {}
 var vehicles: Array[Driver] = []
 var batches: Array[MultiMesh] = []
 var surface := ShaderMaterial.new()
+@onready var signals = preload("res://signals.gd").new()
 var rng := RandomNumberGenerator.new()
 var last := Vector2.INF
 var refill := 0.
@@ -60,6 +61,8 @@ func _ready():
 		batches.append(mesh)
 	rng.seed = 2071
 	lanes = FileAccess.get_file_as_bytes("res://map/traffic.bin").to_vector4_array()
+	add_child(signals)
+	signals.setup(get_parent(), lanes)
 	for i in lanes.size():
 		var row = lanes[i]
 		var start = Vector2(row.x, row.y)
@@ -147,10 +150,17 @@ func cruise(car: Driver) -> float:
 		if other != car and car.point.distance_squared_to(other.point) < 400.:
 			nearby.append(other)
 	var distance = 0.
+	var segment = car.lane
 	for lane in car.approach:
 		var end = Vector2(lanes[lane].x, lanes[lane].y)
 		var dir = start.direction_to(end)
 		var length = start.distance_to(end)
+		if signals.stops.has(segment):
+			var bar = signals.stops[segment]
+			var room = distance + length - bar.x - HALF_LENGTH[car.kind]
+			if signals.must_stop(bar.y, room, car.speed):
+				car.clearance = minf(car.clearance, room - .65)
+		segment = lane
 		if dir.dot(car.forward) < .8:
 			speed = minf(speed, sqrt(10. + 8. * distance))
 		for other in nearby:
@@ -179,6 +189,7 @@ func cruise(car: Driver) -> float:
 
 
 func advance(delta: float, focus: Vector3, walk: bool):
+	signals.advance(delta)
 	var here = Vector2(focus.x, focus.z)
 	var reset = here.distance_to(last) > 80.
 	if reset:

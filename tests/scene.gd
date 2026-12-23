@@ -100,6 +100,49 @@ func check_traffic(game):
 	check(false, "missing straight lane for brake test")
 
 
+func check_signals(city):
+	var traffic = city.traffic
+	var signals = traffic.signals
+	var stops = signals.stops
+	check(stops.size() > 400, "connected lanes at signal-controlled junctions")
+	for lane in stops:
+		var bar = stops[lane]
+		var row = traffic.lanes[lane]
+		var start = Vector2(row.x, row.y)
+		var end = traffic.destination(lane)
+		var dir = start.direction_to(end)
+		if row.z < 6. or start.distance_to(end) - bar.x < 24.:
+			continue
+		var line = end - dir * bar.x
+		city.markings.stream(line)
+		check(not city.markings.active.is_empty(), "road markings near the signal")
+		var car = traffic.Driver.new()
+		car.kind = 0
+		car.point = line - dir * 20.
+		car.forward = dir
+		car.lane = lane
+		car.speed = 8.
+		car.pace = 1.
+		traffic.vehicles.assign([car])
+		traffic.last = line
+		traffic.refill = 20.
+		traffic.think = 0.
+		var focus = Vector3(line.x, 0, line.y)
+		signals.clock = signals.HALF - bar.y
+		for tick in 360:
+			traffic.advance(1. / 60., focus, false)
+		var gap = (line - car.point).dot(dir) - traffic.HALF_LENGTH[0]
+		check(car.speed < .1 and gap > 0. and gap < 1., "front bumper stops before the zebra crossing on red")
+		signals.clock = -bar.y
+		for tick in 150:
+			traffic.advance(1. / 60., focus, false)
+		check((car.point - line).dot(dir) > 2., "driver leaves the stop line on green")
+		signals.clock = signals.GREEN + 1. - bar.y
+		check(signals.must_stop(bar.y, 15., 8.) and not signals.must_stop(bar.y, 1., 8.), "amber braking distance")
+		return
+	check(false, "missing signal test lane")
+
+
 func check_motorbike(game):
 	var body = game.walker
 	var bike = body.bike
@@ -985,6 +1028,7 @@ func run():
 	game.hour = 17.
 	game.light()
 	await check_traffic(game)
+	check_signals(game.city)
 	await check_motorbike(game)
 	print("Scene checks complete. Failures = ", failures)
 	quit(failures)

@@ -84,6 +84,8 @@ Choose **Kalimati** or **New Baneshwor** on the Kathmandu & Patan map, or **Jaga
 
 Listen for nearby engines changing pitch as the vehicles accelerate. The four engine sounds are synthesized. Press **N** or use **Settings → Sound** to mute traffic and your motorbike together.
 
+At **Jagati**, turn around to see the junction behind the starting point. Watch cars stop before the zebra stripes on red. At **New Baneshwor**, follow the dashed lane markings to the next set of lights. The signals also cycle at night.
+
 Open **Settings** and choose **Night** to see headlights and brake lights. **Photo** and the side-by-side comparison hold the vehicles still. Traffic is illustrative in all three periods.
 
 ### Phase 16 windows, balconies and water tanks
@@ -199,6 +201,8 @@ Sixteen landmarks show reported damage through May 2015. Kal Bhairav and Sundhar
 
 [Listen to the stereo engine test](docs/engines.mp3)
 
+![Zebra crossings, stop lines and traffic lights in Kathmandu and Bhaktapur](docs/crossings.jpg)
+
 ### Walk mode
 
 [![Riding in Jagati, Thamel and New Baneshwor](docs/motorbike.jpg)](docs/movement/motorbike.mp4)
@@ -271,6 +275,7 @@ uv pip install -r scripts/requirements.txt
 .venv/bin/python scripts/boundary.py
 .venv/bin/python scripts/city_data.py
 .venv/bin/python scripts/traffic.py
+.venv/bin/python scripts/markings.py
 .venv/bin/python scripts/valley.py
 .venv/bin/python scripts/terrain.py
 .venv/bin/python scripts/footpaths.py

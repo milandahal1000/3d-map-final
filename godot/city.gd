@@ -32,6 +32,7 @@ const PINS = {
 }
 var districts = preload("res://districts.gd").new()
 @onready var traffic = preload("res://traffic.gd").new()
+@onready var markings = preload("res://markings.gd").new()
 @onready var crowd = preload("res://crowd.gd").new()
 var grid: Dictionary
 var ground = ShaderMaterial.new()
@@ -113,6 +114,7 @@ func _ready():
 	add_child(districts)
 	districts.setup(data)
 	add_child(traffic)
+	add_child(markings)
 	add_child(crowd)
 	ground.set_shader_parameter("regional_cover", preload("res://map/regional_cover.png"))
 	ground.set_shader_parameter(
