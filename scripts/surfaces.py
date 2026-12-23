@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image
 from scipy.ndimage import gaussian_filter, map_coordinates
 
 MAP = Path(__file__).resolve().parents[1] / "godot/map"
@@ -50,12 +50,12 @@ def water_index():
     with Image.open(MAP / "regional_cover.png") as cover:
         pixels[:h, :w, 0] = cover.getchannel("B")
         pixels[:h, :w, 1] = cover.getchannel("G")
-    east = Image.new("L", (pixels.shape[1] - w, h))
-    for ring in city["water"].values():
-        if ring[0][0] >= left + width:
-            xy = [((x - left) * w / width - w, (-n - top) * h / depth) for x, n in ring]
-            ImageDraw.Draw(east).polygon(xy, 255)
-    pixels[:h, w:, 0] = east
+    x, z, span, depth_m = city["grid"]["bhaktapur"]
+    u, v = round((x - left) * w / width), round((z - top) * h / depth)
+    size = round(span * w / width), round(depth_m * h / depth)
+    with Image.open(MAP / "bhaktapur_cover.png") as cover:
+        patch = np.asarray(cover.resize(size, Image.Resampling.NEAREST))
+        pixels[v:v + size[1], u:u + size[0]] = patch[:, :, [2, 1]]
     cells = pixels.reshape(pixels.shape[0] // 16, 16, pixels.shape[1] // 16, 16, 2).swapaxes(1, 2)
     blue = cells[:, :, :, :, 0]
     rows, cols = np.nonzero(blue.max(axis=(2, 3)) >= 148)

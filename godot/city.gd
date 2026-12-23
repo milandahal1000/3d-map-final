@@ -39,6 +39,8 @@ var landmarks = PINS.duplicate()
 var neighborhoods := {}
 var entries := {}
 var overview: Rect2
+var bhaktapur: Rect2
+var east_mask: PackedByteArray
 var pins := {}
 var models := {}
 var period := Period.BEFORE
@@ -72,6 +74,14 @@ func _ready():
 	extent = Rect2(limits[0], -limits[3], limits[2] - limits[0], limits[3] - limits[1])
 	var view = grid.overview
 	overview = Rect2(view[0], view[1], view[2], view[3])
+	var frame = grid.bhaktapur
+	bhaktapur = Rect2(frame[0], frame[1], frame[2], frame[3])
+	extent = extent.merge(bhaktapur)
+	east_mask = FileAccess.get_file_as_bytes("res://map/bhaktapur_blocked.bin").decompress(
+		ceili(frame[2] / 8.) * int(frame[3]), FileAccess.COMPRESSION_DEFLATE
+	)
+	ground.set_shader_parameter("bhaktapur", Vector4(frame[0], frame[1], frame[2], frame[3]))
+	ground.set_shader_parameter("bhaktapur_cover", preload("res://map/bhaktapur_cover.png"))
 	var regions = PackedVector4Array()
 	data.buildings.append_array(data.district_details)
 	for key in data.valley:
@@ -243,6 +253,10 @@ func pick(camera, screen):
 
 
 func blocked(pos):
+	if bhaktapur.has_point(pos):
+		var cell = Vector2i(pos - bhaktapur.position)
+		var index = cell.y * ceili(bhaktapur.size.x / 8.) + (cell.x >> 3)
+		return east_mask.is_empty() or (east_mask[index] & (128 >> (cell.x & 7))) != 0
 	if rebuilt and on_podium(pos):
 		return true
 	for id in water:

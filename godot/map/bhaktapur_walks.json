@@ -1,0 +1,74 @@
+[
+  {
+    "id": "siddha_pokhari",
+    "name_en": "Siddha Pokhari",
+    "name_ne": "सिद्ध पोखरी",
+    "osm_id": "way/38605233",
+    "spawn": [11076.40, 3717.61, 1.4],
+    "target": [11178.01, 3681.98],
+    "radius": 185,
+    "description_en": "Start on the southwest side of Siddha Pokhari. Follow the south bank east towards Dudhpati and the old city.",
+    "description_ne": "सिद्ध पोखरीको दक्षिणपश्चिमबाट यात्रा सुरु गर्नुहोस्। दक्षिणी किनार हुँदै पूर्वतर्फ दूधपाटी र पुरानो सहर जानुहोस्।",
+    "sources": [{"title":"OpenStreetMap • Siddha Pokhari","url":"https://www.openstreetmap.org/way/38605233/history"}]
+  },
+  {
+    "id": "taumadhi",
+    "name_en": "Taumadhi Square",
+    "name_ne": "टौमढी चोक",
+    "osm_id": "way/85470341",
+    "spawn": [12050.81, 3796.57, 9.8],
+    "target": [12061.26, 3760.20],
+    "radius": 64,
+    "description_en": "Look north across Taumadhi Square towards the five tiers of Nyatapola. Durbar Square is northwest of here.",
+    "description_ne": "टौमढी चोकबाट उत्तरतिर पाँचतले न्याटपोल मन्दिर हेर्नुहोस्। यहाँबाट दरबार क्षेत्र उत्तरपश्चिममा पर्छ।",
+    "sources": [{"title":"OpenStreetMap • Nyatapola","url":"https://www.openstreetmap.org/way/85470341/history"}]
+  },
+  {
+    "id": "dattatreya",
+    "name_en": "Dattatreya Square",
+    "name_ne": "दत्तात्रय चोक",
+    "osm_id": "way/208031756",
+    "spawn": [12626.60, 3535.18, 4.8],
+    "target": [12657.74, 3537.47],
+    "radius": 78,
+    "description_en": "Face east towards Dattatreya Temple. Walk west through the old streets towards Sukuldhoka and Durbar Square.",
+    "description_ne": "पूर्वतिर दत्तात्रय मन्दिर हेर्नुहोस्। पुराना गल्ली हुँदै पश्चिमतिर सुकुलढोका र दरबार क्षेत्र जानुहोस्।",
+    "sources": [{"title":"OpenStreetMap • Dattatreya Temple","url":"https://www.openstreetmap.org/way/208031756/history"}]
+  },
+  {
+    "id": "kamal_binayak",
+    "name_en": "Kamal Binayak",
+    "name_ne": "कमलविनायक",
+    "osm_id": "way/85471904",
+    "spawn": [13020.84, 3162.34, 1.6],
+    "target": [12961.17, 3170.54],
+    "radius": 150,
+    "description_en": "Look west across Kamal Binayak Pond. The lanes to the southwest lead back towards Dattatreya Square.",
+    "description_ne": "पश्चिमतिर कमलविनायक पोखरी हेर्नुहोस्। दक्षिणपश्चिमका गल्ली हुँदै दत्तात्रय चोकतर्फ फर्कन सकिन्छ।",
+    "sources": [{"title":"OpenStreetMap • Kamal Binayak Pond","url":"https://www.openstreetmap.org/way/85471904/history"}]
+  },
+  {
+    "id": "suryabinayak",
+    "name_en": "Suryabinayak",
+    "name_ne": "सूर्यविनायक",
+    "osm_id": "way/38605395",
+    "spawn": [11689.25, 4522.98, 2.4],
+    "target": [11712.69, 4554.15],
+    "radius": 180,
+    "description_en": "Start south of the old city on the road through Suryabinayak. Turn around to head north towards the river.",
+    "description_ne": "पुरानो सहरको दक्षिणमा सूर्यविनायकको सडकबाट यात्रा सुरु गर्नुहोस्। पछाडि फर्केर उत्तरतिर खोलासम्म जानुहोस्।",
+    "sources": [{"title":"OpenStreetMap • Suryabinayak","url":"https://www.openstreetmap.org/way/38605395/history"}]
+  },
+  {
+    "id": "jagati",
+    "name_en": "Jagati",
+    "name_ne": "जगाती",
+    "osm_id": "way/224835842",
+    "spawn": [12761.36, 4315.01, 2.2],
+    "target": [12800.35, 4315.71],
+    "radius": 210,
+    "description_en": "Look east along the Arniko Highway at Jagati. The old city lies across the river to the northwest.",
+    "description_ne": "जगातीबाट अरनिको राजमार्गको पूर्वतिर हेर्नुहोस्। उत्तरपश्चिमतिर खोलापारि पुरानो सहर पर्छ।",
+    "sources": [{"title":"OpenStreetMap • Arniko Highway","url":"https://www.openstreetmap.org/way/224835842/history"}]
+  }
+]

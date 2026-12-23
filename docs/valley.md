@@ -9,7 +9,15 @@ Press **M** and choose **Valley heritage**. Each pin opens a view of one detaile
 | Swayambhunath | Main stupa | 91 | 30 | 9 | 15 |
 | Boudhanath | Main stupa | 218 | 27 | 6 | 12 |
 
-Each visit covers a **480 × 480 m** square. Patan, Swayambhunath and Boudhanath replace 766 [district footprints](extension.md) with detailed models. Bhaktapur adds 113 footprints in a separate area. Across the whole map, 69,525 records represent 69,494 distinct footprints. You can fly between the sites and walk continuously within the combined area. The historical map has gaps even within the squares, especially in Bhaktapur.
+The table counts the detailed **480 × 480 m** squares only. Patan, Swayambhunath and Boudhanath replace 766 [district footprints](extension.md) with detailed models. The Bhaktapur square lies inside the larger street map. Across both playable areas, 72,183 records represent 72,151 distinct footprints.
+
+## Bhaktapur street map
+
+Press **M** and choose **Bhaktapur**. The Durbar Square pin opens an orbit around Vatsala Durga. The [six street walks](../godot/map/bhaktapur_walks.json) start on mapped roads at Siddha Pokhari, Taumadhi Square, Dattatreya Square, Kamal Binayak, Suryabinayak and Jagati. Select land on the map to fly overhead.
+
+The [Bhaktapur extract](../data/processed/bhaktapur.json) covers **10.40 km²** from 10,400 to 14,400 m east and 2,300 to 4,900 m south of the project origin. This rectangular window includes surrounding streets and fields. It makes no claim to follow the municipal boundary. Kathmandu and Bhaktapur are separate walking areas. Only flight crosses the intervening terrain.
+
+The 1 April 2015 Overpass tile at 85.38–85.50° E and 27.66–27.75° N contains 2,771 building records inside the frame, plus 572 road segments, 20 waterway segments, 337 mapped areas and 44 named places. The renderer merges one pair of identical building outlines and keeps all 113 detailed Durbar Square buildings. Fifteen more temples use estimated profiles. The remaining 2,642 footprints stream in surrounding blocks. Gaps in the original mapping are especially visible west and south of the old city. Buildings, heights, roof shapes and planting outside the detailed square are approximate.
 
 The extractor retains eight Patan buildings tagged both `building=yes` and `building:part=yes`, including [Taleju](https://www.openstreetmap.org/way/120443289/history) and [Hari Shankar](https://www.openstreetmap.org/way/120443315/history). The individual roof and column outlines do not count as additional buildings. Fourteen buildings use mapped parts, including [Nyatapola](https://www.openstreetmap.org/way/85470341/history) at Bhaktapur. Its top roof reaches 30 m. An estimated support joins the gap from 19 to 26 m between tiers. Individual finishes, profile tapers and timber details are illustrative.
 
@@ -44,8 +52,11 @@ Geometry uses local east and north metres from 85.3066° E, 27.7039° N in UTM z
 Run these commands after the district extraction. Keep the raw responses in the local cache. The processed data and models are included for offline use.
 
 ```sh
+.venv/bin/python scripts/city_data.py
 .venv/bin/python scripts/valley.py
 .venv/bin/python scripts/terrain.py
+.venv/bin/python scripts/grass.py
+.venv/bin/python scripts/surfaces.py
 .venv/bin/python scripts/squares.py
 .venv/bin/python scripts/stupas.py
 .venv/bin/python -m unittest tests.test_terrain -v

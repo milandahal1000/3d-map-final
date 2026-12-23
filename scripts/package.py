@@ -20,11 +20,13 @@ def package(system, extension):
     for file in [
         "data/processed/osm.json",
         "data/processed/extension.json",
+        "data/processed/bhaktapur.json",
         "data/processed/valley.json",
         "data/processed/boundary.json",
         "scripts/config.yaml",
         "godot/map/walks.json",
         "godot/map/districts.json",
+        "godot/map/bhaktapur_walks.json",
         "data/landmarks/landmarks.json",
         "docs/osm.md",
         "docs/extension.md",

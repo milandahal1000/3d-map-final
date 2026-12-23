@@ -18,20 +18,20 @@ vec3 waves(vec2 p) {
 }
 // Regional green stores the downstream angle, blue distinguishes channel, bank and pond.
 // Blend velocity vectors, since adjacent angles near -PI and PI both point west.
-vec2 flow_texel(ivec2 cell) {
-    vec2 data=texelFetch(regional_cover,cell,0).gb;
+vec2 flow_texel(sampler2D atlas, ivec2 cell) {
+    vec2 data=texelFetch(atlas,cell,0).gb;
     if(data.y<.3 || data.y>.9) return vec2(0.);
     float angle=(data.x*2.-1.)*PI;
     float speed=data.y>.7 ? 1. : (data.x>0. ? .4 : 0.);
     return speed*vec2(cos(angle),sin(angle));
 }
-vec2 flow_at(vec2 uv) {
-    vec2 size=vec2(textureSize(regional_cover,0));
+vec2 flow_at(sampler2D atlas, vec2 uv) {
+    vec2 size=vec2(textureSize(atlas,0));
     vec2 p=clamp(uv*size-.5,vec2(0.),size-1.5);
     ivec2 c=ivec2(p);
     vec2 f=fract(p);
-    return mix(mix(flow_texel(c),flow_texel(c+ivec2(1,0)),f.x),
-               mix(flow_texel(c+ivec2(0,1)),flow_texel(c+ivec2(1)),f.x),f.y);
+    return mix(mix(flow_texel(atlas,c),flow_texel(atlas,c+ivec2(1,0)),f.x),
+               mix(flow_texel(atlas,c+ivec2(0,1)),flow_texel(atlas,c+ivec2(1)),f.x),f.y);
 }
 // Short streaks follow the local current without rotating the entire texture at bends.
 vec3 stream(vec2 p, vec2 flow) {

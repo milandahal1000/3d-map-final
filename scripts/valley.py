@@ -59,7 +59,7 @@ if __name__ == "__main__":
 
 
 # North-up, one pixel represents ten metres, including the terrain between the four visits.
-VIEW = [-4400, -5800, 17400, 11400]
+VIEW = [-4400, -5800, 18820, 11400]
 
 
 def overview(dem, cx, cz, step, extension, outline, patches):
@@ -87,5 +87,6 @@ def overview(dem, cx, cz, step, extension, outline, patches):
             draw.polygon(px(b["outer"]), (146, 100, 84, 100))
         for r in data.get("rivers", []):
             draw.line(px(r["line"]), "#518d97", max(2, round(r["width_m"] / step)))
-    draw.line(px(outline.exterior.coords), "#886548", 3, joint="curve")
+    for boundary in (outline, city_data.BHAKTAPUR):
+        draw.line(px(boundary.exterior.coords), "#886548", 3, joint="curve")
     return image

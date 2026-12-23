@@ -54,7 +54,7 @@ class CityDataTest(unittest.TestCase):
             self.assertEqual(len({row["id"] for row in data[layer]}), size)
         self.assertTrue(all(b["height_m"] > 0 and b["levels"] > 0 for b in data["buildings"]))
         ids = {b["id"] for b in data["buildings"]}
-        for path in (osm.OUTPUT, city_data.OUTPUT):
+        for path in (osm.OUTPUT, city_data.OUTPUT, osm.OUTPUT.with_name("bhaktapur.json")):
             self.assertFalse({b["id"] for b in json.loads(path.read_text())["buildings"]} - ids)
         tower = next(b for b in data["buildings"] if b["id"] == "way/196249779")
         self.assertEqual((tower["height_m"], tower["height_source"]), (61.8, "height_tag"))

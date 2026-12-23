@@ -6,6 +6,8 @@ uniform sampler2D cover : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D shade : filter_linear_mipmap, repeat_disable;
 uniform sampler2D regional_cover : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 region;
+uniform sampler2D bhaktapur_cover : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec4 bhaktapur;
 uniform sampler2D site_cover : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 sites[4];
 uniform float monsoon = 0.0;
@@ -47,8 +49,11 @@ void fragment() {
     vec2 p=world.xz;
     vec3 roads=texture(cover,UV).rgb;
     float occlusion=texture(shade,UV).r;
-    vec2 city_uv = (p-region.xy)/region.zw;
-    vec4 outer=texture(regional_cover,city_uv);
+    bool east = p.x >= bhaktapur.x && p.x < bhaktapur.x+bhaktapur.z &&
+                p.y >= bhaktapur.y && p.y < bhaktapur.y+bhaktapur.w;
+    vec4 frame = east ? bhaktapur : region;
+    vec2 city_uv = (p-frame.xy)/frame.zw;
+    vec4 outer = east ? texture(bhaktapur_cover,city_uv) : texture(regional_cover,city_uv);
     float edge = max(abs(UV.x-.5),abs(UV.y-.5));
     float blend = smoothstep(.46,.48,edge);
     roads=mix(roads,outer.rgb,blend);
@@ -115,7 +120,7 @@ void fragment() {
         if(d<85.){
             vec2 fine;
             if(river>0.){
-                vec2 flow=flow_at(city_uv);
+                vec2 flow=east ? flow_at(bhaktapur_cover, city_uv) : flow_at(regional_cover, city_uv);
                 // Crossfade two short trips downstream so the texture never stretches at bends.
                 float phase=fract(nature_time*.5+.19*noise(p*.09));
                 vec2 drift=flow*(.65+1.25*monsoon)*2.;

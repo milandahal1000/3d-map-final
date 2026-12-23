@@ -35,6 +35,7 @@ const SPAWNS = {
 	"thamel": [490.29, -1154.43, 2.8]
 }
 var stops = SPAWNS.duplicate()
+var bhaktapur_walks := []
 var walker = preload("res://walker.gd").new()
 var free_cursor := false
 var hud = Hud.new()
@@ -126,9 +127,11 @@ func _ready():
 	camera.look_at(Vector3(-51, 8, -31))
 	for item in JSON.parse_string(FileAccess.get_file_as_string("res://map/landmarks.json")):
 		sites[item.id] = item
-	for path in ["res://map/walks.json", "res://map/districts.json"]:
+	for path in ["res://map/walks.json", "res://map/districts.json", "res://map/bhaktapur_walks.json"]:
 		for item in JSON.parse_string(FileAccess.get_file_as_string(path)):
 			sites[item.id] = item
+			if path == "res://map/bhaktapur_walks.json":
+				bhaktapur_walks.append(item.id)
 			if "spawn" in item:
 				stops[item.id] = item.spawn
 			var x = item.target[0]
@@ -710,7 +713,7 @@ func capture():
 			"ne":
 				nepali = true
 				hud.refresh()
-			"region", "valley":
+			"region", "valley", "bhaktapur_map":
 				hud.panel("map")
 				hud.change_map(action)
 			"map", "info", "settings", "graphics", "credits":

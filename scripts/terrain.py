@@ -47,7 +47,7 @@ def axis(a, b, core, length, windows):
     # Keep the original 10 m grid at each site. The long gap east of Boudha is scenery.
     rim = np.cumsum(np.geomspace(STEP * 2, 1200, 76)).round()
     samples = np.arange(a, b + 1, 2 * STEP)
-    samples = samples[(samples <= 7200) | (samples >= 11600) | (samples % 100 == 0)]
+    samples = samples[(samples <= 7200) | (samples >= 10200) | (samples % 100 == 0)]
     for lo, span in [(core, length), *windows]:
         samples = np.union1d(samples, np.arange(lo, lo + span + 1, STEP))
     return np.r_[a - rim[::-1], samples, b + rim]
@@ -73,9 +73,12 @@ def openings(sites):
 def terrain(areas, extension, outline, patches):
     left, top, width, depth = region.bounds(outline)
     region_bounds = left, top, width, depth
-    width = 12400 - left
-    cx, cz = left + width // 2, top + depth // 2
-    assert max(width, depth) < (SIZE - 1) * STEP
+    west, south, east, north = map(int, city_data.BHAKTAPUR.bounds)
+    bhaktapur = [west, -north, east - west, north - south]
+    # Keep the existing DEM sample locations fixed when extending the playable surface.
+    cx, cz = 4190, top + depth // 2
+    width = east + 2 * STEP - left
+    assert max(cx - left, left + width - cx, depth // 2) <= SIZE // 2 * STEP
     with rasterio.open(DEM) as src:
         dem = np.empty((SIZE, SIZE), np.float32)
         origin = rasterio.transform.from_origin(
@@ -188,7 +191,7 @@ def terrain(areas, extension, outline, patches):
         local = map_coordinates(
             dem, [(gz - cz) / STEP + SIZE // 2, (gx - cx) / STEP + SIZE // 2], order=1, mode="nearest"
         )
-        blend = np.clip(np.maximum(abs(gx - cx) - width / 2, abs(gz - cz) - depth / 2) / 950, 0, 1)
+        blend = np.clip(np.maximum(abs(gx - (left + width / 2)) - width / 2, abs(gz - cz) - depth / 2) / 950, 0, 1)
         grid = np.round(local * (1 - blend) + hills * blend - height, 3)
         return {
             "east": east.tolist(),
@@ -198,6 +201,7 @@ def terrain(areas, extension, outline, patches):
             "cuts": cuts,
             "extent": list(outline.bounds),
             "region": region_bounds,
+            "bhaktapur": bhaktapur,
             "overview": valley.VIEW,
             "surface": [left, top, width, depth],
             "start": 76,
@@ -358,25 +362,34 @@ def export(data):
     (MAP / "landmarks.json").write_bytes((ROOT / "data/landmarks/landmarks.json").read_bytes())
     outline = city_data.coverage()
     extension = json.loads(OUTPUT.with_name("extension.json").read_text())
-    extension["rivers"] = [
-        r
-        for r in extension["rivers"]
-        if r["tags"].get("covered") != "yes" and r["tags"].get("tunnel", "no") == "no"
-    ]
+    bhaktapur = json.loads(OUTPUT.with_name("bhaktapur.json").read_text())
+    for district in (extension, bhaktapur):
+        district["rivers"] = [
+            r for r in district["rivers"]
+            if r["tags"].get("covered") != "yes" and r["tags"].get("tunnel", "no") == "no"
+        ]
     patches = json.loads(valley.OUTPUT.read_text())
-    grid = terrain(data["areas"], extension, outline, patches)
+    combined = {layer: extension[layer] + bhaktapur[layer] for layer in extension}
+    grid = terrain(data["areas"], combined, outline, patches)
     region_cover = region.landscape(extension, data, outline)
+    east_cover = region.landscape(
+        bhaktapur, {"buildings": []}, city_data.BHAKTAPUR, name="bhaktapur", frame=grid["bhaktapur"]
+    )
     # Detailed visits replace their streamed counterparts, including collision meshes.
     upgraded = {b["id"] for p in patches.values() for b in p["buildings"]}
     detailed = [
-        b for b in extension["buildings"] if ("parts" in b or "roof_shape" in b) and b["id"] not in upgraded
+        b for b in combined["buildings"] if ("parts" in b or "roof_shape" in b) and b["id"] not in upgraded
     ]
+    # Give the surrounding temples the same pitched roof treatment as the square.
+    detailed.extend(
+        b for b in bhaktapur["buildings"] if b["class"] == "temple_pagoda" and b["id"] not in upgraded
+    )
     for b in detailed:
         b.update(seed=int(b["id"].split("/")[1]), party_wall_edges=[], street_facing_edges=[])
         upgraded.add(b["id"])
     # Distinct source IDs can trace the very same walls. Prefer known heights over estimates.
     blocks = {}
-    for b in extension["buildings"]:
+    for b in combined["buildings"]:
         if b["id"] in upgraded:
             continue
         outline = shape(b).normalize()
@@ -395,6 +408,12 @@ def export(data):
     )
     cover = paint(data)
     vegetation = trees(data, cover) + trees(extension, region_cover, grid["region"])
+    # The dense square retains its own trees. Use the new layer outside that window.
+    left, top, width, depth = patches["bhaktapur"]["bounds"]
+    vegetation.extend(
+        p for p in trees(bhaktapur, east_cover, grid["bhaktapur"])
+        if not (left <= p[0] < left + width and top <= -p[1] < top + depth)
+    )
     atlas = Image.new("RGBA", (valley.SIDE * 2 * SCALE,) * 2)
     plans = Image.new("RGB", (valley.SIDE * 2,) * 2)
     waters = {a["id"]: a["outer"] for a in data["areas"] if a["tags"].get("natural") == "water"}

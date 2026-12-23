@@ -26,6 +26,7 @@ def bake():
         mask.paste(allowed.crop((dx, dz, width - dx, depth - dz)), (x - x0 + dx, z - z0 + dz))
 
     place(Image.open(MAP / "regional_cover.png"), city["grid"]["region"])
+    place(Image.open(MAP / "bhaktapur_cover.png"), city["grid"]["bhaktapur"])
     place(Image.open(MAP / "cover.png"), city["grid"]["bounds"], 0.03)
     atlas = Image.open(MAP / "sites_cover.png")
     side = atlas.width // 2
@@ -36,7 +37,8 @@ def bake():
     # Building outlines are a separate layer and can overlap park polygons.
     draw = ImageDraw.Draw(mask)
     districts = json.loads((ROOT / "data/processed/extension.json").read_text())
-    for layer in (city, districts, *city["valley"].values()):
+    east = json.loads((ROOT / "data/processed/bhaktapur.json").read_text())
+    for layer in (city, districts, east, *city["valley"].values()):
         for b in layer["buildings"]:
             draw.polygon([(x - x0, -n - z0) for x, n in b["outer"]], 0)
     assert mask.getpixel((895 - x0, 317 - z0)) and mask.getpixel((847 - x0, -283 - z0))

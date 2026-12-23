@@ -27,6 +27,7 @@ class TerrainTest(unittest.TestCase):
     def setUpClass(cls):
         cls.city = json.loads((MAP / "city.json").read_text())
         cls.osm = json.loads(OUTPUT.read_text())
+        cls.east = json.loads(OUTPUT.with_name("bhaktapur.json").read_text())
         cls.grid = cls.city["grid"]
         cls.x, cls.z, cls.y = (np.asarray(cls.grid[k]) for k in ("east", "south", "y"))
         cls.shapes = {b["id"]: Polygon(b["outer"], b["holes"]) for b in cls.city["buildings"]}
@@ -110,15 +111,17 @@ class TerrainTest(unittest.TestCase):
                 offset += length
             self.assertFalse(stream.read(1))
         self.assertEqual(len(palette), 254)
-        records = json.loads(city_data.OUTPUT.read_text())["buildings"]
+        records = json.loads(city_data.OUTPUT.read_text())["buildings"] + self.east["buildings"]
         detailed = {r["id"] for p in self.city["valley"].values() for r in p["buildings"]}
         extra = {r["id"] for r in self.city["district_details"]}
-        self.assertEqual(len(extra), 28)
+        temples = {b["id"] for b in self.east["buildings"] if b["class"] == "temple_pagoda"}
+        self.assertEqual(len(extra - temples), 28)
+        self.assertTrue(temples <= detailed | extra)
         self.assertTrue(extra <= {r["id"] for r in records} and extra.isdisjoint(detailed))
         detailed.update(extra)
         streamed = [r for r in records if r["id"] not in detailed]
         outlines = {Polygon(r["outer"], r["holes"]).normalize() for r in streamed}
-        self.assertEqual(len(streamed) - len(outlines), 31)
+        self.assertEqual(len(streamed) - len(outlines), 32)
         self.assertEqual(count, len(outlines))
 
     def test_rooftop_tanks(self):
@@ -137,7 +140,7 @@ class TerrainTest(unittest.TestCase):
         outer = np.fromfile(MAP / "tanks.bin", "<f4").reshape(-1, 3)
         self.assertGreater(len(outer), 0)
         self.assertTrue(np.isfinite(outer).all())
-        records = json.loads(city_data.OUTPUT.read_text())["buildings"]
+        records = json.loads(city_data.OUTPUT.read_text())["buildings"] + self.east["buildings"]
         roofs = STRtree([Polygon(b["outer"], b["holes"]) for b in records if b["class"] == "rcc_modern"])
         for x, _, z in outer:
             self.assertTrue(roofs.query(Point(x, -z).buffer(0.8), predicate="covered_by").size)
@@ -181,6 +184,32 @@ class TerrainTest(unittest.TestCase):
             self.assertFalse(
                 buildings.query(LineString([(x, -z), (tx, -tz)]), predicate="intersects").size, name
             )
+
+    def test_bhaktapur(self):
+        left, top, width, depth = self.grid["bhaktapur"]
+        self.assertEqual(box(left, -top - depth, left + width, -top), city_data.BHAKTAPUR)
+        self.assertEqual(len(self.east["roads"]), 572)
+        self.assertEqual(len(self.east["buildings"]), 2771)
+        records = {r["id"] for layer in self.east.values() for r in layer}
+        roads = STRtree([LineString(r["line"]) for r in self.east["roads"]])
+        mask = Image.frombytes("1", (width, depth), zlib.decompress((MAP / "bhaktapur_blocked.bin").read_bytes()))
+        with Image.open(MAP / "bhaktapur_cover.png") as cover:
+            np.testing.assert_array_equal(np.asarray(mask), np.asarray(cover.getchannel("B")) >= 125)
+        self.assertTrue(mask.getpixel((11178 - left, 3682 - top)))
+        draw = ImageDraw.Draw(mask)
+        for b in self.east["buildings"]:
+            draw.polygon([(x - left, -n - top) for x, n in b["outer"]], 1)
+        regions, _ = label(~np.asarray(mask))
+        x, z, _ = self.city["valley"]["bhaktapur"]["spawn"]
+        square = regions[z - top, x - left]
+        self.assertNotEqual(square, 0)
+        stops = json.loads((MAP / "bhaktapur_walks.json").read_text())
+        self.assertEqual(len({s["id"] for s in stops}), 6)
+        for stop in stops:
+            x, z, _ = stop["spawn"]
+            self.assertIn(stop["osm_id"], records)
+            self.assertTrue(roads.query(Point(x, -z), predicate="dwithin", distance=.01).size)
+            self.assertEqual(regions[int(z - top), int(x - left)], square, stop["id"])
 
     def test_city_connections(self):
         # Check for disconnected districts at the resolution of the walking mask.
@@ -346,9 +375,9 @@ class TerrainTest(unittest.TestCase):
                 )
             floor = self.y[np.ix_(abs(self.z + n) < 18, abs(self.x - x) < 18)]
             self.assertEqual(np.ptp(floor), 0)
-        self.assertEqual(
-            len(ids | {r["id"] for p in patches.values() for r in p["buildings"]}) + len(self.shapes), 69525
-        )
+        east = {b["id"] for b in self.east["buildings"]}
+        self.assertTrue({b["id"] for b in patches["bhaktapur"]["buildings"]} <= east)
+        self.assertEqual(len(ids | east) + len(self.shapes), 72183)
 
     def test_landmark_views_and_walk(self):
         footprints = STRtree(list(self.shapes.values()))

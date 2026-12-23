@@ -7,6 +7,7 @@ from shapely import (
     MultiLineString,
     Point,
     Polygon,
+    box,
     build_area,
     line_merge,
     make_valid,
@@ -24,6 +25,9 @@ else:
 RAW = osm.ROOT / "data/raw/city"
 OUTPUT = osm.OUTPUT.with_name("extension.json")
 BOUNDARY = osm.OUTPUT.with_name("boundary.json")
+BHAKTAPUR_TILE = (85.38, 27.66, 85.5, 27.75)
+# An east/north map frame around the historical city, not an administrative boundary.
+BHAKTAPUR = box(10400, -4900, 14400, -2300)
 TILES = (
     (85.265, 27.69, 85.305, 27.725),
     (85.345, 27.69, 85.38, 27.725),
@@ -213,6 +217,10 @@ def project(data, boundary, *, detailed=False, include_core=False):
 
 
 if __name__ == "__main__":
-    model = project(read(), coverage())
-    osm.save(OUTPUT, model)
-    print({key: len(records) for key, records in model.items()})
+    for path, source, bounds in [
+        (OUTPUT, TILES, coverage()),
+        (OUTPUT.with_name("bhaktapur.json"), [BHAKTAPUR_TILE], BHAKTAPUR),
+    ]:
+        model = project(read(source), bounds)
+        osm.save(path, model)
+        print(path.name, {key: len(records) for key, records in model.items()})

@@ -40,9 +40,9 @@ def bounds(poly):
     return [left, top, ceil(east / 20) * 20 + 200 - left, ceil(-south / 20) * 20 + 200 - top]
 
 
-def landscape(data, core, polygon):
+def landscape(data, core, polygon, *, name="regional", frame=None):
     """Keep the high-resolution core masks. The city map includes both detail levels."""
-    left, top, width, depth = bounds(polygon)
+    left, top, width, depth = frame or bounds(polygon)
     scale = min(1.0, 8192 / max(width, depth))
     size = round(width * scale), round(depth * scale)
     cover = Image.new("RGB", size)
@@ -140,13 +140,13 @@ def landscape(data, core, polygon):
     plan.paste("#c6beac", mask=mask)
     ink.line(outline, "#7e6449", 5, joint="curve")
     plan.thumbnail((3456, 3456), Image.Resampling.LANCZOS)
-    plan.save(MAP / "regional_plan.png")
-    cover.save(MAP / "regional_cover.png")
+    plan.save(MAP / f"{name}_plan.png")
+    cover.save(MAP / f"{name}_cover.png")
     # One bit per texel keeps collisions off open water without a second full-sized texture in memory.
     blocked = cover.getchannel("B").point(lambda b: 255 if b >= 125 else 0, mode="1")
     blocked.paste(1, mask=mask)
     packed = zlib.compress(blocked.tobytes())
-    (MAP / "blocked.bin").write_bytes(packed)
+    (MAP / ("blocked.bin" if name == "regional" else f"{name}_blocked.bin")).write_bytes(packed)
     return cover
 
 
@@ -192,7 +192,9 @@ def mesh(rows, grid, tanks):
         # Project every ring onto the longest exterior edge, with north pointing along -Z.
         border = np.diff(b["outer"], axis=0)
         dx, dn = border[(border**2).sum(axis=1).argmax()]
-        roof_uv.append((xy - xy[0]) @ [[dx, dn], [dn, -dx]] / np.hypot(dx, dn))
+        # Match the exported float32 positions before measuring edges far from the origin.
+        projected = xy.astype("<f4")
+        roof_uv.append((projected - projected[0]) @ [[dx, dn], [dn, -dx]] / np.hypot(dx, dn))
         triangles = mapbox_earcut.triangulate_float64(xy, np.asarray(ends, "uint32"))
         assert triangles.size, b["id"]
         faces.append(triangles.reshape(-1, 3)[:, ::-1] + count)

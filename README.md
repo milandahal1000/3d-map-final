@@ -1,6 +1,6 @@
 # Kathmandu 2071
 
-Explore a 3D reconstruction of Kathmandu on **1 April 2015**, before the earthquakes. Walk from Durbar Square to Asan, cross the bridge at Rani Pokhari or fly south to Patan. The app runs offline and offers **18 landmarks and 18 street walks** in English and Nepali.
+Explore a 3D reconstruction of Kathmandu on **1 April 2015**, before the earthquakes. Walk from Durbar Square to Asan, cross the bridge at Rani Pokhari or fly south to Patan. The app runs offline and offers **18 landmarks and 24 street walks** in English and Nepali.
 
 [Start the app](#start-the-app) · [Map coverage](#map-coverage) · [Screenshots](#screenshots) · [Run from source](#run-from-source)
 
@@ -8,15 +8,15 @@ Explore a 3D reconstruction of Kathmandu on **1 April 2015**, before the earthqu
 
 ## Map coverage
 
-The connected map covers **Kathmandu municipality and everything inside Ring Road**, counting the overlap once. You can walk between the old city, Patan Durbar Square, Swayambhunath and Boudhanath. **Bhaktapur Durbar Square** is a separate 480 × 480 m visit. You can fly across the intervening terrain or jump there from the map.
+The connected map covers **Kathmandu municipality and everything inside Ring Road**, counting the overlap once. You can walk between the old city, Patan Durbar Square, Swayambhunath and Boudhanath. **Bhaktapur** has a separate 4 × 2.6 km street map. Press **M → Bhaktapur** to explore it, or fly across the intervening terrain.
 
 | Area | Mapped land | Distinct building footprints | Tour stops |
 |---|---:|---:|---:|
 | [Kathmandu and Patan](docs/boundary.md) | 60.48 km² | 69,381 | 35 |
-| [Bhaktapur Durbar Square](docs/valley.md) | 0.23 km² | 113 | 1 |
-| **Total** | **60.71 km²** | **69,494** | **36** |
+| [Bhaktapur](docs/valley.md) | 10.40 km² | 2,770 | 7 |
+| **Total** | **70.88 km²** | **72,151** | **42** |
 
-[![Coverage map with Ring Road, all 13 district walk starts, three connected heritage sites and enlarged maps of the old city and the separate Bhaktapur visit.](docs/coverage.png)](docs/coverage.png)
+[![Coverage map with Ring Road, all 13 district walk starts, three connected heritage sites and enlarged maps of the old city and Bhaktapur.](docs/coverage.png)](docs/coverage.png)
 
 The connected city total includes the [2.97 km² old city](docs/osm.md) with 4,216 footprints. The detailed 480 × 480 m areas at Patan, Swayambhunath and Boudhanath replace 766 [district footprints](docs/extension.md). The 2015 map has gaps, so some streets and buildings are missing.
 
@@ -29,6 +29,7 @@ Press **M** and choose a map. Each link opens a screenshot of the corresponding 
 | [Old city and landmarks](docs/map-core.jpg) | 14 landmarks and five walks at Ratna Park, Tundikhel, Indra Chowk, Asan and Thamel edge |
 | [Kathmandu & Patan](docs/map-region.jpg) | 13 walks at Chamati, Chabahil, Sinamangal, Kalimati, Swayambhu, Maharajgunj, Kamal Pokhari, New Baneshwor, Pulchowk, Tusal, Maitri Nagar, Kot Devi and Pashupatinath |
 | [Valley heritage](docs/map-valley.jpg) | Patan Durbar Square, Bhaktapur Durbar Square, Swayambhunath Stupa and Boudhanath Stupa |
+| [Bhaktapur](docs/map-bhaktapur.jpg) | Durbar Square and six walks at Siddha Pokhari, Taumadhi Square, Dattatreya Square, Kamal Binayak, Suryabinayak and Jagati |
 
 ## Start the app
 
@@ -56,11 +57,13 @@ From the project root on this laptop, run `./build/linux/Kathmandu2071.x86_64`. 
 | Hide interface / fullscreen | H / F11 |
 | Close a panel / return to the square | Esc / Home |
 
-Press **M** for the map. Choose a landmark on the left to orbit it, or a walk on the right to start at street level in Ratna Park, Tundikhel, Indra Chowk, Asan or Thamel. The blue dot follows the character in Walk mode and the camera in other modes. Use **G** at Rani Pokhari to stand on the bridge or at Sundhara to look down into the stepped courtyard. The 36-stop tour starts at the selected destination and ends at Boudhanath.
+Press **M** for the map. Choose a landmark on the left to orbit it, or a walk on the right to start at street level in Ratna Park, Tundikhel, Indra Chowk, Asan or Thamel. The blue dot follows the character in Walk mode and the camera in other modes. Use **G** at Rani Pokhari to stand on the bridge or at Sundhara to look down into the stepped courtyard. The 42-stop tour starts at the selected destination and ends at Boudhanath.
 
 On the old city map, choose **Kathmandu & Patan**. Click land inside the outline for an aerial view, or select one of 13 neighbourhood walks. Use **O** for an orbit. Choose **Old city and landmarks** to return to the detailed plan.
 
-Choose **Valley heritage** on either map. Select Patan Durbar Square, Bhaktapur Durbar Square, Swayambhunath Stupa or Boudhanath Stupa. Press **G** for a street view, **C** to compare dates or **I** for a dated photo and sources. The Swayambhu street walk on the Kathmandu & Patan map is a separate stop.
+Choose **Bhaktapur** for the streets around Durbar Square. Select **Taumadhi Square** to start in front of Nyatapola, **Dattatreya Square** for the eastern streets or **Siddha Pokhari** for the pond. Click land on the map for an aerial view. Press **M** while in Bhaktapur to reopen its map.
+
+Choose **Valley heritage** for the four heritage sites. Select Patan Durbar Square, Bhaktapur Durbar Square, Swayambhunath Stupa or Boudhanath Stupa. Press **G** for a street view, **C** to compare dates or **I** for a dated photo and sources. The Swayambhu street walk on the Kathmandu & Patan map is a separate stop.
 
 Use the language button for Nepali. Open **Settings** for the time of day, rain, graphics, labels and credits.
 
@@ -111,7 +114,7 @@ Press **M** and choose **Kathmandu & Patan** for the 13 district walks. Try thes
 - At **Pashupatinath**, press **O** to see the two main roofs. Press **G** to return to the Bagmati footpath. Turn left to reach the bridge.
 - Explore **Pulchowk** near Patan, **Maitri Nagar** in the west and **Kot Devi** in the southeast. Press **I** for directions and historical map links.
 
-The connected map spans 60.48 km², including Patan Durbar Square, Boudhanath and Swayambhunath. Choose **Valley heritage** for the separate 480 × 480 m visit to Bhaktapur Durbar Square. Together the two areas cover 60.71 km² and contain 69,494 distinct building footprints.
+The connected map spans 60.48 km², including Patan Durbar Square, Boudhanath and Swayambhunath. The separate Bhaktapur map brings the total to 70.88 km² and 72,151 distinct building footprints.
 
 ### Phase 10 market streets
 
@@ -194,6 +197,12 @@ Sixteen landmarks show reported damage through May 2015. Kal Bhairav and Sundhar
 ### Roof tiles and masonry
 
 ![Clay tiles at Kasthamandap, old city brick houses, flat terraces at Thamel and roofs around Bhaktapur Durbar Square.](docs/tiles.jpg)
+
+### Bhaktapur
+
+![Bhaktapur Durbar Square, Nyatapola at Taumadhi, the Dattatreya walk and Kamal Binayak Pond](docs/bhaktapur.jpg)
+
+[Open the street map](docs/map-bhaktapur.jpg) · [Map data and historical limits](docs/valley.md)
 
 ### Valley heritage
 
