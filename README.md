@@ -44,6 +44,7 @@ From the project root on this laptop, run `./build/linux/Kathmandu2071.x86_64`. 
 | Jump on foot | Space |
 | Mount or dismount a motorbike in Walk mode | V |
 | Accelerate / steer / brake / reverse | W / A and D / Space / hold S |
+| Mute or restore engine sounds | N |
 | Look around | Move the mouse in Walk mode. With the cursor visible, drag with either button. Arrow keys also turn the view. |
 | Show or hide the cursor while walking | Tap Alt |
 | Switch between first person and the follow camera | Scroll up for first person, down to see the character |
@@ -80,6 +81,8 @@ Hold **W** to accelerate, **Shift** for extra speed and **A** or **D** to steer.
 People walk on footpaths and along street edges in Kathmandu, Patan and Bhaktapur. Look for pedestrians near Taumadhi Square and on the Rani Pokhari bridge. The app loads nearby people and vehicles as you move through the map.
 
 Choose **Kalimati** or **New Baneshwor** on the Kathmandu & Patan map, or **Jagati** in Bhaktapur. Cars, taxis, microbuses and motorcycles keep left on two-way streets. Riders also use narrower roads. Step into a lane and approaching drivers slow down. Step clear and they move on.
+
+Listen for nearby engines changing pitch as the vehicles accelerate. The four engine sounds are synthesized. Press **N** or use **Settings → Sound** to mute traffic and your motorbike together.
 
 Open **Settings** and choose **Night** to see headlights and brake lights. **Photo** and the side-by-side comparison hold the vehicles still. Traffic is illustrative in all three periods.
 
@@ -194,6 +197,8 @@ Sixteen landmarks show reported damage through May 2015. Kal Bhairav and Sundhar
 
 ![Day and night traffic in Kathmandu and Bhaktapur.](docs/traffic.jpg)
 
+[Listen to the stereo engine test](docs/engines.mp3)
+
 ### Walk mode
 
 [![Riding in Jagati, Thamel and New Baneshwor](docs/motorbike.jpg)](docs/movement/motorbike.mp4)
@@ -240,6 +245,7 @@ Open the godot folder with Godot 4.8 Standard. The project includes the processe
 godot --headless --path godot --import
 godot --path godot
 godot --headless --path godot --script ../tests/avatar.gd
+godot --headless --path godot --script ../tests/engines.gd
 godot --headless --fixed-fps 60 --path godot --script ../tests/jump.gd
 godot --headless --fixed-fps 60 --path godot --script ../tests/scene.gd
 ```
@@ -282,6 +288,7 @@ uv pip install -r scripts/requirements.txt
 .venv/bin/python scripts/stupas.py
 .venv/bin/python scripts/motorbike.py
 .venv/bin/python scripts/vehicles.py
+.venv/bin/python scripts/engines.py
 .venv/bin/python scripts/shop_signs.py
 .venv/bin/python -m unittest discover -s tests -v
 ```

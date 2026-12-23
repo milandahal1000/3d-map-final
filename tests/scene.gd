@@ -40,6 +40,12 @@ func aim_walk(game, target):
 
 
 func check_traffic(game):
+	key(KEY_N, true)
+	key(KEY_N, false)
+	check(game.engines.muted, "N mutes traffic and the rider")
+	key(KEY_N, true)
+	key(KEY_N, false)
+	check(not game.engines.muted, "N restores engine sounds")
 	var traffic = game.city.traffic
 	var fleet = {}
 	for stop in ["kalimati", "jagati"]:

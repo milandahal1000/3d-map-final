@@ -633,15 +633,20 @@ func settings():
 		frame,
 		21,
 		334,
-		345,
+		167,
 		38,
 		lang(
-			"Hide landmark names" if show_names else "Show landmark names",
+			"Hide names" if show_names else "Show names",
 			"नाम लुकाउनुहोस्" if show_names else "नाम देखाउनुहोस्"
 		),
 		toggle_labels,
 		false,
 		Color("354443")
+	)
+	button(
+		frame, 194, 334, 172, 38,
+		lang("Sound off  ·  N", "ध्वनि बन्द  ·  N") if game.engines.muted else lang("Sound on  ·  N", "ध्वनि चालु  ·  N"),
+		toggle_sound, not game.engines.muted, Color("354443")
 	)
 	var tips = lang(
 		"B    Compare dates       H    Hide interface\nI     About this stop               M    Map\n[  ]  Previous / next     Home    Start view\nF11   Fullscreen           Esc    Back",
@@ -660,6 +665,12 @@ func settings():
 		Color("354443")
 	)
 	button(frame, 21, 552, 345, 40, lang("Return to Durbar Square", "दरबार क्षेत्रमा फर्कनुहोस्"), game.home, true)
+
+
+func toggle_sound():
+	game.engines.muted = not game.engines.muted
+	if page == "settings":
+		refresh()
 
 
 func toggle_power():

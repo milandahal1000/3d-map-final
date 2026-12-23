@@ -37,6 +37,7 @@ const SPAWNS = {
 var stops = SPAWNS.duplicate()
 var bhaktapur_walks := []
 var walker = preload("res://walker.gd").new()
+var engines = preload("res://engines.gd").new()
 var free_cursor := false
 var hud = Hud.new()
 var photo = preload("res://photo.gd").new()
@@ -142,6 +143,7 @@ func _ready():
 	get_window().focus_exited.connect(sync_mouse.bind(false))
 	get_window().focus_entered.connect(sync_mouse)
 	add_child(walker)
+	add_child(engines)
 	# Smooth the scene before drawing text, map markers and controls.
 	smoothing.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	smoothing.material = ShaderMaterial.new()
@@ -542,6 +544,8 @@ func _unhandled_input(event):
 			KEY_SPACE:
 				if mode == "walk" and not hud.page:
 					walker.jump()
+			KEY_N:
+				hud.toggle_sound()
 			KEY_V:
 				if mode == "walk" and not hud.page:
 					if walker.toggle_bike(city, camera):
@@ -638,9 +642,11 @@ func turn(motion):
 
 
 func _physics_process(delta):
-	if not photo.active and hud.page != "split":
+	var paused = photo.active or hud.page == "split"
+	if not paused:
 		city.traffic.advance(delta, map_position(), mode == "walk")
 		city.crowd.advance(delta, map_position(), mode == "walk")
+	engines.advance(delta, city, walker, paused or not get_window().has_focus())
 	if (
 		not sites
 		or (
