@@ -31,6 +31,8 @@ const PINS = {
 	"kal_bhairav": [55.94, 102.24, -20.2, 5.8, "way/196261745"]
 }
 var districts = preload("res://districts.gd").new()
+@onready var traffic = preload("res://traffic.gd").new()
+@onready var crowd = preload("res://crowd.gd").new()
 var grid: Dictionary
 var ground = ShaderMaterial.new()
 var facade = ShaderMaterial.new()
@@ -110,6 +112,8 @@ func _ready():
 	ground.set_shader_parameter("shade", preload("res://map/shade.png"))
 	add_child(districts)
 	districts.setup(data)
+	add_child(traffic)
+	add_child(crowd)
 	ground.set_shader_parameter("regional_cover", preload("res://map/regional_cover.png"))
 	ground.set_shader_parameter(
 		"region",

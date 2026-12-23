@@ -39,6 +39,61 @@ func aim_walk(game, target):
 	game.camera.rotation.y = atan2(offset.x, offset.z)
 
 
+func check_traffic(game):
+	var traffic = game.city.traffic
+	var fleet = {}
+	for stop in ["kalimati", "jagati"]:
+		game.visit(stop)
+		await physics_frame
+		await physics_frame
+		var here = Vector2(game.walker.position.x, game.walker.position.z)
+		var count = traffic.vehicles.size()
+		check(count > 0 and count <= traffic.LIMIT, stop + " streams local traffic")
+		if not count:
+			continue
+		for car in traffic.vehicles:
+			fleet[car.kind] = true
+			check(car.point.distance_to(here) < traffic.RANGE + 25., stop + " clears distant drivers")
+			var pose = traffic.road_pose(car)
+			var ground = game.city.height_at(car.point.x, car.point.y)
+			check(absf(pose.origin.y - ground) < .2 and pose.basis.y.y > .8, "vehicle follows road surface")
+		var pedestrian = game.city.crowd.walkers[0]
+		var foot = pedestrian.actor.position
+		var lead = traffic.vehicles[0]
+		var start = lead.point
+		game.photo.open()
+		await physics_frame
+		await physics_frame
+		check(lead.point == start and pedestrian.actor.position == foot, "photo holds street activity")
+		game.hud.close()
+		await physics_frame
+		await physics_frame
+		check(lead.point != start, "returning to the street resumes traffic")
+		check(pedestrian.actor.position != foot, "pedestrian resumes walking")
+	check(fleet.size() == 4, "cars, taxis, microbuses and riders")
+
+	# Stand in a straight lane in front of one driver, then step to the side.
+	for car in traffic.vehicles:
+		if car.point.distance_to(traffic.destination(car.lane)) < 48.:
+			continue
+		var front = car.point + car.forward * 20.
+		var position = Vector3(front.x, 0., front.y)
+		traffic.vehicles.assign([car])
+		traffic.last = front
+		traffic.refill = 10.
+		traffic.think = 0.
+		for tick in 360:
+			traffic.advance(1. / 60., position, true)
+		var gap = (front - car.point).dot(car.forward) - traffic.HALF_LENGTH[car.kind]
+		check(car.speed < .1 and gap > 1. and gap < 2., "driver brakes before the walker")
+		position += Vector3(-car.forward.y, 0., car.forward.x) * 4.
+		for tick in 150:
+			traffic.advance(1. / 60., position, true)
+		check((car.point - front).dot(car.forward) > 0., "driver pulls away when the lane is clear")
+		return
+	check(false, "missing straight lane for brake test")
+
+
 func check_walker(game):
 	var body = game.walker
 	game.home()
@@ -98,6 +153,11 @@ func check_walker(game):
 			await physics_frame
 		check(body.avatar.is_visible_in_tree() and body.arm > 3., id + " clear follow view")
 		check(body.grounded, id + " walk entry has foot support")
+		var people = game.city.crowd.walkers.filter(func(w): return w.active)
+		check(not people.is_empty(), id + " has pedestrians")
+		for person in people:
+			check(person.actor.position.is_finite(), id + " valid path position")
+			check(person.actor.position.distance_to(body.position) < 160., id + " nearby pedestrians")
 	game.visit("rani_pokhari")
 	game.switch_mode("walk")
 	for tick in 5:
@@ -841,5 +901,6 @@ func run():
 	game.rain = 1.
 	game.hour = 17.
 	game.light()
+	await check_traffic(game)
 	print("Scene checks complete. Failures = ", failures)
 	quit(failures)

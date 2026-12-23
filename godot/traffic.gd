@@ -1,0 +1,256 @@
+extends Node3D
+
+const MODELS = [
+	preload("res://models/traffic/hatchback.glb"),
+	preload("res://models/traffic/taxi.glb"),
+	preload("res://models/traffic/microbus.glb"),
+	preload("res://models/traffic/motorbike.glb"),
+]
+const PAINT = ["2b659d", "993e37", "c2c5c6", "46675d", "d9c9a9", "343741", "a94528"]
+const HALF_LENGTH = [1.8, 1.8, 2.45, .97]
+const HALF_WIDTH = [.8, .8, .9, .4]
+const AXLE = [1.13, 1.13, 1.505, .655]
+const BIKE := 3
+const LIMIT := 64
+const RANGE := 235.
+
+# Each row of traffic.bin is (east, south, speed in m/s, next row).
+var lanes: PackedVector4Array
+var sources := {}
+var vehicles: Array[Driver] = []
+var batches: Array[MultiMesh] = []
+var surface := ShaderMaterial.new()
+var rng := RandomNumberGenerator.new()
+var last := Vector2.INF
+var refill := 0.
+var think := 0.
+
+
+class Driver:
+	var kind: int
+	var paint: Color
+	var point: Vector2
+	var forward: Vector2
+	var lane: int
+	var speed: float
+	var target: float
+	var clearance: float
+	var approach := {}
+	var pace: float
+
+
+func _ready():
+	surface.shader = preload("res://traffic.gdshader")
+	for scene in MODELS:
+		var model = scene.instantiate()
+		var mesh = MultiMesh.new()
+		mesh.transform_format = MultiMesh.TRANSFORM_3D
+		mesh.use_custom_data = true
+		mesh.use_colors = true
+		mesh.mesh = model.get_child(0).mesh
+		model.free()
+		mesh.instance_count = LIMIT
+		for i in LIMIT:
+			mesh.set_instance_color(i, Color.WHITE)
+		mesh.visible_instance_count = 0
+		var batch = MultiMeshInstance3D.new()
+		batch.multimesh = mesh
+		batch.material_override = surface
+		add_child(batch)
+		batches.append(mesh)
+	rng.seed = 2071
+	lanes = FileAccess.get_file_as_bytes("res://map/traffic.bin").to_vector4_array()
+	for i in lanes.size():
+		var row = lanes[i]
+		var start = Vector2(row.x, row.y)
+		var line = destination(i) - start
+		var spacing = 155. if row.z == 4. else 33. if row.z < 9. else 19.
+		var d = rng.randf() * spacing
+		while d < line.length():
+			var p = start + line.normalized() * d
+			var tile = Vector2i((p / RANGE).floor())
+			if not tile in sources:
+				sources[tile] = []
+			sources[tile].append(Vector3(p.x, p.y, i))
+			d += spacing
+
+
+func destination(lane: int) -> Vector2:
+	var row = lanes[int(lanes[lane].w)]
+	return Vector2(row.x, row.y)
+
+
+func spawn(here: Vector2, reset: bool):
+	var tile = Vector2i((here / RANGE).floor())
+	var candidates := []
+	for z in range(-1, 2):
+		for x in range(-1, 2):
+			for spot in sources.get(tile + Vector2i(x, z), []):
+				var d = here.distance_to(Vector2(spot.x, spot.y))
+				if d < RANGE and d > (7. if reset else RANGE - 55.):
+					candidates.append(spot)
+	# Fill the nearest streets first after a map jump.
+	if reset:
+		candidates.sort_custom(func(a, b):
+			return here.distance_squared_to(Vector2(a.x, a.y)) < here.distance_squared_to(Vector2(b.x, b.y)))
+	for spot in candidates:
+		if vehicles.size() >= LIMIT:
+			break
+		var pos = Vector2(spot.x, spot.y)
+		var lane = int(spot.z)
+		var speed = lanes[lane].z
+		var dir = pos.direction_to(destination(lane))
+		if not reset and here.distance_to(last) < 5. and dir.dot(here - pos) <= 0.:
+			continue
+		var gap = 65. if speed == 4. else 22. if speed < 9. else 14.
+		var clear = true
+		for other in vehicles:
+			if pos.distance_to(other.point) < (gap if other.forward.dot(dir) > .6 else 6.):
+				clear = false
+				break
+		if not clear:
+			continue
+		var car = Driver.new()
+		car.kind = BIKE if speed == 4. else [0, 0, 1, 2, BIKE, BIKE][rng.randi() % 6]
+		car.paint = Color(PAINT[rng.randi() % PAINT.size()])
+		car.point = pos
+		car.forward = dir
+		car.lane = lane
+		car.pace = rng.randf_range(.84, 1.07)
+		car.speed = speed * car.pace
+		car.clearance = INF
+		car.target = car.speed
+		vehicles.append(car)
+
+
+func look_ahead(car: Driver):
+	# Distance to each upcoming merge, measured along the route.
+	car.approach.clear()
+	var start = car.point
+	var lane = car.lane
+	var distance = 0.
+	while distance < 16.:
+		var end = destination(lane)
+		distance += start.distance_to(end)
+		lane = int(lanes[lane].w)
+		car.approach[lane] = distance
+		start = end
+
+
+func cruise(car: Driver) -> float:
+	var speed = lanes[car.lane].z * car.pace
+	car.clearance = INF
+	# Look along the next bend as well as the current straight, including merging traffic.
+	var start = car.point
+	var nearby: Array[Driver] = []
+	for other in vehicles:
+		if other != car and car.point.distance_squared_to(other.point) < 400.:
+			nearby.append(other)
+	var distance = 0.
+	for lane in car.approach:
+		var end = Vector2(lanes[lane].x, lanes[lane].y)
+		var dir = start.direction_to(end)
+		var length = start.distance_to(end)
+		if dir.dot(car.forward) < .8:
+			speed = minf(speed, sqrt(10. + 8. * distance))
+		for other in nearby:
+			if lane in other.approach and other.approach[lane] < car.approach[lane]:
+				car.clearance = minf(car.clearance, car.approach[lane] - HALF_LENGTH[car.kind] - 2.)
+			var offset = other.point - start
+			var ahead = offset.dot(dir)
+			var alignment = dir.dot(other.forward)
+			if ahead < 0. or ahead > length + 1. or alignment < -.98:
+				continue
+			var side = absf(offset.cross(dir))
+			var gap = distance + ahead - HALF_LENGTH[car.kind]
+			if alignment > .65 and side < HALF_WIDTH[car.kind] + HALF_WIDTH[other.kind] + .12:
+				car.clearance = minf(car.clearance, gap - HALF_LENGTH[other.kind] - 1.2)
+			elif alignment <= .65:
+				# At crossings the closer driver goes first.
+				var cross = dir.cross(other.forward)
+				var ours = offset.cross(other.forward) / cross
+				var theirs = offset.cross(dir) / cross
+				if (ours > 0. and ours < length + 1. and theirs < distance + ours
+						and theirs > -HALF_LENGTH[other.kind] - 1.):
+					car.clearance = minf(car.clearance, distance + ours - HALF_LENGTH[car.kind] - 2.)
+		distance += length
+		start = end
+	return clampf(car.clearance * .88, 0., speed)
+
+
+func advance(delta: float, focus: Vector3, walk: bool):
+	var here = Vector2(focus.x, focus.z)
+	var reset = here.distance_to(last) > 80.
+	if reset:
+		vehicles.clear()
+	refill -= delta
+	if reset or refill <= 0. or here.distance_to(last) > 25.:
+		spawn(here, reset)
+		last = here
+		refill = 1.
+	think -= delta
+	if reset or think <= 0.:
+		think = .10
+		for car in vehicles:
+			look_ahead(car)
+		for car in vehicles:
+			car.target = cruise(car)
+	var camera = get_viewport().get_camera_3d()
+	var counts = [0, 0, 0, 0]
+	for i in range(vehicles.size() - 1, -1, -1):
+		var car = vehicles[i]
+		var offset = here - car.point
+		if offset.length_squared() > (RANGE + 25.) ** 2:
+			vehicles.remove_at(i)
+			continue
+		var target = car.target
+		var room = car.clearance
+		var ahead = offset.dot(car.forward)
+		if walk and ahead > 0. and absf(offset.cross(car.forward)) < HALF_WIDTH[car.kind] + .75:
+			var gap = ahead - HALF_LENGTH[car.kind] - 1.5
+			room = minf(room, gap)
+			target = minf(target, sqrt(9. * maxf(0., gap)))
+		car.speed = move_toward(car.speed, target, (6. if target < car.speed else 2.3) * delta)
+		car.speed = minf(car.speed, maxf(0., room + .35) / delta)
+		var travel = car.speed * delta
+		car.clearance -= travel
+		var goal = destination(car.lane)
+		while travel >= car.point.distance_to(goal):
+			travel -= car.point.distance_to(goal)
+			car.point = goal
+			car.lane = int(lanes[car.lane].w)
+			goal = destination(car.lane)
+		car.point = car.point.move_toward(goal, travel)
+		car.forward = car.forward.slerp(car.point.direction_to(goal), 1. - exp(-13. * delta))
+		# Keep off-screen drivers moving. Batch only those in view or close enough to cast shadows.
+		if camera and offset.length_squared() > 1600.:
+			var y = get_parent().height_at(car.point.x, car.point.y)
+			var point = Vector3(car.point.x, y, car.point.y)
+			if not camera.is_position_in_frustum(point - camera.basis.z * 12.):
+				continue
+		var k = car.kind
+		var batch = batches[k]
+		car.paint.a = 1. if target < car.speed - .2 or car.speed < .3 else 0.
+		batch.set_instance_custom_data(counts[k], car.paint)
+		batch.set_instance_transform(counts[k], road_pose(car))
+		counts[k] += 1
+	for i in batches.size():
+		batches[i].visible_instance_count = counts[i]
+
+
+func road_pose(car: Driver) -> Transform3D:
+	# Fit the wheelbase to the same terrain triangles used by the walker.
+	var city = get_parent()
+	var axle = AXLE[car.kind]
+	var nose = car.point + car.forward * axle
+	var tail = car.point - car.forward * axle
+	var front = city.height_at(nose.x, nose.y)
+	var rear = city.height_at(tail.x, tail.y)
+	var up = (front + rear) * .5
+	var side = Vector2(-car.forward.y, car.forward.x)
+	var edge = car.point + side
+	var slope = city.height_at(edge.x, edge.y) - up
+	var right = Vector3(side.x, slope, side.y)
+	var back = Vector3(-car.forward.x, (rear - front) / (2. * axle), -car.forward.y)
+	var basis = Basis(right, back.cross(right), back).orthonormalized()
+	return Transform3D(basis, Vector3(car.point.x, up + .01, car.point.y))

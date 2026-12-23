@@ -50,6 +50,7 @@ TILES = (
 ENDPOINTS = osm.ENDPOINTS + ("https://overpass.private.coffee/api/interpreter",)
 WIDTH = osm.WIDTH | {"trunk": 12, "trunk_link": 6, "primary_link": 6, "path": 2, "track": 3}
 WATER_WIDTH = {"river": 10, "stream": 4, "canal": 3}
+TRAFFIC_TAGS = {"oneway", "junction", "access", "vehicle", "motor_vehicle", "motorcar", "motorcycle", "bicycle"}
 
 
 def query(west, south, east, north):
@@ -159,6 +160,9 @@ def project(data, boundary, *, detailed=False, include_core=False):
         info = tags(row)
         if "highway" in info and info.get("area") != "yes":
             layer = "roads"
+            # Traffic uses the continuous district roads, including those under the detailed squares.
+            if not detailed:
+                info.update((k, v) for k, v in row["tags"].items() if k in TRAFFIC_TAGS)
         elif info.get("waterway") in WATER_WIDTH:
             layer = "rivers"
         else:
@@ -166,7 +170,7 @@ def project(data, boundary, *, detailed=False, include_core=False):
         if len(row["nodes"]) < 2:
             continue
         source = LineString(osm.vertices(row))
-        # Merge fragments coinciding with the boundary, preserving river flow direction.
+        # Preserve the original direction for river flow and one-way streets.
         clipped = (
             source if boundary.covers(source) else line_merge(source.intersection(boundary), directed=True)
         )

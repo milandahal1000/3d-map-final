@@ -254,6 +254,7 @@ func light():
 	rainfall.material_override.set_shader_parameter("daylight", day)
 	city.electricity(0. if load_shedding else night)
 	butter_lamps.set_brightness(night)
+	city.traffic.surface.set_shader_parameter("night", night)
 
 
 func _process(delta):
@@ -630,6 +631,9 @@ func turn(motion):
 
 
 func _physics_process(delta):
+	if not photo.active and hud.page != "split":
+		city.traffic.advance(delta, map_position(), mode == "walk")
+		city.crowd.advance(delta, map_position(), mode == "walk")
 	if (
 		not sites
 		or (

@@ -67,6 +67,14 @@ Choose **Valley heritage** for the four heritage sites. Select Patan Durbar Squa
 
 Use the language button for Nepali. Open **Settings** for the time of day, rain, graphics, labels and credits.
 
+### Street traffic
+
+People walk on footpaths and along street edges in Kathmandu, Patan and Bhaktapur. Look for pedestrians near Taumadhi Square and on the Rani Pokhari bridge. The app loads nearby people and vehicles as you move through the map.
+
+Choose **Kalimati** or **New Baneshwor** on the Kathmandu & Patan map, or **Jagati** in Bhaktapur. Cars, taxis, microbuses and motorcycles keep left on two-way streets. Riders also use narrower roads. Step into a lane and approaching drivers slow down. Step clear and they move on.
+
+Open **Settings** and choose **Night** to see headlights and brake lights. **Photo** and the side-by-side comparison hold the vehicles still. Traffic is illustrative in all three periods.
+
 ### Phase 16 windows, balconies and water tanks
 
 In **Thamel**, look above the shops for projecting balconies with metal rails, pastel plaster and windows with different frames and curtains. Fly just above the roofs to see parapets and ribbed water tanks. The tanks appear on selected flat concrete roofs, clear of courtyard openings.
@@ -176,6 +184,8 @@ Sixteen landmarks show reported damage through May 2015. Kal Bhairav and Sundhar
 
 ## Screenshots
 
+![Day and night traffic in Kathmandu and Bhaktapur.](docs/traffic.jpg)
+
 ### Walk mode
 
 ![Walking, running and jumping in Kathmandu](docs/walk.jpg)
@@ -242,8 +252,10 @@ uv pip install -r scripts/requirements.txt
 .venv/bin/python scripts/osm.py
 .venv/bin/python scripts/boundary.py
 .venv/bin/python scripts/city_data.py
+.venv/bin/python scripts/traffic.py
 .venv/bin/python scripts/valley.py
 .venv/bin/python scripts/terrain.py
+.venv/bin/python scripts/footpaths.py
 .venv/bin/python scripts/foliage.py
 .venv/bin/python scripts/grass.py
 .venv/bin/python scripts/stones.py
@@ -257,6 +269,7 @@ uv pip install -r scripts/requirements.txt
 .venv/bin/python scripts/squares.py
 .venv/bin/python scripts/stupas.py
 .venv/bin/python scripts/motorbike.py
+.venv/bin/python scripts/vehicles.py
 .venv/bin/python scripts/shop_signs.py
 .venv/bin/python -m unittest discover -s tests -v
 ```

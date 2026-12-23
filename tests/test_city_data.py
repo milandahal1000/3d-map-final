@@ -145,3 +145,12 @@ class CityDataTest(unittest.TestCase):
         self.assertEqual(rivers["way/185751199"]["line"][-1], rivers["way/185751198"]["line"][0])
         self.assertEqual(rivers["way/270282094"]["tags"]["tunnel"], "culvert")
         self.assertEqual(rivers["way/201527126"]["tags"]["covered"], "yes")
+
+    def test_traffic_direction_after_clipping(self):
+        tags = {"highway": "secondary", "oneway": "-1", "motor_vehicle": "no", "motorcycle": "yes"}
+        way = {"nodes": [1, 2], "tags": tags | {"note": "ignored"}}
+        data = {"node": {}, "way": {7: way}, "relation": {}}
+        with patch.object(osm, "vertices", return_value=[(12, 2), (-2, 2)]):
+            (road,) = city_data.project(data, box(0, 0, 10, 5), include_core=True)["roads"]
+        self.assertEqual(road["line"], [(10, 2), (0, 2)])
+        self.assertEqual(road["tags"], tags)

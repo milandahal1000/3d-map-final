@@ -12,7 +12,7 @@ BLACK, RUBBER, STEEL, CHROME = "222329", "18181b", "646b71", "bac5c8"
 PAINT, CREAM, AMBER = "b92929", "ffdea0", "ff931e"
 
 
-def build():
+def bike_parts(parked):
     parts = []
 
     def add(mesh, color):
@@ -91,8 +91,9 @@ def build():
     box((0, 0.479, -0.146), (0.208, 0.326, 0.16), BLACK)
     for j in range(5):
         box((0, 0.459 + j * 0.039, -0.146), (0.234, 0.021, 0.181), CHROME)
-    rod((-0.105, 0.288, 0.127), (-0.27, 0.043, 0.249), 0.016, STEEL)
-    box((-0.27, 0.042, 0.249), (0.066, 0.019, 0.076), BLACK)
+    if parked:
+        rod((-0.105, 0.288, 0.127), (-0.27, 0.043, 0.249), 0.016, STEEL)
+        box((-0.27, 0.042, 0.249), (0.066, 0.019, 0.076), BLACK)
     rod((-0.248, 0.273, 0.058), (0.248, 0.273, 0.058), 0.026, RUBBER)
     rod((0.066, 0.55, -0.204), (0.138, 0.227, -0.302), 0.032, STEEL)
     rod((0.138, 0.227, -0.302), (0.173, 0.25, 0.3), 0.032, CHROME)
@@ -122,7 +123,11 @@ def build():
     rod((0, 0.881, -0.489), (0, 0.881, -0.646), 0.101, BLACK, 14)
     rod((0, 0.881, -0.63), (0, 0.881, -0.656), 0.104, CHROME, 14)
     rod((0, 0.881, -0.656), (0, 0.881, -0.666), 0.089, "fff4c4", 14)
+    return parts
 
+
+def build():
+    parts = bike_parts(parked=True)
     lean = tm.transformations.rotation_matrix(radians(6), [0, 0, 1])
     for part, _ in parts:
         part.apply_transform(lean)

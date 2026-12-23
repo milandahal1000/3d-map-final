@@ -834,8 +834,8 @@ func credits():
 	var text = article(65, frame.size.y - 143)
 	text.text = (
 		lang(
-			"The map shows 1 April 2015. After shows reported damage through May 2015, including aftershocks. Some buildings were missing from the map. Unknown damage is left unchanged. Rebuilt shows the new Dharahara and Kasthamandap in their 2015 surroundings.\n\nA   Measured      B   Photo estimates\nC   General form      D   Placeholder\n\nMost heights, trees, façades, street details and collapsed remains are estimates. Rain, night lighting and power cuts are illustrative.",
-			"नक्सा १ अप्रिल २०१५ को हो। भूकम्पपछिको दृश्यमा मेसम्मको क्षति समावेश छ। केही भवन नक्सामा छैनन्। क्षति अपुष्ट भए मूल स्वरूप देखाइएको छ। पुनर्निर्मित दृश्यमा धरहरा र काष्ठमण्डप मात्र परिवर्तन हुन्छन्।\n\nA   नापिएको      B   तस्बिरबाट अनुमान\nC   सामान्य रूप      D   नमुना\n\nअधिकांश उचाइ, रुख र भग्नावशेष अनुमानित हुन्। वर्षा, रातको प्रकाश र लोडसेडिङ उदाहरणका लागि देखाइएका हुन्।"
+			"The map shows 1 April 2015. After shows reported damage through May 2015, including aftershocks. Some buildings were missing from the map. Unknown damage is left unchanged. Rebuilt shows the new Dharahara and Kasthamandap in their 2015 surroundings.\n\nA   Measured      B   Photo estimates\nC   General form      D   Placeholder\n\nMost heights, trees, façades, street details and collapsed remains are estimates. Traffic, rain, night lighting and power cuts are illustrative.",
+			"नक्सा १ अप्रिल २०१५ को हो। भूकम्पपछिको दृश्यमा मेसम्मको क्षति समावेश छ। केही भवन नक्सामा छैनन्। क्षति अपुष्ट भए मूल स्वरूप देखाइएको छ। पुनर्निर्मित दृश्यमा धरहरा र काष्ठमण्डप मात्र परिवर्तन हुन्छन्।\n\nA   नापिएको      B   तस्बिरबाट अनुमान\nC   सामान्य रूप      D   नमुना\n\nअधिकांश उचाइ, रुख र भग्नावशेष अनुमानित हुन्। सवारी आवागमन, वर्षा, रातको प्रकाश र लोडसेडिङ उदाहरणका लागि देखाइएका हुन्।"
 		)
 		+ "\n\n"
 		+ FileAccess.get_file_as_string("res://credits.txt")

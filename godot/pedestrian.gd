@@ -11,6 +11,7 @@ enum State { IDLE, WALK, RUN, JUMP_START, AIRBORNE, FALL, LAND }
 var state := State.IDLE
 var state_time := 0.
 var rig = preload("res://pedestrian_model.gd").new()
+var appearance := -1
 var phase := 0.
 var breath := 0.
 var motion := 0.
@@ -23,10 +24,11 @@ var lead := 1.
 
 func _ready():
 	add_child(rig)
-	var appearance = APPEARANCE_SEED
-	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--outfit=") and arg.trim_prefix("--outfit=").is_valid_int():
-			appearance = int(arg.trim_prefix("--outfit="))
+	if appearance < 0:
+		appearance = APPEARANCE_SEED
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--outfit=") and arg.trim_prefix("--outfit=").is_valid_int():
+				appearance = int(arg.trim_prefix("--outfit="))
 	rig.set_appearance(appearance)
 	animate(0., 0., true, 0.)
 
