@@ -3,6 +3,7 @@ extends SceneTree
 # Pass stop IDs or 'all' after -- for Medium only. Optional prefixes are 'night', 'rain' and 'rebuilt'.
 const VALLEY = ["patan", "bhaktapur", "swayambhunath", "boudha"]
 var deadline := 0
+var walk := false
 
 
 func _initialize():
@@ -18,6 +19,8 @@ func _process(_delta):
 
 func run():
 	var stops = Array(OS.get_cmdline_user_args())
+	walk = "--walk" in stops
+	stops.erase("--walk")
 	if DisplayServer.get_name() == "headless" or "--capture" in stops:
 		push_error("Run the benchmark with a graphical display and without --capture")
 		quit(1)
@@ -62,6 +65,8 @@ func run():
 func measure_view(game, stop, preset):
 	deadline = Time.get_ticks_msec() + 15000
 	game.visit(stop)
+	if walk:
+		game.switch_mode("walk")
 	for i in 20:
 		await RenderingServer.frame_post_draw
 	var start = Time.get_ticks_usec()

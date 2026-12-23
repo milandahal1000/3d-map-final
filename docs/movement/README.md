@@ -25,3 +25,30 @@ Walk mode on Intel Iris Xe, Linux, OpenGL Compatibility, 1280 × 720 Medium, 08:
 | Step | Kasthamandap | Thamel | Swayambhunath |
 |---|---:|---:|---:|
 | 1 · Baseline | 91.1 | 67.5 | 45.0 |
+| 2 · Controller | 93.9 | 68.5 | 47.7 |
+
+## 2. Controller on a flat floor, ledge and gap
+
+![Held and early-release jumps at the apex, followed by a gap crossing](step-2.jpg)
+
+[Watch the controller test](step-2.mp4) · [Tuning values](../../godot/walker.gd)
+
+| Input | Peak above takeoff | Time until contact |
+|---|---:|---:|
+| Hold Space | 1.101 m | 0.550 s |
+| Release after four ticks | 0.556 m | 0.350 s |
+| Press 50 or 100 ms before landing | 1.101 m | 0.550 s |
+| Run across a 1.8 m gap | 1.100 m | 0.550 s |
+| Press 50 ms after leaving the ledge | 1.100 m | 0.533 s |
+| Press 100 ms after leaving the ledge | 1.100 m | 0.517 s |
+
+A late takeoff starts below the opposite ledge so the feet meet the platform sooner. Both grace windows accept six ticks at 60 Hz. Seven and eight ticks are rejected. The test also checks the 22 m/s fall limit, sliding along a blocked edge, holding Space through contact and resetting a queued jump on teleport.
+
+The foot sphere sweeps to 3.5 cm below the soles. A walkable surface and a slide contact must agree before the controller accepts a landing. Gravity is 24 m/s² on ascent and 39.6 m/s² on descent. Ground steering responds immediately on tight corners.
+
+Run the physics test and sample the same three city views with Godot 4.8 after importing the project.
+
+```sh
+godot --headless --fixed-fps 60 --path godot --script ../tests/jump.gd
+godot --disable-vsync --resolution 1280x720 --path godot --script ../tests/performance.gd -- --walk kasthamandap thamel swayambhunath
+```

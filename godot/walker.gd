@@ -1,6 +1,22 @@
 extends CharacterBody3D
 
+const GRAVITY := 24.0
+const JUMP_HEIGHT := 1.10
+const COYOTE_TIME := 0.10
+const JUMP_BUFFER_TIME := 0.10
+const RELEASE_FACTOR := 0.45
+const FALL_MULTIPLIER := 1.65
+const MAX_FALL_SPEED := 22.0
+const GROUND_ACCELERATION := 36.0
+const AIR_ACCELERATION := 15.0
 const FOLLOW_DISTANCE := 4.2
+
+var feet := ShapeCast3D.new()
+var grounded := false
+var grace_ticks := 0
+var buffered_ticks := 0
+var jump_held := false
+var can_cut := false
 var avatar = preload("res://pedestrian.gd").new()
 var first_person := false
 var arm := FOLLOW_DISTANCE
@@ -17,7 +33,14 @@ func _ready():
 	collision.shape.height = 1.79
 	collision.position.y = .905
 	add_child(collision)
-	floor_snap_length = .32
+	floor_snap_length = .12
+	# Sweep the underside of the capsule, ending 3.5 cm below the soles.
+	feet.shape = SphereShape3D.new()
+	feet.shape.radius = .30
+	feet.position.y = .41
+	feet.target_position = Vector3.DOWN * .145
+	feet.enabled = false
+	add_child(feet)
 	floor_constant_speed = true
 	probe.shape = SphereShape3D.new()
 	probe.shape.radius = .18
@@ -29,6 +52,11 @@ func place(x, z, city, camera, target = null):
 	position = Vector3(x, city.height_at(x, z) + .02, z)
 	floor_y = position.y
 	velocity = Vector3.ZERO
+	grounded = false
+	grace_ticks = 0
+	buffered_ticks = 0
+	jump_held = false
+	can_cut = false
 	if target != null:
 		camera.look_at_from_position(position + Vector3.UP * 1.65, target)
 		avatar.rotation.y = camera.rotation.y
@@ -39,8 +67,22 @@ func place(x, z, city, camera, target = null):
 
 
 func jump():
-	if is_on_floor():
-		velocity.y = 5.8
+	buffered_ticks = roundi(JUMP_BUFFER_TIME * Engine.physics_ticks_per_second)
+	jump_held = true
+
+
+func release_jump():
+	jump_held = false
+
+
+func supported() -> bool:
+	if not is_on_floor():
+		return false
+	feet.force_shapecast_update()
+	for i in feet.get_collision_count():
+		if feet.get_collision_normal(i).y >= cos(floor_max_angle):
+			return true
+	return false
 
 
 func follow(camera, delta := 0.):
@@ -61,19 +103,54 @@ func follow(camera, delta := 0.):
 
 
 func move(direction, camera, city, delta):
-	velocity.x = direction.x
-	velocity.z = direction.z
-	velocity.y = -3. if is_on_floor() and velocity.y <= 0. else velocity.y - 18. * delta
+	var planar = Vector2(velocity.x, velocity.z)
+	var target = Vector2(direction.x, direction.z)
+	# Turn immediately on narrow streets. Preserve momentum in the air.
+	if grounded and target:
+		planar = target.normalized() * move_toward(planar.length(), target.length(), GROUND_ACCELERATION * delta)
+	else:
+		var acceleration = GROUND_ACCELERATION if grounded else AIR_ACCELERATION
+		planar = planar.move_toward(target, acceleration * delta)
+	velocity.x = planar.x
+	velocity.z = planar.y
+	if buffered_ticks > 0 and (grounded or grace_ticks > 0):
+		# Half a gravity tick compensates for integrating velocity before position.
+		velocity.y = sqrt(2. * GRAVITY * JUMP_HEIGHT) + .5 * GRAVITY * delta
+		buffered_ticks = 0
+		grace_ticks = 0
+		grounded = false
+		can_cut = true
+	if can_cut and not jump_held and velocity.y > 0.:
+		velocity.y *= RELEASE_FACTOR
+		can_cut = false
+	var gravity = GRAVITY * (FALL_MULTIPLIER if velocity.y < 0. else 1.)
+	velocity.y = maxf(velocity.y - gravity * delta, -MAX_FALL_SPEED)
 	var old = position
 	move_and_slide()
 	if city.blocked(Vector2(position.x, position.z)):
-		position.x = old.x
-		position.z = old.z
-	if is_on_floor():
+		# Keep motion along a shoreline or bridge when only one axis is blocked.
+		if not city.blocked(Vector2(old.x, position.z)):
+			position.x = old.x
+			velocity.x = 0.
+		elif not city.blocked(Vector2(position.x, old.z)):
+			position.z = old.z
+			velocity.z = 0.
+		else:
+			position.x = old.x
+			position.z = old.z
+			velocity.x = 0.
+			velocity.z = 0.
+	var was_grounded = grounded
+	grounded = supported()
+	if grounded:
 		floor_y = position.y
+		can_cut = false
+	else:
+		grace_ticks = roundi(COYOTE_TIME * Engine.physics_ticks_per_second) if was_grounded else maxi(0, grace_ticks - 1)
+		buffered_ticks = maxi(0, buffered_ticks - 1)
 	var travel = Vector2(position.x - old.x, position.z - old.z)
 	var pace = travel.length() / delta
 	if pace > .1:
 		avatar.rotation.y = lerp_angle(avatar.rotation.y, atan2(-travel.x, -travel.y), 1. - exp(-15. * delta))
-	avatar.animate(delta, pace, is_on_floor(), velocity.y)
+	avatar.animate(delta, pace, grounded, velocity.y)
 	follow(camera, delta)

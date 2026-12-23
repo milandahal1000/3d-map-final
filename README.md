@@ -86,7 +86,7 @@ The sky provides image-based lighting and reflections. Filmic tone mapping balan
 
 ### Phase 13 walking and jumping
 
-Press **G** to walk with a backpacker. The camera follows behind and moves closer near walls. Use **WASD** to move relative to the view. Hold **Shift** to run. Tap **Space** to jump from the ground, including while running. Land before jumping again.
+Press **G** to walk with a backpacker. The camera follows behind and moves closer near walls. Use **WASD** to move relative to the view. Hold **Shift** to run. Hold **Space** for a full jump, or release it early for a shorter hop. A press within 0.1 seconds of leaving a ledge or just before landing still counts. Holding Space through a landing won’t repeat the jump.
 
 The cursor disappears when you enter Walk mode. Move the mouse to look around without hitting the screen edge. Tap **Alt** to show the cursor and click a landmark, water or a menu. Tap **Alt** again to resume mouse look. Opening the map or photo mode also releases the cursor.
 
@@ -200,6 +200,7 @@ Open the godot folder with Godot 4.8 Standard. The project includes the processe
 ```sh
 godot --headless --path godot --import
 godot --path godot
+godot --headless --fixed-fps 60 --path godot --script ../tests/jump.gd
 godot --headless --fixed-fps 60 --path godot --script ../tests/scene.gd
 ```
 

@@ -78,6 +78,15 @@ func check_walker(game):
 	check(body.is_on_floor(), "holding Space does not repeat jump")
 	key(KEY_W, false)
 	key(KEY_SPACE, false)
+	var ground_y = body.position.y
+	key(KEY_SPACE, true)
+	key(KEY_SPACE, false)
+	for tick in 6:
+		await physics_frame
+	check(not body.grounded and body.position.y < ground_y + .35, "Space tap cuts jump short")
+	for tick in 18:
+		await physics_frame
+	check(body.grounded, "short jump has already landed")
 	wheel(MOUSE_BUTTON_WHEEL_UP)
 	check(not body.avatar.visible and body.first_person, "scroll in to eye level")
 	wheel(MOUSE_BUTTON_WHEEL_DOWN)
@@ -88,6 +97,7 @@ func check_walker(game):
 		for tick in 5:
 			await physics_frame
 		check(body.avatar.is_visible_in_tree() and body.arm > 3., id + " clear follow view")
+		check(body.grounded, id + " walk entry has foot support")
 	game.visit("rani_pokhari")
 	game.switch_mode("walk")
 	for tick in 5:

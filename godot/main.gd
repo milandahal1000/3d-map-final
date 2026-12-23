@@ -507,6 +507,8 @@ func split_view():
 
 
 func _unhandled_input(event):
+	if event is InputEventKey and event.keycode == KEY_SPACE and not event.pressed:
+		walker.release_jump()
 	if photo.busy:
 		return
 	if hud.page == "split":
