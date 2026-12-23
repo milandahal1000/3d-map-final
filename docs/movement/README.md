@@ -26,6 +26,7 @@ Walk mode on Intel Iris Xe, Linux, OpenGL Compatibility, 1280 × 720 Medium, 08:
 |---|---:|---:|---:|
 | 1 · Baseline | 91.1 | 67.5 | 45.0 |
 | 2 · Controller | 93.9 | 68.5 | 47.7 |
+| 3 · Rig and clothing | 94.9 | 69.0 | 49.9 |
 
 ## 2. Controller on a flat floor, ledge and gap
 
@@ -52,3 +53,20 @@ Run the physics test and sample the same three city views with Godot 4.8 after i
 godot --headless --fixed-fps 60 --path godot --script ../tests/jump.gd
 godot --disable-vsync --resolution 1280x720 --path godot --script ../tests/performance.gd -- --walk kasthamandap thamel swayambhunath
 ```
+
+## 3. Character and wardrobe
+
+![Shirt and trousers, kurta and shawl, jacket and patterned sweater](step-3.jpg)
+
+[Watch the turntable](step-3.mp4) · [Model](../../godot/pedestrian_model.gd) · [Rig tests](../../tests/avatar.gd)
+
+The four original characters share a 13-bone skeleton. Elbow and knee weights bend the sleeves and trousers, and the shawl follows the left thigh. The body, top, trousers and shoes are separate meshes. The design is a stylised interpretation of everyday Kathmandu clothing.
+
+| Seed | Outfit | Rest height | Triangles including clothing |
+|---:|---|---:|---:|
+| 0 | Rolled-sleeve shirt and trousers | 1.75 m | 3,870 |
+| 1 | Kurta and shawl | 1.75 m | 4,230 |
+| 2 | Hooded jacket, default | 1.74 m | 4,198 |
+| 3 | Patterned sweater | 1.75 m | 3,854 |
+
+The previous model used 9,136 triangles. Each seed also selects the hairstyle and skin tone. Run `godot --path godot -- --outfit=1` and press **G** to see the kurta. In code, `rig.dress(1)` changes only the clothes.

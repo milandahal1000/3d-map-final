@@ -86,7 +86,9 @@ The sky provides image-based lighting and reflections. Filmic tone mapping balan
 
 ### Phase 13 walking and jumping
 
-Press **G** to walk with a backpacker. The camera follows behind and moves closer near walls. Use **WASD** to move relative to the view. Hold **Shift** to run. Hold **Space** for a full jump, or release it early for a shorter hop. A press within 0.1 seconds of leaving a ledge or just before landing still counts. Holding Space through a landing won’t repeat the jump.
+Press **G** to walk in third person. The camera follows behind and moves closer near walls. Use **WASD** to move relative to the view. Hold **Shift** to run. Hold **Space** for a full jump, or release it early for a shorter hop. A press within 0.1 seconds of leaving a ledge or just before landing still counts. Holding Space through a landing won’t repeat the jump.
+
+The character starts in an orange jacket. Launch the app with `-- --outfit=1` to wear a kurta. The other seeds are `0` for a shirt and trousers, `2` for the jacket and `3` for a sweater. The same seed keeps the outfit, hair and skin tone consistent across visits.
 
 The cursor disappears when you enter Walk mode. Move the mouse to look around without hitting the screen edge. Tap **Alt** to show the cursor and click a landmark, water or a menu. Tap **Alt** again to resume mouse look. Opening the map or photo mode also releases the cursor.
 
@@ -171,7 +173,9 @@ Sixteen landmarks show reported damage through May 2015. Kal Bhairav and Sundhar
 
 ### Walk mode
 
-![The backpacker walking, running and jumping on the Kathmandu map.](docs/walk.jpg)
+![Four seeded Walk mode outfits](docs/movement/step-3.jpg)
+
+[Jump measurements, outfit previews and city frame rates](docs/movement/README.md)
 
 ### City streets and landmarks
 
@@ -200,6 +204,7 @@ Open the godot folder with Godot 4.8 Standard. The project includes the processe
 ```sh
 godot --headless --path godot --import
 godot --path godot
+godot --headless --path godot --script ../tests/avatar.gd
 godot --headless --fixed-fps 60 --path godot --script ../tests/jump.gd
 godot --headless --fixed-fps 60 --path godot --script ../tests/scene.gd
 ```
