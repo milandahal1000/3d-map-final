@@ -32,6 +32,8 @@ const PINS = {
 }
 var districts = preload("res://districts.gd").new()
 @onready var lalitpur = preload("res://districts.gd").new()
+@onready var north = preload("res://districts.gd").new()
+var northern_forest = preload("res://forest.gd").new()
 var streets: Dictionary
 var street_file: FileAccess
 var street_key := Vector2i.MAX
@@ -124,15 +126,16 @@ func _ready():
 	add_child(lalitpur)
 	var south = JSON.parse_string(FileAccess.get_file_as_string("res://map/lalitpur.json"))
 	lalitpur.setup(south, "lalitpur_")
-	streets = south.streets
-	street_file = FileAccess.open("res://map/lalitpur_streets.bin", FileAccess.READ)
-	grid.east = PackedFloat32Array(south.grid.east)
-	grid.south = PackedFloat32Array(south.grid.south)
-	grid.y = []
-	var heights = FileAccess.open("res://map/lalitpur_heights.bin", FileAccess.READ)
-	for j in grid.south.size():
-		grid.y.append(heights.get_buffer(grid.east.size() * 4).to_float32_array())
-	extent = extent.merge(lalitpur.bounds)
+	add_child(north)
+	var outer = JSON.parse_string(FileAccess.get_file_as_string("res://map/north.json"))
+	north.setup(outer, "north_")
+	streets = outer.streets
+	street_file = FileAccess.open("res://map/valley_streets.bin", FileAccess.READ)
+	load_grid(south.grid, outer.grid)
+	extent = extent.merge(lalitpur.bounds).merge(north.bounds)
+	var n = north.bounds
+	ground.set_shader_parameter("north", Vector4(n.position.x, n.position.y, n.size.x, n.size.y))
+	ground.set_shader_parameter("north_cover", preload("res://map/north_cover.png"))
 	var r = lalitpur.bounds
 	ground.set_shader_parameter("lalitpur", Vector4(r.position.x, r.position.y, r.size.x, r.size.y))
 	ground.set_shader_parameter("lalitpur_cover", preload("res://map/lalitpur_cover.png"))
@@ -151,7 +154,7 @@ func _ready():
 			districts.bounds.size.y
 		)
 	)
-	count = districts.building_count + lalitpur.building_count
+	count = districts.building_count + lalitpur.building_count + north.building_count
 	terrain()
 	var finishes = {"lm_stone": 0, "lm_tile": 1, "lm_brick": 2, "lm_lime": 3}
 	var masonry = {}
@@ -222,6 +225,7 @@ func _ready():
 		building(b, replaced.has(b.id))
 		count += 1
 	tanks.append_array(FileAccess.get_file_as_bytes("res://map/tanks.bin").to_vector3_array())
+	tanks.append_array(FileAccess.get_file_as_bytes("res://map/north_tanks.bin").to_vector3_array())
 	tanks.append_array(FileAccess.get_file_as_bytes("res://map/lalitpur_tanks.bin").to_vector3_array())
 	preload("res://tanks.gd").build(self, tanks)
 	tanks.clear()
@@ -254,6 +258,7 @@ func _ready():
 	add_child(collider(wall_faces))
 	wall_faces.clear()
 	forest.plant(self, data.trees)
+	northern_forest.use_mask(north.bounds, "north", forest)
 	add_child(preload("res://grass.gd").new())
 	preload("res://stones.gd").build(self)
 
@@ -302,14 +307,16 @@ func blocked(pos):
 	for key in neighborhoods:
 		if neighborhoods[key].has_point(pos):
 			return key == "boudha" and pos.distance_to(Vector2(pins.boudha.x, pins.boudha.z)) < 49.
-	return districts.blocked(pos) and lalitpur.blocked(pos)
+	return districts.blocked(pos) and lalitpur.blocked(pos) and north.blocked(pos)
 
 
 func stream(pos: Vector3):
 	districts.stream(pos)
 	lalitpur.stream(pos)
+	north.stream(pos)
 	var here = Vector2(pos.x, pos.z)
 	forest.stream(self, here)
+	northern_forest.stream(self, here)
 	if here.distance_squared_to(last_floor) >= 80. * 80.:
 		last_floor = here
 		for rect in floors:
@@ -385,6 +392,28 @@ func pond_edge():
 func height_at(x: float, z: float) -> float:
 	var deck = bridges.deck_height(Vector2(x, z))
 	return deck if deck != -INF else terrain_height(x, z)
+
+
+func load_grid(inner, outer):
+	grid.east = PackedFloat32Array(outer.east)
+	grid.south = PackedFloat32Array(outer.south)
+	grid.y = []
+	var original = FileAccess.open("res://map/lalitpur_heights.bin", FileAccess.READ)
+	var border = FileAccess.open("res://map/north_heights.bin", FileAccess.READ)
+	var left = int(outer.insert[0])
+	var top = int(outer.insert[1])
+	var rim = int(outer.insert[2])
+	var width = inner.east.size() - 2 * rim
+	for j in grid.south.size():
+		if j < top:
+			grid.y.append(border.get_buffer(grid.east.size() * 4).to_float32_array())
+			continue
+		var row = border.get_buffer(left * 4).to_float32_array()
+		original.seek(((j - top + rim) * inner.east.size() + rim) * 4)
+		row.append_array(original.get_buffer(width * 4).to_float32_array())
+		row.append_array(border.get_buffer((grid.east.size() - left - width) * 4).to_float32_array())
+		grid.y.append(row)
+	assert(border.get_position() == border.get_length())
 
 
 func terrain_height(x: float, z: float) -> float:

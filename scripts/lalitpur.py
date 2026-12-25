@@ -86,7 +86,7 @@ def heights(old, frame):
     return {"east": east.tolist(), "south": south.tolist(), "y": y}
 
 
-def street_tiles(roads):
+def street_tiles(roads, prefix="lalitpur"):
     """Stream a high resolution road mask near the viewer, with a margin to hide tile changes."""
     step, pad = 1024, 128
     groups = defaultdict(list)
@@ -101,7 +101,7 @@ def street_tiles(roads):
                     groups[i, j].append((street, a, b))
     size = step + pad * 2
     tiles = {}
-    with (MAP / "lalitpur_streets.bin").open("wb") as output:
+    with (MAP / f"{prefix}_streets.bin").open("wb") as output:
         for (i, j), lines in sorted(groups.items()):
             mask = Image.new("L", (size * 3, size * 3))
             draw = ImageDraw.Draw(mask)
@@ -153,7 +153,7 @@ def plan(data, district, frame, grid):
     image.save(MAP / "lalitpur_plan.png")
 
 
-def vegetation(data, cover, frame):
+def vegetation(data, cover, frame, prefix="lalitpur"):
     """Estimate groves on an 8 m grid. Each byte holds eight planting sites."""
     left, top, width, depth = frame
     size = (int(np.ceil(width / 64)) * 8, int(np.ceil(depth / 8)))
@@ -170,6 +170,9 @@ def vegetation(data, cover, frame):
         size, Image.Resampling.BICUBIC)
     z = top + np.arange(size[1])[:, None] * 8
     rural = np.clip((z - 4800) / 10000, 0, 1)
+    if prefix == "north":
+        x = left + np.arange(size[0])[None, :] * 8
+        rural = np.clip((np.hypot(x - 2800, z) - 8500) / 7400, 0, 1)
     density = (.025 + .57 * rural) * np.clip((np.asarray(groves) - .42) * 2, 0, 1)
     density = np.maximum(density, .65 * np.asarray(woodland))
     # Each planting is jittered by up to 3 m in the game. Reserve a clear margin.
@@ -180,7 +183,7 @@ def vegetation(data, cover, frame):
         blocked |= np.asarray(cover.getchannel(channel)) > 0
     clear = ~maximum_filter(blocked, size=5)[np.ix_(row, col)]
     planted = clear & (rng.random(clear.shape, dtype="f") < density)
-    (MAP / "lalitpur_trees.bin").write_bytes(zlib.compress(np.packbits(planted, axis=1).tobytes()))
+    (MAP / f"{prefix}_trees.bin").write_bytes(zlib.compress(np.packbits(planted, axis=1).tobytes()))
     print(planted.sum(), "estimated trees", flush=True)
 
 

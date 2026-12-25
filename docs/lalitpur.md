@@ -1,10 +1,10 @@
 # Lalitpur District
 
-Press **M → Lalitpur District**. The north-up relief map runs from the Bagmati at Patan to the southern hills. Click a point inside the outline, pick a southern shortcut or type a place name. A gold marker previews the search result. Press **G** after flying to look for walkable ground within 57 m. If the slope, buildings or water prevent a landing, the map opens again.
+Press **M** to see the whole valley. Drag south from Patan or search for a settlement. Click inside the district to fly there. Press **G** to look for walkable ground within 57 m. If the slope, buildings or water prevent a landing, the map opens again.
 
-The left column offers Patan Durbar Square and twelve walks. Try **Lubhu** for the eastern valley, **Khokana** for the western streets, **Dalchoki** for a ridge walk, or **Gotikhel** for a hill road. Search for **Gimdi** or **Chirdada** to explore terrain beyond the last streets in the historical data.
+The destination list includes Patan Durbar Square and twelve walks. Try **Lubhu** for the eastern valley, **Khokana** for the western streets, **Dalchoki** for a ridge walk, or **Gotikhel** for a hill road. Search for **Gimdi** or **Chirdada** to explore terrain beyond the last streets in the historical data.
 
-[![The district map with twelve walks and a place finder](map-lalitpur.png)](../godot/map/lalitpur_plan.png)
+[View the continuous valley plan](../godot/map/valley_plan.png)
 
 | [Northern streets](../screenshots/lalitpur-streets.png) | [Dalchoki ridge](../screenshots/dalchoki.png) |
 |---|---|

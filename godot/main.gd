@@ -786,7 +786,6 @@ func capture():
 				hud.refresh()
 			"region", "valley", "bhaktapur_map":
 				hud.panel("map")
-				hud.change_map(action)
 			"map", "info", "settings", "graphics", "credits":
 				hud.panel(action)
 			_:

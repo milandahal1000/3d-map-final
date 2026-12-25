@@ -828,13 +828,57 @@ func check_streets(game):
 	await check_motorbike(game)
 
 
+func choose_pin(game, id):
+	var atlas = game.hud.atlas
+	atlas.focus_pin(id)
+	click(atlas.global_position + atlas.screen(atlas.pins[id]))
+
+
 func check_lalitpur(game):
 	var city = game.city
-	check(city.count == 85917 and city.lalitpur.building_count == 13766, "district footprints counted once")
+	check(city.count == 133246 and city.lalitpur.building_count == 13766, "district footprints counted once")
 	check(game.stops.size() == 54 and game.lalitpur_walks.size() == 12, "district walk list")
 	game.hud.panel("map")
-	click(Vector2(game.hud.size.x * .5 + 360, 91 + 454))
-	check(game.hud.sheet_id == "lalitpur" and game.hud.placed.size() == 13, "district map with Patan")
+	var atlas = game.hud.atlas
+	check(atlas.pins.size() == 54 and atlas.outlines.size() == 3, "all stops on a single valley map")
+	var pivot = atlas.size * .45
+	var target = atlas.world(pivot)
+	wheel(MOUSE_BUTTON_WHEEL_UP)
+	check(atlas.zoom > 1., "scroll to zoom in")
+	atlas.fit()
+	atlas.zoom_at(5., pivot)
+	check(atlas.world(pivot).distance_to(target) < .01, "zoom keeps the cursor fixed")
+	var down = InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_LEFT
+	down.position = pivot
+	down.pressed = true
+	atlas._gui_input(down)
+	var drag = InputEventMouseMotion.new()
+	drag.relative = Vector2(70, -25)
+	drag.position = pivot + drag.relative
+	atlas._gui_input(drag)
+	down.pressed = false
+	down.position = drag.position
+	atlas._gui_input(down)
+	check(game.hud.page == "map" and atlas.world(drag.position).distance_to(target) < .01,
+		"drag pans without flying")
+	atlas.zoom_at(.1, pivot)
+	check(atlas.zoom == 1. and atlas.center == atlas.bounds.get_center(), "fit entire valley")
+	for place in [Vector2(11184.941, -5842.233), Vector2(17164.425, -741.688)]:
+		check(not city.blocked(place), "new district land is playable")
+		check(Rect2(Vector2.ZERO, atlas.size).has_point(atlas.screen(place)), "northern rural map coverage")
+		check(atlas.world(atlas.screen(place)).distance_to(place) < .01, "project street to map and back")
+		atlas.zoom_at(6., atlas.screen(place))
+		click(atlas.global_position + atlas.screen(place))
+		check(game.mode == "fly" and game.district_landing.distance_to(place) < 1., "fly to rural district")
+		await physics_frame
+		game.switch_mode("walk")
+		for tick in 8:
+			await physics_frame
+		var pos = game.walker.position
+		check(game.walker.grounded and Vector2(pos.x, pos.z).distance_to(place) < 60., "land on added terrain")
+		game.hud.panel("map")
+		atlas = game.hud.atlas
 	var fields = game.hud.find_children("*", "LineEdit", true, false)
 	check(fields.size() == 1, "place finder")
 	if fields:
@@ -848,8 +892,8 @@ func check_lalitpur(game):
 		check(game.mode == "walk" and game.walker.position.z > 31000. and game.walker.grounded,
 			"walk near Gimdi without a mapped road")
 		game.hud.panel("map")
-		check(game.hud.sheet_id == "lalitpur", "reopen the district from the south")
-		click(game.hud.placed.dalchoki.get_global_rect().get_center())
+		check(game.hud.atlas.pins.has("bhaktapur"), "reopen whole valley from south")
+		choose_pin(game, "dalchoki")
 		check(game.selected == "dalchoki" and game.mode == "walk", "click a district walk")
 	game.hud.close()
 	for id in game.lalitpur_walks:
@@ -895,12 +939,12 @@ func run():
 		print("Street checks complete. Failures = ", failures)
 		quit(failures)
 		return
-	check(game.city.count == 85917 and game.city.models.size() == 18, "city loads")
+	check(game.city.count == 133246 and game.city.models.size() == 18, "city loads")
 	check(game.city.blocked(Vector2(870, -420)) and not game.city.blocked(Vector2(830, -428.55)), "pond and bridge")
 	check(game.sites.size() == 54 and game.stops.size() == 54, "all destinations")
 	check(game.city.blocked(Vector2(220, -685)), "Ikha Pokhari blocks walking")
 	check(game.city.blocked(Vector2(1854, -735)) and game.city.blocked(Vector2(1767, -1038)), "district ponds")
-	check(game.city.blocked(Vector2(-2500, -4200)), "outside city and Ring Road")
+	check(not game.city.blocked(Vector2(-2500, -4200)), "district continues outside Ring Road")
 	var edge = game.city.neighborhoods.bhaktapur
 	var corner = PackedVector2Array()
 	for i in 80:
@@ -927,37 +971,21 @@ func run():
 	check(game.city.period == game.city.Period.BEFORE, "before button")
 	click(Vector2(game.hud.size.x - 148, 46))
 	check(game.hud.page == "map", "map button")
-	check(game.hud.placed.size() == 19, "old city pins")
-	click(Vector2(mid + 360, 91 + 406))
-	check(game.hud.sheet_id == "bhaktapur_map", "open Bhaktapur directly")
-	game.hud.change_map("core")
 	var districts = game.city.districts
 	var old_tiles = districts.active.keys()
-	var top_left = Vector2(mid - 525, 91)
-	click(top_left + Vector2(890, 358))
-	check(game.hud.sheet_id == "valley" and game.hud.placed.size() == 4, "valley pins")
-	click(game.hud.placed.bhaktapur.get_global_rect().get_center())
-	game.hud.panel("map")
-	check(game.hud.sheet_id == "bhaktapur_map", "orbit opens the Bhaktapur street map")
-	game.hud.close()
+	check(game.hud.atlas.pins.size() == 54, "all pins")
+	choose_pin(game, "bhaktapur")
 	check(game.mode == "orbit" and game.selected == "bhaktapur" and game.camera.position.x > 11500, "Bhaktapur pin")
 	game.switch_mode("walk")
 	await walk_route(game, [[11952, 3691]])
 	game.hud.panel("map")
-	check(game.hud.sheet_id == "bhaktapur_map" and game.hud.placed.size() == 7, "seven Bhaktapur pins")
-	click(game.hud.placed.dattatreya.get_global_rect().get_center())
+	choose_pin(game, "dattatreya")
 	check(game.mode == "walk" and game.selected == "dattatreya", "Dattatreya walk")
 	await walk_route(game, [[12638, 3536]])
 	check(game.city.blocked(Vector2(11178, 3682)) and game.city.blocked(Vector2(12961, 3171)), "pond edges")
-	check(game.city.blocked(Vector2(10200, 3536)), "west boundary of Bhaktapur")
+	check(not game.city.blocked(Vector2(10200, 3536)), "continuous western approach to Bhaktapur")
 	game.hud.panel("map")
-	click(top_left + Vector2(119, game.hud.size.y - 238))
-	check(game.hud.sheet_id == "valley", "back to valley from Bhaktapur")
-	click(top_left + Vector2(119, 263))
-	check(game.hud.sheet_id == "core", "return to core from valley")
-	click(top_left + Vector2(890, 313))
-	check(game.hud.sheet_id == "region" and game.hud.placed.size() == 13, "city map pins")
-	click(game.hud.placed.chabahil.get_global_rect().get_center())
+	choose_pin(game, "chabahil")
 	await physics_frame
 	check(game.selected == "chabahil" and game.mode == "walk", "Chabahil map pin")
 	check(
@@ -976,18 +1004,15 @@ func run():
 	await physics_frame
 	check(game.walker.arm < 1., "wall behind the walker pulls camera in")
 	game.hud.panel("map")
-	check(game.hud.sheet_id == "region", "district map opens outside old city")
-	click(top_left + Vector2(533, (game.hud.size.y - 189) * .5 - 12))
+	var atlas = game.hud.atlas
+	var destination = Vector2(11184.941, -5842.233)
+	atlas.zoom_at(5., atlas.screen(destination))
+	click(atlas.global_position + atlas.screen(destination))
 	check(game.mode == "fly" and game.hud.page == "", "fly by map")
-	check(
-		Vector2(game.camera.position.x, game.camera.position.z - 105.).distance_to(districts.bounds.get_center()) < 5.,
-		"map flight coordinates"
-	)
+	check(Vector2(game.camera.position.x, game.camera.position.z - 105.).distance_to(destination) < 5.,
+		"map flight coordinates")
 	game.hud.panel("map")
-	game.hud.change_map("region")
-	click(top_left + Vector2(890, 80))
-	check(game.hud.sheet_id == "core", "old city button")
-	click(game.hud.placed.thamel.get_global_rect().get_center())
+	choose_pin(game, "thamel")
 	check(game.selected == "thamel" and game.mode == "walk" and game.hud.page == "", "Thamel map pin")
 	await physics_frame
 	check(game.walker.position.z < -1100., "walking beyond the original bounds")

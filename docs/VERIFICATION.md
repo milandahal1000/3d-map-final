@@ -1,6 +1,12 @@
 # Desktop verification
 
-## Lalitpur District
+## Continuous valley map
+
+The project includes 133,246 building footprints and 18 landmarks. The Python suite checks the three district polygons, playable land near Sundarijal, Changu Narayan and Nagarkot, the original terrain samples, street tile ranges and bilingual place index. The 57-test run passed 53 checks. Four comparisons require older local OpenStreetMap download caches.
+
+Use `godot --headless --fixed-fps 60 --path godot --script ../tests/scene.gd -- --lalitpur --streets` for the integrated district, traffic and bridge checks. The district check exercises zooming around the pointer, dragging without flying, returning to full extent, map flights into the new districts, the Gimdi search and landing, and the existing southern walks.
+
+## Previous Lalitpur District build
 
 Godot 4.8 loaded 85,917 building footprints and 18 landmarks. The district and street checks passed together. They opened the district map, searched for Gimdi, landed there, visited all 12 new walks and returned to the old city. They checked floor contact, camera clearance, pedestrian activity, detailed road tiles, unloading of distant buildings and flight above 650 m relative to the old city origin. The street checks covered all 175 additional bridge decks, traffic signals and motorbike controls.
 

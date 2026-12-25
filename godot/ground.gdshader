@@ -10,6 +10,8 @@ uniform sampler2D bhaktapur_cover : filter_linear_mipmap_anisotropic, repeat_dis
 uniform vec4 bhaktapur;
 uniform sampler2D lalitpur_cover : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 lalitpur;
+uniform sampler2D north_cover : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec4 north;
 uniform sampler2D street_detail : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec3 street_frame;
 uniform sampler2D site_cover : filter_linear_mipmap_anisotropic, repeat_disable;
@@ -61,9 +63,12 @@ void fragment() {
     vec2 south_uv = (p-lalitpur.xy)/lalitpur.zw;
     vec4 district = texture(lalitpur_cover,south_uv);
     bool south = !east && district.a > .1;
-    if(south){
-        city_uv=south_uv;
-        outer=district;
+    vec2 north_uv = (p-north.xy)/north.zw;
+    vec4 extension = texture(north_cover,north_uv);
+    bool northern = !east && !south && extension.a > .1;
+    if(south || northern){
+        city_uv=south ? south_uv : north_uv;
+        outer=south ? district : extension;
         if(street_frame.z>0.){
             vec2 uv=(p-street_frame.xy)/street_frame.z;
             float weight=1.-smoothstep(.41,.495,max(abs(uv.x-.5),abs(uv.y-.5)));
@@ -74,7 +79,7 @@ void fragment() {
     float blend = smoothstep(.46,.48,edge);
     roads=mix(roads,outer.rgb,blend);
     occlusion=mix(occlusion,1.-outer.a,blend);
-    float border=south ? 0. : smoothstep(.479,.51,max(abs(city_uv.x-.5),abs(city_uv.y-.5)));
+    float border=(south || northern) ? 0. : smoothstep(.479,.51,max(abs(city_uv.x-.5),abs(city_uv.y-.5)));
     for(int i=0;i<4;i++) {
         vec2 uv=(p-sites[i].xy)/sites[i].zw;
         float edge_distance=max(abs(uv.x-.5),abs(uv.y-.5));
@@ -122,9 +127,9 @@ void fragment() {
     base*=1.-.63*occlusion;
     vec3 hills=mix(vec3(.51,.53,.36),vec3(.27,.396,.347),smoothstep(18.,240.,world.y));
     hills+=.10*(noise(p*.006)-.5);
-    if(south) {
+    if(south || northern) {
         float wild=(1.-smoothstep(.02,.14,roads.r))*(1.-step(.12,roads.b))*(1.-roads.g);
-        float fields=smoothstep(5100.,11500.,p.y);
+        float fields=northern ? smoothstep(7200.,13000.,length(p-vec2(2800.,0.))) : smoothstep(5100.,11500.,p.y);
         base=mix(base,hills+stain*.82+.17*grit,wild*fields);
     }
     base=mix(base,hills,border);
@@ -141,8 +146,8 @@ void fragment() {
         if(d<85.){
             vec2 fine;
             if(river>0.){
-                vec2 flow=south ? flow_at(lalitpur_cover, city_uv) :
-                    (east ? flow_at(bhaktapur_cover, city_uv) : flow_at(regional_cover, city_uv));
+                vec2 flow=northern ? flow_at(north_cover, city_uv) : (south ? flow_at(lalitpur_cover, city_uv) :
+                    (east ? flow_at(bhaktapur_cover, city_uv) : flow_at(regional_cover, city_uv)));
                 // Crossfade two short trips downstream so the texture never stretches at bends.
                 float phase=fract(nature_time*.5+.19*noise(p*.09));
                 vec2 drift=flow*(.65+1.25*monsoon)*2.;

@@ -13,16 +13,16 @@ const PLAN = preload("res://map/plan.png")
 const REGION = preload("res://map/regional_plan.png")
 const BHAKTAPUR = preload("res://map/bhaktapur_plan.png")
 const LALITPUR = preload("res://map/lalitpur_plan.png")
-const VALLEY = preload("res://map/valley.png")
+const VALLEY = preload("res://map/valley_plan.png")
 const SITES = preload("res://map/sites_plan.png")
-var district_places = JSON.parse_string(FileAccess.get_file_as_string("res://map/lalitpur_places.json"))
+var district_places = JSON.parse_string(FileAccess.get_file_as_string("res://map/valley_map.json"))
 const HILL_STOPS = {
 	"node/2313807931": "प्युटार",
 	"node/2313808010": "ठूलो चैनपुर",
 	"node/2313807771": "गिम्दी",
 	"node/2313807716": "चिरडाँडा"
 }
-var sheet_id = "core"
+var atlas
 const MODES = {
 	"fly": ["Fly", "उडान", "F"],
 	"walk": ["Walk", "पैदल", "G"],
@@ -39,7 +39,6 @@ var game
 var page := ""
 var labels := {}
 var show_names = true
-var placed := {}
 var frames = []
 var split := .5
 var frame
@@ -141,19 +140,6 @@ func close():
 
 func panel(key):
 	page = key if page != key else ""
-	if page == "map":
-		var pos = game.map_position()
-		var here = Vector2(pos.x, pos.z)
-		sheet_id = "core" if game.city.bounds.has_point(here) else "region"
-		if (
-			not game.city.districts.bounds.has_point(here)
-			or (game.selected in game.city.entries and game.city.neighborhoods[game.selected].has_point(here))
-		):
-			sheet_id = "valley"
-		if game.city.bhaktapur.has_point(here):
-			sheet_id = "bhaktapur_map"
-		elif on_lalitpur_map(here):
-			sheet_id = "lalitpur"
 	game.dragging = false
 	refresh()
 
@@ -185,7 +171,7 @@ func refresh():
 		child.queue_free()
 	rate = null
 	labels.clear()
-	placed.clear()
+	atlas = null
 	var w = size.x
 	var h = size.y
 	var mid = w * .5
@@ -376,254 +362,87 @@ func refresh():
 	queue_redraw()
 
 
-func change_map(id):
-	sheet_id = id
-	refresh()
-
-
 func map_uv(pos, bounds):
 	return (Vector2(pos.x, pos.z) - bounds.position) / bounds.size
 
 
-func on_lalitpur_map(here):
-	return game.city.lalitpur.bounds.has_point(here) and (
-		not game.city.districts.bounds.has_point(here) or not game.city.lalitpur.blocked(here)
-	)
-
-
 func full_map():
-	var base = rect(self, size.x / 2 - 525, 91, 1050, size.y - 189, INK, 12, LINE)
-	var regional = sheet_id == "region"
-	var valley = sheet_id == "valley"
-	var east = sheet_id == "bhaktapur_map"
-	var south = sheet_id == "lalitpur"
-	var wide = valley or east
-	var title = lang("Kathmandu & Patan", "काठमाडौं र पाटन") if regional else lang("Landmarks", "सम्पदा")
-	if valley:
-		title = lang("Valley heritage", "उपत्यकाका सम्पदा")
-	if east:
-		title = lang("Bhaktapur", "भक्तपुर")
-	if south:
-		title = lang("Lalitpur District", "ललितपुर जिल्ला")
-	label(base, 25, 10, 275, 40, title, 22, PAPER, true)
-	var heading = "" if wide else lang("Old city walks", "पुरानो सहरको यात्रा")
-	if regional:
-		heading = lang("City map", "सहरको नक्सा")
-	if south:
-		heading = lang("Maps", "नक्साहरू")
-	label(base, 770, 10, 222, 40, heading, 22, PAPER, true)
-	button(base, 994, 8, 40, 38, "×", close)
-	var sheet = REGION if regional else PLAN
-	var bounds = game.city.districts.bounds if regional else game.city.bounds
-	if valley:
-		sheet = VALLEY
-		bounds = game.city.overview
-	if east:
-		sheet = BHAKTAPUR
-		bounds = game.city.bhaktapur
-	if south:
-		sheet = LALITPUR
-		bounds = game.city.lalitpur.bounds
-	var max_width = 681. if wide else 423.
-	var margin = 88. if east else 62.
-	var dim = sheet.get_size() * minf((base.size.y - margin) / sheet.get_height(), max_width / sheet.get_width())
-	var origin = Vector2(662 if wide else 533, base.size.y * .5 - 12) - dim * .5
-	if east:
-		origin.y += 13.
-	var plan = image_rect(base, sheet, origin.x, origin.y, dim.x, dim.y)
-	if regional or east or south:
-		var outline := PackedVector2Array()
-		if south:
-			for pair in district_places.outline:
-				outline.append(Vector2(pair[0], pair[1]))
-		plan.mouse_filter = MOUSE_FILTER_STOP
-		plan.mouse_default_cursor_shape = Control.CURSOR_CROSS
-		plan.gui_input.connect(
-			func(event):
-				if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-					var point = bounds.position + event.position / dim * bounds.size
-					if not south or Geometry2D.is_point_in_polygon(point, outline):
-						game.fly_to(point, south)
-		)
-	var landmarks = game.City.PINS.size()
-	var keys = game.stops.keys()
-	var pins = game.SPAWNS.keys()
-	if regional:
-		pins = keys.filter(func(k):
-			return (k not in game.SPAWNS and k not in game.city.entries
-				and k not in game.bhaktapur_walks and k not in game.lalitpur_walks))
-	if south:
-		pins = ["patan"] + game.lalitpur_walks
-	if valley:
-		pins = game.city.entries.keys()
-	if east:
-		pins = game.bhaktapur_walks + ["bhaktapur"]
-	for index in pins.size():
-		var key = pins[index]
-		var walk = sheet_id == "core" and key not in game.City.PINS
-		var rows = pins.size() if regional or south else landmarks
-		var gap = 45. if walk or valley else minf(45., (base.size.y - 71.) / rows)
-		if east:
-			gap = minf(44., (base.size.y - 174.) / pins.size())
-		var row = index - (landmarks if walk else 0)
-		var t = button(
-			base,
-			763 if walk else 18,
-			54 + row * gap,
-			268 if walk else 286,
-			gap - 2,
-			"%02d    %s" % [keys.find(key) + 1, site_name(key)],
-			game.visit.bind(key),
-			key == game.selected
-		)
-		t.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		t.mouse_entered.connect(highlight.bind(key))
-		t.focus_entered.connect(highlight.bind(key))
-		var pt = origin + map_uv(game.city.location(key), bounds) * dim
-		var mark = rect(base, pt.x - 4, pt.y - 4, 8, 8, INK, 4, GOLD)
-		mark.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		mark.tooltip_text = site_name(key)
-		mark.gui_input.connect(
-			func(event):
-				if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-					game.visit(key)
-		)
-		placed[key] = mark
-		if wide:
-			var caption = site_name(key)
-			var length = TYPE.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 16
-			var x = pt.x - length * .5
-			var y = pt.y - 37
-			if east and key != "bhaktapur":
-				x = pt.x - length - 9 if key in ["siddha_pokhari", "suryabinayak"] else pt.x + 9
-				y = pt.y - 13
-			x = clampf(x, origin.x, origin.x + dim.x - length)
-			var tag = button(base, x, y, length, 27, caption, game.visit.bind(key), false, INK)
-			tag.add_theme_font_size_override("font_size", 14)
-			tag.mouse_entered.connect(highlight.bind(key))
-	var here = map_uv(game.map_position(), bounds)
-	if Rect2(Vector2.ZERO, Vector2.ONE).has_point(here):
-		here = origin + here * dim
-		var dot = rect(base, here.x - 5, here.y - 5, 10, 10, Color("218fe0"), 5, Color.WHITE)
-		dot.mouse_filter = MOUSE_FILTER_IGNORE
-	var x = 24 if wide else 765
-	var y = 245 if valley else (58 if regional or south else 290)
-	if east:
-		y = base.size.y - 116
-	var zoom = "core" if regional or valley else "region"
-	var switch_label = (
-		lang("Old city and landmarks", "पुरानो सहर र सम्पदा")
-		if zoom == "core"
-		else lang("Kathmandu & Patan", "काठमाडौं र पाटन")
-	)
-	button(base, x, y, 258, 41, switch_label, change_map.bind(zoom), false, Color("354443"))
-	button(
-		base,
-		x,
-		y + 48,
-		258,
-		41,
-		lang("Kathmandu & Patan", "काठमाडौं र पाटन") if valley else lang("Valley heritage", "उपत्यकाका सम्पदा"),
-		change_map.bind("region" if valley else "valley"),
-		not south, Color("354443")
-	)
-	if east:
-		label(base, 322, 10, 620, 33, lang("Choose a stop to visit, or click the map to fly there.",
-			"गन्तव्य छान्नुहोस् वा उडेर पुग्न नक्सामा क्लिक गर्नुहोस्।"), 15, MUTE)
-		button(base, x, y - 48, 258, 41, lang("Lalitpur District", "ललितपुर जिल्ला"), change_map.bind("lalitpur"), false, Color("354443"))
-	else:
-		button(base, x, y + 96, 258, 41, lang("Bhaktapur", "भक्तपुर"), change_map.bind("bhaktapur_map"), false, Color("354443"))
-		if not south:
-			button(base, x, y + 144, 258, 41, lang("Lalitpur District", "ललितपुर जिल्ला"), change_map.bind("lalitpur"), false, Color("354443"))
-			y += 48
-		y += 141
-		rect(base, x + 7, y + 13, 10, 10, Color("218fe0"), 5, Color.WHITE)
-		label(base, x + 29, y, 225, 35, lang("Your viewpoint", "तपाईंको स्थान"), 15)
-		var tips = lang(
-			"Choose a walk to start at street level. Select a landmark to orbit it. Press I for details.",
-			"पैदल हिँड्न गन्तव्य छान्नुहोस्। परिक्रमा गर्न सम्पदा छान्नुहोस्। थप विवरणका लागि I थिच्नुहोस्।"
-		)
-		if regional:
-			tips = lang(
-				"Click land inside the outline to fly there. Choose a neighbourhood to walk its streets. Press I for details.",
-				"उड्नका लागि सीमाभित्रको जमिनमा क्लिक गर्नुहोस्। हिँड्नका लागि टोल छान्नुहोस्। थप विवरणका लागि I थिच्नुहोस्।"
-			)
-		if valley:
-			tips = lang(
-				"Choose a landmark to orbit it. Press G to walk nearby or C to compare the two dates.",
-				"परिक्रमा गर्न सम्पदा छान्नुहोस्। वरपर हिँड्न G र दुवै समयका दृश्य तुलना गर्न C थिच्नुहोस्।"
-			)
-		if south:
-			place_finder(base, x, y + 39, origin, dim)
-		elif base.size.y >= y + 119:
-			label(base, x + 8, y + 33, 249, 104, tips, 15, MUTE).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label(base, 441 if wide else 312, base.size.y - 37, 442, 26, lang("North up    /    1 Apr 2015    ·    © OpenStreetMap contributors", "उत्तर माथि     ·     © OpenStreetMap contributors"), 13, MUTE).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	highlight(game.selected)
-
-
-func place_finder(base, x, y, origin, dim):
-	var hint = lang("Click the map to fly. Press G to walk nearby. Fewer roads were mapped in the hills in 2015.",
-		"उड्न नक्सामा क्लिक गर्नुहोस्। नजिकै हिँड्न G थिच्नुहोस्। पहाडमा थोरै सडक नक्सामा छन्।")
-	label(base, x + 8, y, 249, 74, hint, 15, MUTE).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var base = rect(self, 24, 84, size.x - 48, size.y - 172, INK, 12, LINE)
+	var x = base.size.x - 306
+	label(base, 20, 5, x - 300, 43, lang("Kathmandu Valley", "काठमाडौं उपत्यका"), 23, PAPER, true)
+	atlas = preload("res://valley_map.gd").new()
+	atlas.position = Vector2(14, 52)
+	atlas.size = Vector2(x - 32, base.size.y - 103)
+	base.add_child(atlas)
+	atlas.setup(self, district_places)
+	button(base, x - 224, 9, 40, 34, "−", atlas.zoom_at.bind(.5, atlas.size * .5), false, Color("354443"))
+	button(base, x - 178, 9, 40, 34, "+", atlas.zoom_at.bind(2., atlas.size * .5), false, Color("354443"))
+	button(base, x - 132, 9, 114, 34, lang("Fit map", "पूरा नक्सा"), atlas.fit, false, Color("354443"))
+	button(base, base.size.x - 47, 7, 36, 36, "×", close)
+	label(base, 18, base.size.y - 49, x - 34, 45,
+		lang("Scroll to zoom   ·   Drag to pan   ·   Click land to fly   ·   G to walk",
+			"जुम गर्न स्क्रोल गर्नुहोस्   ·   नक्सा तान्नुहोस्   ·   उड्न क्लिक गर्नुहोस्   ·   हिँड्न G"), 15, MUTE)
+	label(base, x, 5, 236, 43, lang("Find a place", "ठाउँ खोज्नुहोस्"), 19, GOLD)
 	var field := LineEdit.new()
-	field.position = Vector2(x, y + 80)
-	field.size = Vector2(258, 38)
-	field.placeholder_text = lang("Fly to a place…", "ठाउँ खोजेर उड्नुहोस्…")
+	field.position = Vector2(x, 52)
+	field.size = Vector2(288, 39)
+	field.placeholder_text = lang("Search in English or Nepali", "अङ्ग्रेजी वा नेपालीमा खोज्नुहोस्")
 	field.clear_button_enabled = true
 	field.add_theme_font_override("font", TYPE)
 	field.add_theme_color_override("font_color", PAPER)
 	field.add_theme_color_override("font_placeholder_color", MUTE)
-	field.add_theme_stylebox_override("normal", style(Color("354443"), 6, LINE))
+	var search_box = style(Color("354443"), 6, LINE)
+	search_box.content_margin_left = 12
+	field.add_theme_stylebox_override("normal", search_box)
 	base.add_child(field)
 	var results := ItemList.new()
-	results.position = Vector2(x, y + 125)
-	results.size = Vector2(258, base.size.y - y - 144)
+	results.position = Vector2(x, 101)
+	results.size = Vector2(288, base.size.y - 159)
 	results.add_theme_font_override("font", TYPE)
 	results.add_theme_color_override("font_color", PAPER)
 	results.add_theme_color_override("font_hovered_color", GOLD)
 	results.add_theme_font_size_override("font_size", 15)
 	results.add_theme_constant_override("v_separation", 9)
+	results.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	results.add_theme_stylebox_override("panel", style(Color.TRANSPARENT, 0, Color.TRANSPARENT))
 	base.add_child(results)
-	var marker = rect(base, 0, 0, 12, 12, GOLD, 6, INK)
-	marker.mouse_filter = MOUSE_FILTER_IGNORE
+	label(base, x, base.size.y - 50, 288, 45, "© OpenStreetMap contributors", 14, MUTE)
 	var show_point = func(index):
-		marker.visible = index >= 0
-		if marker.visible:
-			var uv = (results.get_item_metadata(index) - game.city.lalitpur.bounds.position) / game.city.lalitpur.bounds.size
-			marker.position = origin + uv * dim - Vector2(6, 6)
+		var item = results.get_item_metadata(index) if index >= 0 else null
+		atlas.highlight = atlas.pins[item] if item is String else (item if item != null else Vector2.INF)
+		atlas.queue_redraw()
 	var search = func(query):
-		var term = query.strip_edges().to_lower()
 		results.clear()
-		for key in HILL_STOPS.keys() if term.is_empty() else district_places.places.keys():
-			var entry = district_places.places[key]
-			var local = HILL_STOPS.get(key, entry[1])
-			if not term.is_empty() and term not in entry[0].to_lower() and term not in local:
-				continue
-			var index = results.add_item(lang(entry[0], local))
-			results.set_item_metadata(index, Vector2(entry[2], entry[3]))
+		var term = query.strip_edges().to_lower()
+		for id in game.stops:
+			var stop = game.sites[id]
+			if term.is_empty() or term in stop.name_en.to_lower() or term in stop.name_ne:
+				var index = results.add_item("●   " + site_name(id))
+				results.set_item_metadata(index, id)
+				results.set_item_custom_fg_color(index, GOLD)
+		for id in district_places.places:
+			var entry = district_places.places[id]
+			var local = HILL_STOPS.get(id, entry[1])
+			if term.is_empty() or term in entry[0].to_lower() or term in local:
+				var index = results.add_item(lang(entry[0], local))
+				results.set_item_metadata(index, Vector2(entry[2], entry[3]))
 		show_point.call(0 if results.item_count and not term.is_empty() else -1)
 		if not results.item_count:
 			results.add_item(lang("No places found", "ठाउँ भेटिएन"), null, false)
-	results.item_selected.connect(func(i): game.fly_to(results.get_item_metadata(i), true))
+	var go = func(index):
+		var target = results.get_item_metadata(index)
+		if target is String:
+			game.visit(target)
+		elif target is Vector2:
+			game.fly_to(target, true)
+	results.item_selected.connect(go)
 	results.gui_input.connect(func(event):
-		if event is InputEventMouseMotion and results.get_item_metadata(0) != null:
+		if event is InputEventMouseMotion:
 			show_point.call(results.get_item_at_position(event.position, true)))
 	results.mouse_exited.connect(show_point.bind(-1))
 	field.text_changed.connect(search)
-	field.text_submitted.connect(func(_query):
-		if results.get_item_metadata(0) != null:
-			game.fly_to(results.get_item_metadata(0), true))
+	field.text_submitted.connect(func(_query): go.call(0))
 	search.call("")
-
-
-func highlight(selected):
-	for key in placed:
-		var dot = placed[key]
-		dot.add_theme_stylebox_override("panel", style(Color("ee5526") if key == selected else INK, 6, PAPER))
-		dot.pivot_offset = Vector2(4, 4)
-		dot.scale = Vector2.ONE * (1.9 if key == selected else 1.)
-		dot.z_index = 1 if key == selected else 0
 
 
 func settings_slider(id, y, maximum, interval, value):
@@ -1059,12 +878,10 @@ func _draw():
 	if game.city.bhaktapur.has_point(here):
 		sheet = BHAKTAPUR
 		bounds = game.city.bhaktapur
-	elif on_lalitpur_map(here):
-		sheet = LALITPUR
-		bounds = game.city.lalitpur.bounds
-	elif not bounds.has_point(here):
+	elif not bounds.grow(-157.).has_point(here) or game.city.districts.blocked(here):
 		sheet = VALLEY
-		bounds = game.city.overview
+		var r = district_places.frame
+		bounds = Rect2(r[0], r[1], r[2], r[3])
 	for key in game.city.neighborhoods:
 		var area = game.city.neighborhoods[key]
 		# Stay on the continuous city map until the entire circle fits on the detailed sheet.
@@ -1073,11 +890,11 @@ func _draw():
 			bounds = area
 			sheet = SITES
 			break
-	var radius = 1100. if sheet == VALLEY else (650. if sheet == LALITPUR else 157.)
+	var radius = 650. if sheet == VALLEY else 157.
 	var circle = PackedVector2Array()
 	for i in 80:
 		circle.append(here + Vector2.from_angle(i * TAU / 80.) * radius)
-	if (tile >= 0 or sheet == BHAKTAPUR or sheet == LALITPUR) and not bounds.grow(-radius).has_point(here):
+	if (tile >= 0 or sheet == BHAKTAPUR or sheet == VALLEY) and not bounds.grow(-radius).has_point(here):
 		circle = clip_minimap(circle, bounds)
 	var pts = PackedVector2Array()
 	var tex = PackedVector2Array()

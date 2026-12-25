@@ -8,6 +8,7 @@ var material := ShaderMaterial.new()
 var levels := []
 var mask: PackedByteArray
 var stride: int
+var corner: Vector2
 var active := {}
 var last := Vector2i.MAX
 
@@ -101,13 +102,20 @@ func build_tree(lod: int):
 	return mesh.commit()
 
 
+func use_mask(bounds: Rect2, district: String, prototype):
+	material = prototype.material
+	levels = prototype.levels
+	corner = bounds.position
+	stride = ceili(bounds.size.x / 64.)
+	mask = FileAccess.get_file_as_bytes("res://map/%s_trees.bin" % district).decompress(
+		stride * ceili(bounds.size.y / 8.), FileAccess.COMPRESSION_DEFLATE)
+
+
 func plant(city, points: Array):
 	material.shader = preload("res://foliage.gdshader")
 	material.set_shader_parameter("foliage", preload("res://map/foliage.png"))
 	levels = [build_tree(0), build_tree(1), build_tree(2)]
-	stride = ceili(city.lalitpur.bounds.size.x / 64.)
-	mask = FileAccess.get_file_as_bytes("res://map/lalitpur_trees.bin").decompress(
-		stride * ceili(city.lalitpur.bounds.size.y / 8.), FileAccess.COMPRESSION_DEFLATE)
+	use_mask(city.lalitpur.bounds, "lalitpur", self)
 	var groups = {}
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 2071
@@ -150,7 +158,7 @@ func add_group(parent, group: Array, far := 1050.):
 
 
 func stream(city, here: Vector2):
-	var origin = city.lalitpur.bounds.position
+	var origin = corner
 	var tile := Vector2i(((here - origin) / 128.).floor())
 	if last == tile:
 		return

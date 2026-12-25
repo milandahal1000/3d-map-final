@@ -8,30 +8,25 @@ Explore a 3D reconstruction of Kathmandu on **1 April 2015**, before the earthqu
 
 ## Map coverage
 
-The connected map covers **Kathmandu municipality, the area inside Ring Road and all of Lalitpur District**, including the southern hills. Press **M → Lalitpur District** for the district map. **Bhaktapur** has a separate 4 × 2.6 km street map. Press **M → Bhaktapur** to explore it, or fly across the intervening terrain.
+Press **M** to open one continuous map of **Kathmandu, Bhaktapur and Lalitpur districts**. It covers the city streets, the valleys between them and the rural hills. The reconstruction uses the 1 April 2015 district boundaries and street data. Buildings and roads are sparse in parts of the hills.
 
 | Area | Mapped land | Distinct building footprints | Tour stops |
 |---|---:|---:|---:|
 | [Kathmandu and Patan](docs/boundary.md) | 60.48 km² | 69,381 | 35 |
 | [Lalitpur outside the existing map](docs/lalitpur.md) | 385.58 km² | 13,766 | 12 |
-| [Bhaktapur](docs/valley.md) | 10.40 km² | 2,770 | 7 |
-| **Total** | **456.45 km²** | **85,917** | **54** |
+| [Bhaktapur city detail](docs/valley.md) | 10.40 km² | 2,770 | 7 |
+| [Remaining Kathmandu and Bhaktapur districts](docs/valley-map.md) | 471.84 km² | 47,329 | — |
+| **Total** | **928.29 km²** | **133,246** | **54** |
 
-[![Coverage map with Ring Road, all 13 district walk starts, three connected heritage sites and enlarged maps of the old city and Bhaktapur.](docs/coverage.png)](docs/coverage.png)
+[![Kathmandu Valley and the district outlines](docs/valley-overview.png)](godot/map/valley_plan.png)
 
 The connected city total includes the [2.97 km² old city](docs/osm.md) with 4,216 footprints. The detailed 480 × 480 m areas at Patan, Swayambhunath and Boudhanath replace 766 [district footprints](docs/extension.md). The 394.43 km² Lalitpur District overlaps 8.86 km² of the earlier map. The table counts that land once and rounds after summing. The 2015 map has gaps, especially in the southern hills.
 
 ### Find a destination
 
-Press **M** and choose a map. Each link opens a screenshot of the corresponding menu.
+Use the mouse wheel or **+** and **−** to zoom. Drag to pan and choose **Fit map** to see all three districts again. The teal dot marks your location. Select a red pin or a gold search result to visit a tour stop. The search also covers 938 named places, with Nepali names where available.
 
-| Map | Destinations |
-|---|---|
-| [Old city and landmarks](docs/map-core.jpg) | 14 landmarks and five walks at Ratna Park, Tundikhel, Indra Chowk, Asan and Thamel edge |
-| [Kathmandu & Patan](docs/map-region.jpg) | 13 walks at Chamati, Chabahil, Sinamangal, Kalimati, Swayambhu, Maharajgunj, Kamal Pokhari, New Baneshwor, Pulchowk, Tusal, Maitri Nagar, Kot Devi and Pashupatinath |
-| [Valley heritage](docs/map-valley.jpg) | Patan Durbar Square, Bhaktapur Durbar Square, Swayambhunath Stupa and Boudhanath Stupa |
-| [Bhaktapur](docs/map-bhaktapur.jpg) | Durbar Square and six walks at Siddha Pokhari, Taumadhi Square, Dattatreya Square, Kamal Binayak, Suryabinayak and Jagati |
-| [Lalitpur District](docs/map-lalitpur.png) | Patan Durbar Square and 12 walks at Lubhu, Khokana, Harisiddhi, Bungamati, Chapagaon, Godawari, Chaughare, Lele, Dalchoki, Bukhel, Gotikhel and Gadhi Bhanjyan |
+Click land inside any district or select a place name to fly there. Press **G** to land on nearby open ground. Try **Sundarijal** in Kathmandu, **Nagarkot** in Bhaktapur or **Gimdi** in southern Lalitpur.
 
 ## Start the app
 
@@ -62,21 +57,13 @@ From the project root on this laptop, run `./build/linux/Kathmandu2071.x86_64`. 
 | Hide interface / fullscreen | H / F11 |
 | Close a panel / return to the square | Esc / Home |
 
-Press **M** for the map. Choose a landmark on the left to orbit it, or a walk on the right to start at street level in Ratna Park, Tundikhel, Indra Chowk, Asan or Thamel. The blue dot follows the character in Walk mode and the camera in other modes. Use **G** at Rani Pokhari to stand on the bridge or at Sundhara to look down into the stepped courtyard. The 54-stop tour starts at the selected destination and ends at Boudhanath.
-
-Choose **Lalitpur District** and click inside the outline to fly there. Search for a settlement or try the southern shortcuts to Pyutar, Thulo Chainpur, Gimdi and Chirdada. Press **G** to land on nearby open ground. Choose a named walk on the left to start on a mapped street.
-
-On the old city map, choose **Kathmandu & Patan**. Click land inside the outline for an aerial view, or select one of 13 neighbourhood walks. Use **O** for an orbit. Choose **Old city and landmarks** to return to the detailed plan.
-
-Choose **Bhaktapur** for the streets around Durbar Square. Select **Taumadhi Square** to start in front of Nyatapola, **Dattatreya Square** for the eastern streets or **Siddha Pokhari** for the pond. Click land on the map for an aerial view. Press **M** while in Bhaktapur to reopen its map.
-
-Choose **Valley heritage** for the four heritage sites. Select Patan Durbar Square, Bhaktapur Durbar Square, Swayambhunath Stupa or Boudhanath Stupa. Press **G** for a street view, **C** to compare dates or **I** for a dated photo and sources. The Swayambhu street walk on the Kathmandu & Patan map is a separate stop.
+Press **M** to search for a walk or landmark. Try **Asan** for the old city, **Taumadhi Square** for Nyatapola or **Dalchoki** for a ridge walk. Use **O** to orbit a destination, **G** for street level, **C** to compare dates or **I** for photographs and sources. The tour visits 54 stops.
 
 Use the language button for Nepali. Open **Settings** for the time of day, rain, graphics, labels and credits.
 
 ### Ride a motorbike
 
-Choose **Jagati** on the Bhaktapur map or **New Baneshwor** on the Kathmandu & Patan map for a long stretch of road. At a landmark, press **G** to enter Walk mode. Face the direction you want to travel, stand on open ground and press **V**.
+Choose **Jagati** or **New Baneshwor** for a long stretch of road. At a landmark, press **G** to enter Walk mode. Face the direction you want to travel, stand on open ground and press **V**.
 
 Hold **W** to accelerate, **Shift** for extra speed and **A** or **D** to steer. Release the throttle to coast. **Space** brakes to a stop. **S** slows the bike and then reverses. Use the mouse to look around and scroll up for first person. Tap **V** again to get off where you are. Changing stops or leaving Walk mode also puts the bike away.
 
@@ -84,7 +71,7 @@ Hold **W** to accelerate, **Shift** for extra speed and **A** or **D** to steer.
 
 People walk on footpaths and along street edges in Kathmandu, Patan and Bhaktapur. Look for pedestrians near Taumadhi Square and on the Rani Pokhari bridge. The app loads nearby people and vehicles as you move through the map.
 
-Choose **Kalimati** or **New Baneshwor** on the Kathmandu & Patan map, or **Jagati** in Bhaktapur. Cars, taxis, microbuses and motorcycles keep left on two-way streets. Riders also use narrower roads. Step into a lane and approaching drivers slow down. Step clear and they move on.
+Choose **Kalimati** or **New Baneshwor**, or **Jagati** in Bhaktapur. Cars, taxis, microbuses and motorcycles keep left on two-way streets. Riders also use narrower roads. Step into a lane and approaching drivers slow down. Step clear and they move on.
 
 Listen for the different engine pitches as cars, taxis, microbuses and bikes accelerate. Tyres get louder with speed and on wet roads. Press **N** or use **Settings → Sound** to mute traffic and your motorbike together.
 
@@ -137,7 +124,7 @@ The nearest visible water surface reflects the scene. Distant water uses the sky
 
 ### Phase 11 city coverage
 
-Press **M** and choose **Kathmandu & Patan** for the 13 district walks. Try these routes on the connected map.
+Press **M** and search for a neighbourhood walk. Try these routes on the connected map.
 
 - Choose **Tusal** and follow Boudha Main Road east. After about 470 m, take the pedestrian lane on the left to the stupa. You can now walk across the former edge of the Boudhanath visit.
 - At **Pashupatinath**, press **O** to see the two main roofs. Press **G** to return to the Bagmati footpath. Turn left to reach the bridge.
@@ -285,13 +272,16 @@ uv pip install -r scripts/requirements.txt
 .venv/bin/python scripts/boundary.py
 .venv/bin/python scripts/city_data.py
 .venv/bin/python scripts/lalitpur.py --extract
+.venv/bin/python scripts/north.py --extract
 .venv/bin/python scripts/bridges.py
 .venv/bin/python scripts/traffic.py
-.venv/bin/python scripts/markings.py
 .venv/bin/python scripts/valley.py
 .venv/bin/python scripts/terrain.py
 .venv/bin/python scripts/lalitpur.py
+.venv/bin/python scripts/north.py
+.venv/bin/python scripts/valley_map.py
 .venv/bin/python scripts/footpaths.py
+.venv/bin/python scripts/markings.py
 .venv/bin/python scripts/foliage.py
 .venv/bin/python scripts/grass.py
 .venv/bin/python scripts/stones.py

@@ -43,7 +43,7 @@ def bounds(poly):
 def landscape(data, core, polygon, *, name="regional", frame=None):
     """Keep the high-resolution core masks. The city map includes both detail levels."""
     left, top, width, depth = frame or bounds(polygon)
-    scale = min(1.0, 8192 / max(width, depth))
+    scale = min(1.0, (6144 if name == "north" else 8192) / max(width, depth))
     size = round(width * scale), round(depth * scale)
     cover = Image.new("RGB", size)
     plan = Image.new("RGB", size, "#e2d0b5")
@@ -132,13 +132,14 @@ def landscape(data, core, polygon, *, name="regional", frame=None):
                 ink.polygon(pos(h), "#e2d0b5")
                 shadow.polygon(pos(h), 255)
     cover.putalpha(light.filter(ImageFilter.GaussianBlur(1.8)))
-    outline = pos(polygon.exterior.coords)
     mask = Image.new("1", size, 1)
     draw = ImageDraw.Draw(mask)
-    draw.polygon(outline, 0)
-    for h in polygon.interiors:
-        draw.polygon(pos(h.coords), 1)
-    if name == "lalitpur":
+    for piece in city_data.parts(polygon, Polygon):
+        outline = pos(piece.exterior.coords)
+        draw.polygon(outline, 0)
+        for h in piece.interiors:
+            draw.polygon(pos(h.coords), 1)
+    if name in {"north", "lalitpur"}:
         cover.paste((0, 0, 0, 0), mask=mask)
     else:
         plan.paste("#c6beac", mask=mask)
