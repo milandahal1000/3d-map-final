@@ -35,7 +35,7 @@ static func build(city):
 				var p = site + Vector2.from_angle(angle) * distance
 				var scale = Vector3(1., rng.randf_range(.36, .78), rng.randf_range(.53, .95)) * span
 				var basis = Basis.IDENTITY.scaled(scale).rotated(Vector3.UP, rng.randf() * TAU)
-				stones.set_instance_transform(i, Transform3D(basis, Vector3(p.x, city.height_at(p.x, p.y), p.y)))
+				stones.set_instance_transform(i, Transform3D(basis, Vector3(p.x, city.terrain_height(p.x, p.y), p.y)))
 				i += 1
 				angle += rng.randf_range(1.6, 3.)
 		var node = MultiMeshInstance3D.new()

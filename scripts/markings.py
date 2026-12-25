@@ -71,8 +71,7 @@ def junction_map(graph):
     boxes = []
     for p, _, a, b, width in choices:
         arm = (b - a) / abs(b - a)
-        if max(graph[p].values()) >= 8:
-            b += 1.3 * arm
+        b += 1.3 * arm  # Reserve room for the stop bar on narrow streets too.
         edge = 0.4j * arm * width
         boxes.append(Polygon([xy(a - edge), xy(a + edge), xy(b + edge), xy(b - edge)]))
     # A pair of very close junctions can share an approach. Paint the available space once.
@@ -95,18 +94,16 @@ def junction_map(graph):
 
 
 def controls(graph, travel, junctions, obstacles):
-    # Select larger crossroads and arterial T junctions. Group adjoining carriageways on a single cycle.
-    major = {
-        p for p in junctions
-        if max(graph[p].values()) >= 8 and (len(graph[p]) >= 4 or min(graph[p].values()) >= 6)
-    }
+    # Group short links between adjoining carriageways on a single cycle.
+    remaining = set(junctions)
     for center in junctions:
-        if center not in major:
+        if center not in remaining:
             continue
-        group = [center] + [n for n in graph[center] if n in major and abs(n - center) < 14]
-        major.difference_update(group)
+        group = [center] + [n for n in graph[center] if n in remaining and abs(n - center) < 14
+                            and (n not in junctions[center] or center not in junctions[n])]
+        remaining.difference_update(group)
         incoming = [(p, n) for p in group for n in graph[p] if n not in group and (n, p) in travel]
-        if len(incoming) < 3 or any(n not in junctions[p] for p, n in incoming):
+        if len(incoming) < 2 or any(n not in junctions[p] for p, n in incoming):
             continue
         axis = max(incoming, key=lambda arm: graph[arm[0]][arm[1]])
         reference = axis[0] - axis[1]
@@ -134,6 +131,7 @@ def link_lanes(signals, lanes):
     lengths = np.linalg.norm(vectors, axis=1)
     segments = STRtree(linestrings(np.stack([lanes[:, :2], ends], axis=1)))
     for junction in signals:
+        first_bar = {}
         for arm in junction["arms"]:
             # Check the full road for inbound traffic. Some approaches pinch into a single lane.
             direction = np.array(arm["direction"])
@@ -145,7 +143,11 @@ def link_lanes(signals, lanes):
                 alignment = vectors[index] @ direction / lengths[index]
                 if alignment > 0.55:
                     distance = (point - lanes[index, :2]) @ direction / alignment
-                    arm["lanes"].append([int(index), round(float(distance), 4)])
+                    # Acute forks can intersect two bars in the same phase. Stop at the first.
+                    if index not in first_bar or distance < first_bar[index][0]:
+                        first_bar[index] = distance, arm
+        for index, (distance, arm) in first_bar.items():
+            arm["lanes"].append([int(index), round(float(distance), 4)])
 
 
 def bake():

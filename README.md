@@ -44,7 +44,7 @@ From the project root on this laptop, run `./build/linux/Kathmandu2071.x86_64`. 
 | Jump on foot | Space |
 | Mount or dismount a motorbike in Walk mode | V |
 | Accelerate / steer / brake / reverse | W / A and D / Space / hold S |
-| Mute or restore engine sounds | N |
+| Mute or restore vehicle sounds | N |
 | Look around | Move the mouse in Walk mode. With the cursor visible, drag with either button. Arrow keys also turn the view. |
 | Show or hide the cursor while walking | Tap Alt |
 | Switch between first person and the follow camera | Scroll up for first person, down to see the character |
@@ -82,11 +82,15 @@ People walk on footpaths and along street edges in Kathmandu, Patan and Bhaktapu
 
 Choose **Kalimati** or **New Baneshwor** on the Kathmandu & Patan map, or **Jagati** in Bhaktapur. Cars, taxis, microbuses and motorcycles keep left on two-way streets. Riders also use narrower roads. Step into a lane and approaching drivers slow down. Step clear and they move on.
 
-Listen for nearby engines changing pitch as the vehicles accelerate. The four engine sounds are synthesized. Press **N** or use **Settings → Sound** to mute traffic and your motorbike together.
+Listen for the different engine pitches as cars, taxis, microbuses and bikes accelerate. Tyres get louder with speed and on wet roads. Press **N** or use **Settings → Sound** to mute traffic and your motorbike together.
 
-At **Jagati**, turn around to see the junction behind the starting point. Watch cars stop before the zebra stripes on red. At **New Baneshwor**, follow the dashed lane markings to the next set of lights. The signals also cycle at night.
+At **Jagati**, turn around to see the [junction behind the starting point](screenshots/jagati-signal.png). Watch vehicles stop behind the white bar on red, leaving the zebra crossing clear. On amber, drivers stop if they have enough braking distance. Both directions briefly show red before the next green. Your motorbike also brakes when you approach a red light. At **New Baneshwor**, follow the dashed lane markings to the next set of lights. The signals also cycle at night.
 
 Open **Settings** and choose **Night** to see headlights and brake lights. **Photo** and the side-by-side comparison hold the vehicles still. Traffic is illustrative in all three periods.
+
+### Bridges
+
+Follow the river at **Pashupatinath** to the arched footbridges. At [Bijeshowri Bridge](screenshots/bijeshowri-bridge.png), [traffic and lane markings](screenshots/bridge-traffic.png) follow the same curved deck you can walk or ride across. The arches and railings are illustrative. Rani Pokhari retains its separate 21-span landmark model.
 
 ### Phase 16 windows, balconies and water tanks
 
@@ -250,6 +254,8 @@ godot --headless --path godot --import
 godot --path godot
 godot --headless --path godot --script ../tests/avatar.gd
 godot --headless --path godot --script ../tests/engines.gd
+godot --headless --fixed-fps 60 --path godot --script ../tests/scene.gd -- --streets
+godot --path godot --script ../tests/signals.gd
 godot --headless --fixed-fps 60 --path godot --script ../tests/jump.gd
 godot --headless --fixed-fps 60 --path godot --script ../tests/scene.gd
 ```
@@ -274,6 +280,7 @@ uv pip install -r scripts/requirements.txt
 .venv/bin/python scripts/osm.py
 .venv/bin/python scripts/boundary.py
 .venv/bin/python scripts/city_data.py
+.venv/bin/python scripts/bridges.py
 .venv/bin/python scripts/traffic.py
 .venv/bin/python scripts/markings.py
 .venv/bin/python scripts/valley.py

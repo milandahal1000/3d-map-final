@@ -100,11 +100,35 @@ func check_traffic(game):
 	check(false, "missing straight lane for brake test")
 
 
+func check_bridges(city):
+	var decks = JSON.parse_string(FileAccess.get_file_as_string("res://map/bridges.json"))
+	check(city.bridges.get_child_count() == decks.size(), "one mesh per bridge deck")
+	var space = city.get_world_3d().direct_space_state
+	for deck in decks:
+		var path = Curve2D.new()
+		for pair in deck.path:
+			path.add_point(Vector2(pair[0], pair[1]))
+		for index in [0, path.point_count - 1]:
+			var end = path.get_point_position(index)
+			check(absf(city.height_at(end.x, end.y) - city.terrain_height(end.x, end.y)) < .04,
+				deck.id + " meets street at bank")
+		var mid = path.sample_baked(path.get_baked_length() * .5)
+		var y = city.height_at(mid.x, mid.y)
+		check(y > city.terrain_height(mid.x, mid.y) + .04, deck.id + " rises at midpoint")
+		var top = Vector3(mid.x, y, mid.y)
+		var ray = PhysicsRayQueryParameters3D.create(top + Vector3.UP * .2, top - Vector3.UP * .2, 1)
+		var hit = space.intersect_ray(ray)
+		check(hit and absf(hit.position.y - y) < .025, deck.id + " walking surface matches traffic")
+		for i in 21:
+			var p = path.sample_baked(path.get_baked_length() * i / 20.)
+			check(not city.blocked(p), deck.id + " continuous crossing")
+
+
 func check_signals(city):
 	var traffic = city.traffic
 	var signals = traffic.signals
 	var stops = signals.stops
-	check(stops.size() > 400, "connected lanes at signal-controlled junctions")
+	check(stops.size() > 9000, "connected lanes at signal-controlled junctions")
 	for lane in stops:
 		var bar = stops[lane]
 		var row = traffic.lanes[lane]
@@ -116,27 +140,45 @@ func check_signals(city):
 		var line = end - dir * bar.x
 		city.markings.stream(line)
 		check(not city.markings.active.is_empty(), "road markings near the signal")
-		var car = traffic.Driver.new()
-		car.kind = 0
-		car.point = line - dir * 20.
-		car.forward = dir
-		car.lane = lane
-		car.speed = 8.
-		car.pace = 1.
-		traffic.vehicles.assign([car])
-		traffic.last = line
-		traffic.refill = 20.
-		traffic.think = 0.
 		var focus = Vector3(line.x, 0, line.y)
-		signals.clock = signals.HALF - bar.y
-		for tick in 360:
-			traffic.advance(1. / 60., focus, false)
-		var gap = (line - car.point).dot(dir) - traffic.HALF_LENGTH[0]
-		check(car.speed < .1 and gap > 0. and gap < 1., "front bumper stops before the zebra crossing on red")
-		signals.clock = -bar.y
-		for tick in 150:
-			traffic.advance(1. / 60., focus, false)
-		check((car.point - line).dot(dir) > 2., "driver leaves the stop line on green")
+		for kind in traffic.MODELS.size():
+			var car = traffic.Driver.new()
+			car.kind = kind
+			car.point = line - dir * 20.
+			car.forward = dir
+			car.lane = lane
+			car.speed = row.z
+			car.pace = 1.
+			traffic.vehicles.assign([car])
+			var follower = traffic.Driver.new()
+			follower.kind = traffic.BIKE
+			follower.point = line - dir * 24.
+			follower.forward = dir
+			follower.lane = lane
+			follower.speed = row.z
+			follower.pace = 1.
+			traffic.vehicles.append(follower)
+			traffic.last = line
+			traffic.refill = 20.
+			traffic.think = 0.
+			signals.clock = signals.HALF - bar.y
+			for tick in 360:
+				traffic.advance(1. / 60., focus, false)
+			var gap = (line - car.point).dot(dir) - traffic.HALF_LENGTH[kind]
+			check(car.speed < .1 and gap > 0. and gap < 1., "vehicle %d stops before crossing" % kind)
+			var space = (car.point - follower.point).dot(dir) - traffic.HALF_LENGTH[kind] - traffic.HALF_LENGTH[traffic.BIKE]
+			check(space > .8 and follower.speed < .1,
+				"bike behind vehicle %d has %.2f m of space at %.2f m/s" % [kind, space, follower.speed])
+			check(signals.rider_limit(line - dir * .25, dir, 1.) == 0., "rider waits at red light")
+			signals.clock = -bar.y
+			for tick in 150:
+				traffic.advance(1. / 60., focus, false)
+			check((car.point - line).dot(dir) > 2., "vehicle %d pulls away on green" % kind)
+			check(follower.speed > 1., "queue starts on green")
+			check(signals.rider_limit(line - dir * .25, dir, 1.) > 1., "rider can cross on green")
+		signals.clock = signals.HALF - .5 - bar.y
+		check(signals.must_stop(bar.y, 1., 0.) and signals.must_stop(bar.y + signals.HALF, 1., 0.),
+			"both approaches wait through all-red")
 		signals.clock = signals.GREEN + 1. - bar.y
 		check(signals.must_stop(bar.y, 15., 8.) and not signals.must_stop(bar.y, 1., 8.), "amber braking distance")
 		return
@@ -781,11 +823,23 @@ func _initialize():
 	run.call_deferred()
 
 
+func check_streets(game):
+	await check_traffic(game)
+	check_bridges(game.city)
+	check_signals(game.city)
+	await check_motorbike(game)
+
+
 func run():
 	var game = load("res://main.tscn").instantiate()
 	root.add_child(game)
 	await physics_frame
 	await physics_frame
+	if "--streets" in OS.get_cmdline_user_args():
+		await check_streets(game)
+		print("Street checks complete. Failures = ", failures)
+		quit(failures)
+		return
 	check(game.city.count == 72151 and game.city.models.size() == 18, "city loads")
 	check(game.city.blocked(Vector2(870, -420)) and not game.city.blocked(Vector2(830, -428.55)), "pond and bridge")
 	check(game.sites.size() == 42 and game.stops.size() == 42, "all destinations")
@@ -1027,8 +1081,6 @@ func run():
 	game.rain = 1.
 	game.hour = 17.
 	game.light()
-	await check_traffic(game)
-	check_signals(game.city)
-	await check_motorbike(game)
+	await check_streets(game)
 	print("Scene checks complete. Failures = ", failures)
 	quit(failures)

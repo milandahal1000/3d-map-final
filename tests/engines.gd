@@ -45,6 +45,8 @@ func run():
 	var lead = traffic.vehicles.back()
 	var voice = sound.voices[lead]
 	check(voice.playing and voice.stream == sound.SOUNDS[0], "Local hatchback audible")
+	var tread = voice.get_child(0)
+	check(not tread.playing and tread.stream.loop_mode == AudioStreamWAV.LOOP_FORWARD, "Quiet tyres at rest")
 	var idle = voice.pitch_scale
 	lead.speed = 9.
 	lead.point.x = 6.
@@ -53,12 +55,16 @@ func run():
 	await physics_frame
 	check(voice == sound.voices[lead] and voice.position.x == 6., "Engine follows the same car")
 	check(voice.pitch_scale > idle, "Road speed increases pitch")
+	check(tread.playing and tread.global_position.y < voice.global_position.y, "Tyres roll at road level")
+	var dry = tread.volume_db
+	sound.advance(.1, self, walker, false, 1.)
+	check(tread.volume_db > dry, "Wet road increases tyre noise")
 	check(sound.rider.playing and sound.rider.stream == sound.SOUNDS[3], "Mounted bike audible")
 	idle = sound.rider.pitch_scale
 	traffic.vehicles.clear()
 	walker.bike.speed = -3.
 	sound.advance(.1, self, walker, false)
-	check(sound.rider.pitch_scale > idle and not voice.playing, "Reverse revs and old traffic stops")
+	check(sound.rider.pitch_scale > idle and not voice.playing and not tread.playing, "Reverse revs and old traffic stops")
 	walker.bike.visible = false
 	sound.advance(.1, self, walker, false)
 	check(not sound.rider.playing, "Dismount stops bike")

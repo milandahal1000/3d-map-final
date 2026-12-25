@@ -6,7 +6,8 @@ const SOUNDS = [
 	preload("res://audio/microbus.wav"),
 	preload("res://audio/motorbike.wav")
 ]
-const LIMIT := 6
+const TYRES = preload("res://audio/tyres.wav")
+const LIMIT := 10
 const RANGE := 58.
 var muted := false
 var voices := {}
@@ -19,31 +20,51 @@ func _ready():
 		var speaker = AudioStreamPlayer3D.new()
 		speaker.unit_size = 6.
 		speaker.max_distance = RANGE
+		var tread = AudioStreamPlayer3D.new()
+		tread.stream = TYRES
+		tread.unit_size = 5.
+		tread.max_distance = RANGE
+		tread.position.y = -.43
+		speaker.add_child(tread)
 		add_child(speaker)
 		spare.append(speaker)
 	rider = spare.pop_back()
 
 
-func motor(speaker: AudioStreamPlayer3D, clip: AudioStreamWAV, point: Vector3, revs: float, delta: float):
+func silence(speaker: AudioStreamPlayer3D):
+	speaker.stop()
+	speaker.get_child(0).stop()
+
+
+func motor(speaker: AudioStreamPlayer3D, kind: int, point: Vector3, revs: float, speed: float, rain: float, delta: float):
 	speaker.global_position = point + Vector3.UP * .55
 	speaker.volume_db = -17. + 4. * revs
 	if not speaker.playing:
-		speaker.stream = clip
+		speaker.stream = SOUNDS[kind]
 		speaker.pitch_scale = revs
 		# Offset identical engines so their exhaust pulses don't line up.
-		speaker.play(speaker.get_index() * .37)
+		speaker.play(fposmod(speaker.get_index() * .37, speaker.stream.get_length()))
 	else:
 		speaker.pitch_scale = move_toward(speaker.pitch_scale, revs, delta * 3.)
+	var tread = speaker.get_child(0)
+	if speed < .5:
+		tread.stop()
+		return
+	var wheels = .55 if kind == 3 else 1.25 if kind == 2 else 1.
+	tread.volume_db = -21. + 7. * rain + linear_to_db(wheels * minf(speed / 10., 1.3))
+	tread.pitch_scale = .68 + speed * .044
+	if not tread.playing:
+		tread.play(fposmod(speaker.get_index() * .47, TYRES.get_length()))
 
 
-func advance(delta: float, city, walker, paused: bool):
+func advance(delta: float, city, walker, paused: bool, rain := 0.):
 	var camera = get_viewport().get_camera_3d()
 	var audible = camera and not muted and not paused
 	if audible and walker.bike.visible:
 		var revs = .48 + .098 * absf(walker.bike.speed)
-		motor(rider, SOUNDS[city.traffic.BIKE], walker.position, revs, delta)
+		motor(rider, city.traffic.BIKE, walker.position, revs, absf(walker.bike.speed), rain, delta)
 	elif rider.playing:
-		rider.stop()
+		silence(rider)
 
 	var nearby = []
 	if audible:
@@ -59,7 +80,7 @@ func advance(delta: float, city, walker, paused: bool):
 	# Keep each engine on the same speaker while drivers pass one another.
 	for car in voices.keys():
 		if car not in nearby:
-			voices[car].stop()
+			silence(voices[car])
 			spare.append(voices[car])
 			voices.erase(car)
 	for car in nearby:
@@ -68,4 +89,4 @@ func advance(delta: float, city, walker, paused: bool):
 		var p = car.point
 		var point = Vector3(p.x, city.height_at(p.x, p.y), p.y)
 		var revs = (.48 + car.speed * .12) if car.kind == city.traffic.BIKE else (.64 + car.speed * .083)
-		motor(voices[car], SOUNDS[car.kind], point, revs * car.pace, delta)
+		motor(voices[car], car.kind, point, revs * car.pace, car.speed, rain, delta)

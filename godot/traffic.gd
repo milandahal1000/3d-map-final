@@ -37,6 +37,9 @@ class Driver:
 	var target: float
 	var clearance: float
 	var approach := {}
+	var bars: Array[Vector2] = []
+	var travelled := 0.
+	var stop_at := INF
 	var pace: float
 
 
@@ -62,7 +65,7 @@ func _ready():
 	rng.seed = 2071
 	lanes = FileAccess.get_file_as_bytes("res://map/traffic.bin").to_vector4_array()
 	add_child(signals)
-	signals.setup(get_parent(), lanes)
+	signals.setup(lanes)
 	for i in lanes.size():
 		var row = lanes[i]
 		var start = Vector2(row.x, row.y)
@@ -119,25 +122,42 @@ func spawn(here: Vector2, reset: bool):
 		car.point = pos
 		car.forward = dir
 		car.lane = lane
-		car.pace = rng.randf_range(.84, 1.07)
+		car.pace = rng.randf_range(.84, 1.)
 		car.speed = speed * car.pace
 		car.clearance = INF
 		car.target = car.speed
 		vehicles.append(car)
+		think = 0.
 
 
 func look_ahead(car: Driver):
 	# Distance to each upcoming merge, measured along the route.
 	car.approach.clear()
+	car.bars.clear()
+	car.travelled = 0.
 	var start = car.point
 	var lane = car.lane
 	var distance = 0.
-	while distance < 16.:
+	while distance < 24.:
 		var end = destination(lane)
 		distance += start.distance_to(end)
+		if signals.stops.has(lane):
+			var bar = signals.stops[lane]
+			car.bars.append(Vector2(distance - bar.x - HALF_LENGTH[car.kind], bar.y))
 		lane = int(lanes[lane].w)
+		if car.approach.has(lane):
+			break
 		car.approach[lane] = distance
 		start = end
+	car.stop_at = signal_room(car)
+
+
+func signal_room(car: Driver) -> float:
+	for bar in car.bars:
+		var remaining = bar.x - car.travelled
+		if signals.must_stop(bar.y, remaining, car.speed):
+			return maxf(0., remaining - .65)
+	return INF
 
 
 func cruise(car: Driver) -> float:
@@ -149,22 +169,32 @@ func cruise(car: Driver) -> float:
 	for other in vehicles:
 		if other != car and car.point.distance_squared_to(other.point) < 400.:
 			nearby.append(other)
+	var pedestrians: Array[Vector2] = []
+	for person in get_parent().crowd.walkers:
+		if person.active:
+			var feet = person.actor.position
+			var p = Vector2(feet.x, feet.z)
+			if p.distance_squared_to(car.point) < 400.:
+				pedestrians.append(p)
 	var distance = 0.
-	var segment = car.lane
 	for lane in car.approach:
 		var end = Vector2(lanes[lane].x, lanes[lane].y)
 		var dir = start.direction_to(end)
 		var length = start.distance_to(end)
-		if signals.stops.has(segment):
-			var bar = signals.stops[segment]
-			var room = distance + length - bar.x - HALF_LENGTH[car.kind]
-			if signals.must_stop(bar.y, room, car.speed):
-				car.clearance = minf(car.clearance, room - .65)
-		segment = lane
+		# Slow down before entering a lower-speed road.
+		var next_speed = lanes[lane].z * car.pace
+		speed = minf(speed, sqrt(next_speed * next_speed + 10. * car.approach[lane]))
 		if dir.dot(car.forward) < .8:
 			speed = minf(speed, sqrt(10. + 8. * distance))
+		for p in pedestrians:
+			var offset = p - start
+			var ahead = offset.dot(dir)
+			if ahead >= 0. and ahead <= length and absf(offset.cross(dir)) < HALF_WIDTH[car.kind] + .45:
+				car.clearance = minf(car.clearance, distance + ahead - HALF_LENGTH[car.kind] - 1.2)
 		for other in nearby:
-			if lane in other.approach and other.approach[lane] < car.approach[lane]:
+			# A driver waiting behind a red light cannot claim the merge or crossing beyond it.
+			var reach = other.stop_at + HALF_LENGTH[other.kind] + HALF_WIDTH[car.kind]
+			if lane in other.approach and other.approach[lane] < minf(car.approach[lane], reach):
 				car.clearance = minf(car.clearance, car.approach[lane] - HALF_LENGTH[car.kind] - 2.)
 			var offset = other.point - start
 			var ahead = offset.dot(dir)
@@ -180,12 +210,16 @@ func cruise(car: Driver) -> float:
 				var cross = dir.cross(other.forward)
 				var ours = offset.cross(other.forward) / cross
 				var theirs = offset.cross(dir) / cross
-				if (ours > 0. and ours < length + 1. and theirs < distance + ours
+				var yield_to_other = theirs < distance + ours
+				if is_equal_approx(theirs, distance + ours):
+					yield_to_other = other.lane < car.lane
+				if (ours > 0. and ours < length + 1. and theirs < reach and yield_to_other
 						and theirs > -HALF_LENGTH[other.kind] - 1.):
 					car.clearance = minf(car.clearance, distance + ours - HALF_LENGTH[car.kind] - 2.)
 		distance += length
 		start = end
-	return clampf(car.clearance * .88, 0., speed)
+	# Brake to a full stop within the available gap, including behind a queue.
+	return minf(speed, sqrt(9. * maxf(0., car.clearance)))
 
 
 func advance(delta: float, focus: Vector3, walk: bool):
@@ -214,22 +248,29 @@ func advance(delta: float, focus: Vector3, walk: bool):
 		if offset.length_squared() > (RANGE + 25.) ** 2:
 			vehicles.remove_at(i)
 			continue
-		var target = car.target
+		var target = minf(car.target, lanes[car.lane].z)
 		var room = car.clearance
+		# Route geometry is cached at 10 Hz, but the light can change on any physics tick.
+		var stop = signal_room(car)
+		if stop < room:
+			room = stop
+			target = minf(target, sqrt(10. * stop))
 		var ahead = offset.dot(car.forward)
 		if walk and ahead > 0. and absf(offset.cross(car.forward)) < HALF_WIDTH[car.kind] + .75:
 			var gap = ahead - HALF_LENGTH[car.kind] - 1.5
 			room = minf(room, gap)
 			target = minf(target, sqrt(9. * maxf(0., gap)))
 		car.speed = move_toward(car.speed, target, (6. if target < car.speed else 2.3) * delta)
-		car.speed = minf(car.speed, maxf(0., room + .35) / delta)
+		car.speed = minf(minf(car.speed, lanes[car.lane].z), maxf(0., room) / delta)
 		var travel = car.speed * delta
 		car.clearance -= travel
+		car.travelled += travel
 		var goal = destination(car.lane)
 		while travel >= car.point.distance_to(goal):
 			travel -= car.point.distance_to(goal)
 			car.point = goal
 			car.lane = int(lanes[car.lane].w)
+			car.speed = minf(car.speed, lanes[car.lane].z)
 			goal = destination(car.lane)
 		car.point = car.point.move_toward(goal, travel)
 		car.forward = car.forward.slerp(car.point.direction_to(goal), 1. - exp(-13. * delta))

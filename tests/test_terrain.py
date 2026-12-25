@@ -194,7 +194,13 @@ class TerrainTest(unittest.TestCase):
         roads = STRtree([LineString(r["line"]) for r in self.east["roads"]])
         mask = Image.frombytes("1", (width, depth), zlib.decompress((MAP / "bhaktapur_blocked.bin").read_bytes()))
         with Image.open(MAP / "bhaktapur_cover.png") as cover:
-            np.testing.assert_array_equal(np.asarray(mask), np.asarray(cover.getchannel("B")) >= 125)
+            expected = cover.getchannel("B").point(lambda b: 255 if b >= 125 else 0, mode="1")
+        passage = ImageDraw.Draw(expected)
+        for road in self.east["roads"]:
+            if road["tags"].get("bridge", "no") != "no":
+                path = [(round(x - left), round(-n - top)) for x, n in road["line"]]
+                passage.line(path, 0, round(road["width_m"]), joint="curve")
+        np.testing.assert_array_equal(np.asarray(mask), np.asarray(expected))
         self.assertTrue(mask.getpixel((11178 - left, 3682 - top)))
         draw = ImageDraw.Draw(mask)
         for b in self.east["buildings"]:

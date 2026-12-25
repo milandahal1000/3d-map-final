@@ -10,6 +10,19 @@ RATE = 24000
 SECONDS = 3
 
 
+def tyres():
+    """Loopable broadband tread noise with a slower, uneven road texture."""
+    rng = np.random.default_rng(421)
+    size = RATE * SECONDS
+    hz = np.fft.rfftfreq(size, 1 / RATE)
+    noise = np.fft.rfft(rng.standard_normal(size))
+    band = np.exp(-0.5 * ((hz - 940) / 610) ** 2) + .28 * np.exp(-0.5 * ((hz - 2900) / 1300) ** 2)
+    roll = np.fft.irfft(noise * band * np.minimum(hz / 300, 1))
+    envelope = np.fft.irfft(noise * np.exp(-0.5 * (hz / 8) ** 2))
+    roll *= 1 + .14 * envelope / envelope.std()
+    return np.rint(roll * 26000 / np.max(np.abs(roll))).astype("<i2")
+
+
 def engine(rng, rpm, cylinders, exhaust, rattle):
     size = RATE * SECONDS
     freq = np.fft.rfftfreq(size, 1 / RATE)
@@ -44,6 +57,7 @@ def engine(rng, rpm, cylinders, exhaust, rattle):
 
 if __name__ == "__main__":
     FOLDER.mkdir(exist_ok=True)
+    wavfile.write(FOLDER / "tyres.wav", RATE, tyres())
     rng = np.random.default_rng(2071)
     for name, rpm, cylinders, exhaust, rattle in [
         ("hatchback", 1560, 4, 112, 0.09),

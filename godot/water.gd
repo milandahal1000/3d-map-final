@@ -38,7 +38,7 @@ func setup(map):
 		var pixel = tile * 16 + Vector2i(data.get_16(), data.get_16())
 		tiles[tile] = data.get_buffer(512)
 		var p = district.bounds.position + (Vector2(pixel) + Vector2(.5, .5)) / pixel_scale
-		var level = city.height_at(p.x, p.y)
+		var level = city.terrain_height(p.x, p.y)
 		if city.rani_cut.has_point(p):
 			level = city.pond_level
 		samples.append(Vector3(p.x, level, p.y))

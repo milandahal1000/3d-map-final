@@ -646,7 +646,7 @@ func _physics_process(delta):
 	if not paused:
 		city.traffic.advance(delta, map_position(), mode == "walk")
 		city.crowd.advance(delta, map_position(), mode == "walk")
-	engines.advance(delta, city, walker, paused or not get_window().has_focus())
+	engines.advance(delta, city, walker, paused or not get_window().has_focus(), rain)
 	if (
 		not sites
 		or (

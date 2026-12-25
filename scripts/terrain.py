@@ -257,8 +257,7 @@ def paint(data, bounds=None):
         points = pos(row["line"])
         wide = row["width_m"] * SCALE
         road = row["tags"]["highway"] not in ("footway", "steps", "pedestrian", "living_street")
-        # The separate footbridge mesh spans open water.
-        if row["id"] != "way/169116990":
+        if row["tags"].get("bridge", "no") == "no":
             layers[0].line(points, "#960000" if road else "#510000", round(wide + 1.6), joint="curve")
             layers[0].line(points, "#ff0000" if road else "#2a0000", round(wide), joint="curve")
         layers[1].line(points, "#fff6da", round(max(5, wide)), joint="curve")

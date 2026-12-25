@@ -113,8 +113,9 @@ def landscape(data, core, polygon, *, name="regional", frame=None):
         points = pos(row["line"])
         w = row["width_m"]
         paved = row["tags"]["highway"] in {"footway", "steps", "pedestrian", "living_street", "path"}
-        line(terrain, points, "black", w)
-        line(asphalt, pos(row["line"], 3), 44 if paved else 255, w * 3)
+        if row["tags"].get("bridge", "no") == "no":
+            line(terrain, points, "black", w)
+            line(asphalt, pos(row["line"], 3), 44 if paved else 255, w * 3)
         line(ink, points, "#fff8e7" if w < 8 else "#fffcf1", max(3, w))
     cover = Image.merge(
         "RGB", (roads.resize(size, Image.Resampling.BOX), cover.getchannel("G"), cover.getchannel("B"))
@@ -144,6 +145,11 @@ def landscape(data, core, polygon, *, name="regional", frame=None):
     cover.save(MAP / f"{name}_cover.png")
     # One bit per texel keeps collisions off open water without a second full-sized texture in memory.
     blocked = cover.getchannel("B").point(lambda b: 255 if b >= 125 else 0, mode="1")
+    # The river stays visible beneath the arch. Its deck links the two walkable banks.
+    passage = ImageDraw.Draw(blocked)
+    for row in data["roads"]:
+        if row["tags"].get("bridge", "no") != "no":
+            line(passage, pos(row["line"]), 0, row["width_m"])
     blocked.paste(1, mask=mask)
     packed = zlib.compress(blocked.tobytes())
     (MAP / ("blocked.bin" if name == "regional" else f"{name}_blocked.bin")).write_bytes(packed)

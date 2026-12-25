@@ -59,6 +59,7 @@ var rani_cut: Rect2
 var pond_level: float
 var basin: Vector3
 var bridge = PackedVector2Array()
+var bridges = preload("res://bridges.gd").new()
 var bounds: Rect2
 var extent: Rect2
 var picks := {}
@@ -113,6 +114,8 @@ func _ready():
 	ground.set_shader_parameter("shade", preload("res://map/shade.png"))
 	add_child(districts)
 	districts.setup(data)
+	add_child(bridges)
+	bridges.build(self)
 	add_child(traffic)
 	add_child(markings)
 	add_child(crowd)
@@ -259,6 +262,8 @@ func pick(camera, screen):
 
 
 func blocked(pos):
+	if bridges.deck_height(pos) != -INF:
+		return false
 	if bhaktapur.has_point(pos):
 		var cell = Vector2i(pos - bhaktapur.position)
 		var index = cell.y * ceili(bhaktapur.size.x / 8.) + (cell.x >> 3)
@@ -321,6 +326,11 @@ func pond_edge():
 
 
 func height_at(x: float, z: float) -> float:
+	var deck = bridges.deck_height(Vector2(x, z))
+	return deck if deck != -INF else terrain_height(x, z)
+
+
+func terrain_height(x: float, z: float) -> float:
 	var i = clampi(grid.east.bsearch(x, false) - 1, 0, grid.east.size() - 2)
 	var j = clampi(grid.south.bsearch(z, false) - 1, 0, grid.south.size() - 2)
 	var u: float = i + (x - grid.east[i]) / (grid.east[i + 1] - grid.east[i])
