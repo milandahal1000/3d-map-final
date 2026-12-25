@@ -69,7 +69,7 @@ Hold **W** to accelerate, **Shift** for extra speed and **A** or **D** to steer.
 
 ### Street traffic
 
-People walk on footpaths and along street edges in Kathmandu, Patan and Bhaktapur. Look for pedestrians near Taumadhi Square and on the Rani Pokhari bridge. The app loads nearby people and vehicles as you move through the map.
+People follow footpaths and sidewalks. Paths stop at the edge of drivable roads, including side streets. Look for pedestrians near Taumadhi Square and on the Rani Pokhari bridge. The app loads nearby people and vehicles as you move through the map.
 
 Choose **Kalimati** or **New Baneshwor**, or **Jagati** in Bhaktapur. Cars, taxis, microbuses and motorcycles keep left on two-way streets. Riders also use narrower roads. Step into a lane and approaching drivers slow down. Step clear and they move on.
 

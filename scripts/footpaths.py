@@ -19,7 +19,8 @@ from shapely.ops import substring
 
 ROOT = Path(__file__).resolve().parents[1]
 MAP = ROOT / "godot/map"
-MIN_LENGTH = 20
+MIN_LENGTH = 11
+FOOT = {"pedestrian", "footway", "path", "steps"}
 
 
 def pavements(layer):
@@ -36,11 +37,11 @@ def pavements(layer):
         if tags.get("access", "yes") not in ("yes", "designated", "official", "permissive"):
             continue
         line = LineString(road["line"])
-        if tags["highway"] in ("pedestrian", "footway", "path", "steps", "living_street"):
+        if tags["highway"] in FOOT:
             yield line
-        else:
+        elif tags.get('bridge', 'no') == 'no':
             for side in (-1, 1):
-                yield line.offset_curve(side * (road["width_m"] * .5 + .12), quad_segs=3)
+                yield line.offset_curve(side * (road["width_m"] * .5 + 1.05), quad_segs=3)
 
 
 def exclusions(city, layers):
@@ -70,7 +71,13 @@ def exclusions(city, layers):
     segments = linestrings(np.stack((xy, xy[lanes[:, 3].astype(int)]), axis=1))
     clearance = np.where(lanes[:, 2] == 4, 1.12, 1.68)
     walls = buffer(obstacles, .74, quad_segs=3)
-    return STRtree(np.concatenate((walls, buffer(segments, clearance, quad_segs=3))))
+    # A road need not carry through traffic. Keep pedestrians off its full
+    # carriageway, including side streets, bends and unsignalled junctions.
+    roads = [r for layer in layers for r in layer["roads"]
+             if r["tags"]["highway"] not in FOOT and "tunnel" not in r["tags"]]
+    pavement = buffer([LineString(r["line"]) for r in roads],
+                      [r["width_m"] / 2 + .82 for r in roads], quad_segs=8)
+    return STRtree(np.concatenate((walls, pavement, buffer(segments, clearance, quad_segs=3))))
 
 
 def routes(city, layers):
@@ -91,7 +98,7 @@ def bake():
     city = json.loads((MAP / "city.json").read_text())
     layers = [
         json.loads((ROOT / f"data/processed/{name}.json").read_text())
-        for name in ("extension", "bhaktapur", "lalitpur")
+        for name in ("extension", "bhaktapur", "lalitpur", "north")
     ]
     paths = []
     for route in routes(city, layers):

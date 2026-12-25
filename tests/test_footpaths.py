@@ -5,9 +5,9 @@ import json
 import unittest
 
 import numpy as np
-from shapely import Point, Polygon, STRtree, linestrings
+from shapely import LineString, Point, Polygon, STRtree, linestrings
 
-from scripts.footpaths import MAP, MIN_LENGTH, ROOT
+from scripts.footpaths import FOOT, MAP, MIN_LENGTH, ROOT
 
 
 class FootpathsTest(unittest.TestCase):
@@ -39,9 +39,20 @@ class FootpathsTest(unittest.TestCase):
         for name, (x, z, _) in stops.items():
             self.assertTrue(paths.query(Point(x, z), predicate="dwithin", distance=45).size, name)
 
+    def test_carriageways(self):
+        tree = STRtree(self.paths)
+        for name in ("extension", "bhaktapur", "lalitpur", "north"):
+            data = json.loads((ROOT / f"data/processed/{name}.json").read_text())
+            roads = [r for r in data["roads"] if r["tags"]["highway"] not in FOOT and "tunnel" not in r["tags"]]
+            lines = [LineString([(x, -n) for x, n in road["line"]]) for road in roads]
+            # Includes 29 cm of sideways passing motion plus a body-width margin.
+            gaps = [road["width_m"] / 2 + .57 for road in roads]
+            hits, paths = tree.query(lines, predicate="dwithin", distance=gaps)
+            self.assertFalse(len(hits), [(roads[i]["id"], j) for i, j in zip(hits[:8], paths[:8])])
+
     def test_clearance(self):
         obstacles = []
-        for name in ("osm", "extension", "bhaktapur", "lalitpur"):
+        for name in ("osm", "extension", "bhaktapur", "lalitpur", "north"):
             layer = json.loads((ROOT / f"data/processed/{name}.json").read_text())
             obstacles.extend(Polygon(b["outer"], b["holes"]) for b in layer["buildings"])
             obstacles.extend(

@@ -7,6 +7,8 @@ const PERSON = preload("res://pedestrian.gd")
 # Consecutive rows hold east, south, metres along a footpath and its total length.
 var paths: PackedVector4Array
 var starts := {}
+var sidewalk := MeshInstance3D.new()
+var pavement_tile := Vector2i.MAX
 var walkers: Array[Walker] = []
 var last := Vector2.INF
 var refill := 0.
@@ -23,6 +25,12 @@ class Walker:
 
 
 func _ready():
+	var paving = StandardMaterial3D.new()
+	paving.albedo_color = Color("bba78e")
+	paving.cull_mode = BaseMaterial3D.CULL_DISABLED
+	sidewalk.material_override = paving
+	sidewalk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(sidewalk)
 	rng.seed = 2071
 	paths = FileAccess.get_file_as_bytes("res://map/footpaths.bin").to_vector4_array()
 	var next = 0.
@@ -56,8 +64,62 @@ func sample_path(i: int, progress: float) -> Vector2:
 	return Vector2(lerpf(a.x, b.x, t), lerpf(a.y, b.y, t))
 
 
+func curb_point(p: Vector2) -> Vector3:
+	return Vector3(p.x, get_parent().terrain_height(p.x, p.y) + .036, p.y)
+
+
+func draw_pavement(tile: Vector2i):
+	# Draw the same paths the NPCs follow. Use the spawn index to find long
+	# segments crossing a tile even when both endpoints lie outside it.
+	if tile == pavement_tile:
+		return
+	pavement_tile = tile
+	var segments = {}
+	for x in range(-2, 3):
+		for z in range(-2, 3):
+			for sample in starts.get(tile + Vector2i(x, z), []):
+				var index = int(sample.z)
+				while index > 0 and paths[index].z > 0. and paths[index].z > sample.w - 18.:
+					index -= 1
+				while index < paths.size() - 1 and paths[index].z < sample.w + 18.:
+					if paths[index].z == paths[index].w:
+						break
+					segments[index] = true
+					index += 1
+	var vertices := PackedVector3Array()
+	var city = get_parent()
+	for i in segments:
+		var a = Vector2(paths[i].x, paths[i].y)
+		var b = Vector2(paths[i + 1].x, paths[i + 1].y)
+		var side = a.direction_to(b).orthogonal() * .65
+		var steps = ceili(a.distance_to(b) / 1.8)
+		var left = curb_point(a + side)
+		var right = curb_point(a - side)
+		for j in steps:
+			var p = a.lerp(b, float(j + 1) / steps)
+			var end_left = curb_point(p + side)
+			var end_right = curb_point(p - side)
+			if not city.rani_cut.has_point(p) and city.bridges.deck_height(p) == -INF:
+				vertices.append_array([left, right, end_left, end_left, right, end_right])
+			left = end_left
+			right = end_right
+	sidewalk.mesh = null
+	if vertices.is_empty():
+		return
+	var arrays = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	var normals := PackedVector3Array()
+	normals.resize(vertices.size())
+	normals.fill(Vector3.UP)
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	sidewalk.mesh = ArrayMesh.new()
+	sidewalk.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+
+
 func populate(here: Vector2):
 	var tile = Vector2i((here / RANGE).floor())
+	draw_pavement(tile)
 	var candidates = []
 	var occupied = []
 	var empty = []
