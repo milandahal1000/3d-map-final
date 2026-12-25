@@ -169,13 +169,11 @@ func check_signals(city):
 			var space = (car.point - follower.point).dot(dir) - traffic.HALF_LENGTH[kind] - traffic.HALF_LENGTH[traffic.BIKE]
 			check(space > .8 and follower.speed < .1,
 				"bike behind vehicle %d has %.2f m of space at %.2f m/s" % [kind, space, follower.speed])
-			check(signals.rider_limit(line - dir * .25, dir, 1.) == 0., "rider waits at red light")
 			signals.clock = -bar.y
 			for tick in 150:
 				traffic.advance(1. / 60., focus, false)
 			check((car.point - line).dot(dir) > 2., "vehicle %d pulls away on green" % kind)
 			check(follower.speed > 1., "queue starts on green")
-			check(signals.rider_limit(line - dir * .25, dir, 1.) > 1., "rider can cross on green")
 		signals.clock = signals.HALF - .5 - bar.y
 		check(signals.must_stop(bar.y, 1., 0.) and signals.must_stop(bar.y + signals.HALF, 1., 0.),
 			"both approaches wait through all-red")

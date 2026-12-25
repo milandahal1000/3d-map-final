@@ -15,7 +15,7 @@ The 15 offline Python checks passed. The district checks compare the original ci
 
 ## Arched bridges, tyre sounds and traffic lights
 
-The Godot 4.8 street checks loaded the full city. They tested both ends and the midpoint of all 142 additional decks, checked the walking collision height, and sampled 21 points along each route. All four vehicle types stopped before a red light and moved on green with a motorcycle queued behind them. The rider braking check covered red and green. The audio test covered the engine and tyre loops, including rain, idling, mute and photo mode.
+The Godot 4.8 street checks loaded the full city. They tested both ends and the midpoint of all 142 additional decks, checked the walking collision height, and sampled 21 points along each route. All four vehicle types stopped before a red light and moved on green with a motorcycle queued behind them. The separate `tests/rider.gd` check covers independent throttle and manual braking. The audio test covered the engine and tyre loops, including rain, idling, mute and photo mode.
 
 Run `godot --headless --fixed-fps 60 --path godot --script ../tests/scene.gd -- --streets` for those street checks and `godot --headless --path godot --script ../tests/engines.gd` for sound. With a graphical display, `godot --path godot --script ../tests/signals.gd` samples the three lamp colours at Jagati through a complete cycle and compares them to driver decisions. It passed in OpenGL compatibility mode on Intel Iris Xe.
 

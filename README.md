@@ -88,7 +88,7 @@ Choose **Kalimati** or **New Baneshwor** on the Kathmandu & Patan map, or **Jaga
 
 Listen for the different engine pitches as cars, taxis, microbuses and bikes accelerate. Tyres get louder with speed and on wet roads. Press **N** or use **Settings → Sound** to mute traffic and your motorbike together.
 
-At **Jagati**, turn around to see the [junction behind the starting point](screenshots/jagati-signal.png). Watch vehicles stop behind the white bar on red, leaving the zebra crossing clear. On amber, drivers stop if they have enough braking distance. Both directions briefly show red before the next green. Your motorbike also brakes when you approach a red light. At **New Baneshwor**, follow the dashed lane markings to the next set of lights. The signals also cycle at night.
+At **Jagati**, turn around to see the [junction behind the starting point](screenshots/jagati-signal.png). Watch vehicles stop behind the white bar on red, leaving the zebra crossing clear. On amber, drivers stop if they have enough braking distance. Both directions briefly show red before the next green. Only NPC drivers obey the signals automatically. You control your bike’s speed and braking, including at red lights. At **New Baneshwor**, follow the dashed lane markings to the next set of lights. The signals also cycle at night.
 
 Open **Settings** and choose **Night** to see headlights and brake lights. **Photo** and the side-by-side comparison hold the vehicles still. Traffic is illustrative in all three periods.
 

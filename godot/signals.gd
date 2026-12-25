@@ -84,27 +84,6 @@ func _process(_delta):
 				active[key] = draw_tile(key)
 
 
-# The player's bike is free-steering, so intersect its front wheel path with
-# nearby inbound stop bars instead of relying on an NPC lane number.
-func rider_limit(p: Vector2, forward: Vector2, speed: float) -> float:
-	var limit := INF
-	var tile = Vector2i((p / TILE).floor())
-	for y in range(tile.y - 1, tile.y + 2):
-		for x in range(tile.x - 1, tile.x + 2):
-			for arm in tiles.get(Vector2i(x, y), []):
-				var dir = arm[1]
-				var cosine = dir.dot(forward)
-				if cosine < .55:
-					continue
-				var delta = arm[0] - p
-				var travel = delta.dot(dir) / cosine
-				if travel < 0. or travel > 24. or absf(delta.cross(forward)) > arm[2] * cosine:
-					continue
-				if must_stop(arm[3], travel, speed):
-					limit = minf(limit, sqrt(12. * maxf(0., travel - .45)))
-	return limit
-
-
 func advance(delta: float):
 	clock = fposmod(clock + delta, HALF * 2.)
 	finish.set_shader_parameter("clock", clock)

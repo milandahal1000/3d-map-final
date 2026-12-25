@@ -64,10 +64,6 @@ func drive(input: Vector3, boost: bool, brake: bool, camera, city, delta: float)
 	steer = move_toward(steer, -input.x, 5. * delta)
 	var turn = steer * clampf(speed * .46, -1.55, 1.55) * delta
 	var yaw = get_parent().rotation.y + turn
-	if speed > 0.:
-		var dir = Vector2(-sin(yaw), -cos(yaw))
-		var front = Vector2(global_position.x, global_position.z) + dir * .97
-		speed = minf(speed, city.traffic.signals.rider_limit(front, dir, speed))
 	var velocity = Vector3.FORWARD.rotated(Vector3.UP, yaw) * speed
 	if speed and not fits(city, global_position + velocity * delta, yaw, Vector2(velocity.x, velocity.z)):
 		speed = 0.
