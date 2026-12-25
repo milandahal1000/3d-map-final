@@ -389,9 +389,15 @@ func pond_edge():
 			quad(a + offset, a + offset + lip, b + offset + lip, b + offset, Color("bfad90"))
 
 
-func height_at(x: float, z: float) -> float:
-	var deck = bridges.deck_height(Vector2(x, z))
+func height_at(x: float, z: float, lower := false) -> float:
+	var deck = bridges.deck_height(Vector2(x, z), lower)
 	return deck if deck != -INF else terrain_height(x, z)
+
+
+func nearby_height(p: Vector3) -> float:
+	# A rider beneath an overpass should follow the ground even when looking up.
+	var deck = bridges.deck_height(Vector2(p.x, p.z))
+	return deck if deck != -INF and deck <= p.y + 1.5 else terrain_height(p.x, p.z)
 
 
 func load_grid(inner, outer):

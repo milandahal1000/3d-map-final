@@ -87,7 +87,9 @@ def through(edges, cars, obstacles):
     return [max(links, key=links.get) if links else None for links in options]
 
 
-def network(roads, buildings):
+def network(roads, buildings, deck_flags=None):
+    bridges = {(a, b) for road in roads if road['tags'].get('bridge', 'no') != 'no'
+               for a, b, *_ in lanes([road])}
     obstacles = STRtree([Polygon(b["outer"], b["holes"]) for b in buildings])
     edges = []
     for a, b, direction, shift, speed in lanes(roads):
@@ -112,6 +114,9 @@ def network(roads, buildings):
         points = (entry, *turn_points(edges[i], edges[j])[:-1])
         starts[i] = len(rows)
         for point in points:
+            if deck_flags is not None:
+                # Include the rounded connector from the approach onto the deck.
+                deck_flags.append((a, b) in bridges or (point != entry and edges[j][:2] in bridges))
             rows.append([point.real, -point.imag, speed, len(rows) + 1])
         joins[len(rows) - 1] = j
     for row, j in joins.items():
@@ -121,12 +126,13 @@ def network(roads, buildings):
 
 def bake():
     roads, buildings = [], []
-    for name in ("extension", "bhaktapur", "lalitpur", "osm"):
+    for name in ("extension", "bhaktapur", "lalitpur", "north", "osm"):
         layer = json.loads((ROOT / f"data/processed/{name}.json").read_text())
         buildings.extend(layer["buildings"])
         if name != "osm":  # The district streets already include the detailed core.
             roads.extend(layer["roads"])
-    rows = network(roads, buildings)
+    deck_flags = []
+    rows = network(roads, buildings, deck_flags)
     length = np.linalg.norm(rows[rows[:, 3].astype(int), :2] - rows[:, :2], axis=1)
     assert np.isfinite(rows).all() and length.min() > 0
     east = (rows[:, 0] > 10000) & (rows[:, 1] < 5000)
@@ -138,6 +144,7 @@ def bake():
             round(length[region].sum() / 1000, 2),
             "lane km",
         )
+    np.asarray(deck_flags, dtype="u1").tofile(ROOT / "godot/map/traffic_decks.bin")
     rows.tofile(ROOT / "godot/map/traffic.bin")
 
 

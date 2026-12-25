@@ -61,7 +61,7 @@ func check_traffic(game):
 			fleet[car.kind] = true
 			check(car.point.distance_to(here) < traffic.RANGE + 25., stop + " clears distant drivers")
 			var pose = traffic.road_pose(car)
-			var ground = game.city.height_at(car.point.x, car.point.y)
+			var ground = traffic.road_height(car, car.point)
 			check(absf(pose.origin.y - ground) < .2 and pose.basis.y.y > .8, "vehicle follows road surface")
 		var pedestrian = game.city.crowd.walkers[0]
 		var foot = pedestrian.actor.position
@@ -83,7 +83,7 @@ func check_traffic(game):
 		if car.point.distance_to(traffic.destination(car.lane)) < 48.:
 			continue
 		var front = car.point + car.forward * 20.
-		var position = Vector3(front.x, 0., front.y)
+		var position = Vector3(front.x, traffic.road_height(car, front), front.y)
 		traffic.vehicles.assign([car])
 		traffic.last = front
 		traffic.refill = 10.
@@ -105,13 +105,22 @@ func check_bridges(city):
 	check(city.bridges.get_child_count() == decks.size(), "one mesh per bridge deck")
 	var space = city.get_world_3d().direct_space_state
 	for deck in decks:
-		var path = Curve2D.new()
-		for pair in deck.path:
-			path.add_point(Vector2(pair[0], pair[1]))
+		var path = city.bridges.span_path(deck)
+		if deck.under:
+			var zone = city.bridges.clearance_zone(deck)
+			for step in 17:
+				var p = path.sample_baked(lerpf(zone.x, zone.y, step / 16.))
+				var ground = city.terrain_height(p.x, p.y)
+				var lower = city.height_at(p.x, p.y, true)
+				check(absf(lower - ground) < .05, deck.id + " wheels remain on lower street")
+				check(city.height_at(p.x, p.y) - ground > 5.75, deck.id + " vehicle clearance under vault")
+				check(absf(city.nearby_height(Vector3(p.x, ground, p.y)) - ground) < .05,
+					deck.id + " player remains below overpass")
 		for index in [0, path.point_count - 1]:
 			var end = path.get_point_position(index)
-			check(absf(city.height_at(end.x, end.y) - city.terrain_height(end.x, end.y)) < .04,
-				deck.id + " meets street at bank")
+			var elevated = deck.get("raised", [false, false])[0 if index == 0 else 1]
+			var level = city.terrain_height(end.x, end.y) + (6.4 if elevated else 0.)
+			check(absf(city.height_at(end.x, end.y) - level) < .04, deck.id + " meets adjoining surface")
 		var mid = path.sample_baked(path.get_baked_length() * .5)
 		var y = city.height_at(mid.x, mid.y)
 		check(y > city.terrain_height(mid.x, mid.y) + .04, deck.id + " rises at midpoint")
@@ -254,7 +263,7 @@ func check_motorbike(game):
 	var walker = game.city.crowd.walkers[0]
 	check(not bike.fits(game.city, walker.actor.position, 0.), "leave room for a pedestrian")
 	var car = game.city.traffic.vehicles[0]
-	var road = game.city.height_at(car.point.x, car.point.y)
+	var road = game.city.traffic.road_height(car, car.point)
 	check(not bike.fits(game.city, Vector3(car.point.x, road, car.point.y), 0.), "leave room for traffic")
 	game.home()
 	check(not bike.visible, "leaving Walk mode dismounts")

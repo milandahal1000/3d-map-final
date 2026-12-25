@@ -18,7 +18,7 @@ func _ready():
 
 
 func corner(p: Vector2) -> Vector3:
-	return Vector3(p.x, get_parent().height_at(p.x, p.y) + .024, p.y)
+	return Vector3(p.x, get_parent().height_at(p.x, p.y, true) + .024, p.y)
 
 
 func draw_tile(tile):

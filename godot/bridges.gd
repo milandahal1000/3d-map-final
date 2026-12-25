@@ -10,7 +10,7 @@ var surface: SurfaceTool
 var collision := PackedVector3Array()
 
 
-func index_triangle(a: Vector3, b: Vector3, c: Vector3):
+func index_triangle(a: Vector3, b: Vector3, c: Vector3, over_road: bool):
 	var p = Vector2(a.x, a.z)
 	var u = Vector2(b.x, b.z) - p
 	var v = Vector2(c.x, c.z) - p
@@ -19,7 +19,7 @@ func index_triangle(a: Vector3, b: Vector3, c: Vector3):
 		return
 	var lo = Vector2i((p.min(p + u).min(p + v) / CELL).floor())
 	var hi = Vector2i((p.max(p + u).max(p + v) / CELL).floor())
-	var triangle = [p, u, v, area, a.y, b.y - a.y, c.y - a.y]
+	var triangle = [p, u, v, area, a.y, b.y - a.y, c.y - a.y, over_road]
 	for x in range(lo.x, hi.x + 1):
 		for z in range(lo.y, hi.y + 1):
 			var key = Vector2i(x, z)
@@ -29,12 +29,14 @@ func index_triangle(a: Vector3, b: Vector3, c: Vector3):
 	collision.append_array([a, b, c])
 
 
-func deck_height(p: Vector2) -> float:
+func deck_height(p: Vector2, lower := false) -> float:
 	var faces = tiles.get(Vector2i((p / CELL).floor()))
 	if faces == null:
 		return -INF
 	var height := -INF
 	for face in faces:
+		if lower and face[7]:
+			continue
 		var d = p - face[0]
 		var u = d.cross(face[2]) / face[3]
 		var v = face[1].cross(d) / face[3]
@@ -85,10 +87,45 @@ func pier(city, left: Vector3, right: Vector3):
 	beam(a, b, along * .78, Vector3.UP * .24, COPING)
 
 
-func build_span(city, path: Curve2D, width: float, foot: bool):
+# Short mapped spans can end inside the carriageway below. Continue the
+# approaches beyond its edges before lowering the deck to ground level.
+func span_path(deck) -> Curve2D:
+	var path = Curve2D.new()
+	for pair in deck.path:
+		path.add_point(Vector2(pair[0], pair[1]))
+	if deck.under:
+		var ramp = 11. if deck.foot else 22.
+		var start = maxf(0., ramp - deck.under[0])
+		var end = maxf(0., deck.under[1] + ramp - path.get_baked_length())
+		var last = path.point_count - 1
+		if end > 0. and not deck.get("raised", [false, false])[1]:
+			var b = path.get_point_position(last)
+			path.add_point(b + path.get_point_position(last - 1).direction_to(b) * end)
+		if start > 0. and not deck.get("raised", [false, false])[0]:
+			var a = path.get_point_position(0)
+			path.add_point(a + path.get_point_position(1).direction_to(a) * start, Vector2.ZERO, Vector2.ZERO, 0)
+	return path
+
+
+func clearance_zone(deck) -> Vector2:
+	var start = maxf(0., (11. if deck.foot else 22.) - deck.under[0])
+	var raised = deck.get("raised", [false, false])
+	if raised[0]:
+		start = 0.
+	var low = 0. if raised[0] else deck.under[0] + start
+	var high = span_path(deck).get_baked_length() if raised[1] else deck.under[1] + start
+	return Vector2(low, high)
+
+
+func build_span(city, path: Curve2D, deck):
+	var width = deck.width
+	var foot = deck.foot
 	var length = path.get_baked_length()
+	var raised = deck.get("raised", [false, false])
+	var elevated = not deck.under.is_empty() or deck.has("raised")
+	var zone = clearance_zone(deck) if deck.under else Vector2(length, 0.)
 	var rise = minf(length * (.055 if foot else .038), 3.2)
-	var arches = maxi(1, roundi(length / 23.))
+	var arches = 1 if elevated else maxi(1, roundi(length / 23.))
 	var steps = maxi(10, ceili(length / arches))
 	var across = 2 * ceili(width / 3.)
 	var radius = width * .5 + (.16 if foot else .62)
@@ -105,6 +142,12 @@ func build_span(city, path: Curve2D, width: float, foot: bool):
 		var center = path.sample_baked(d)
 		var dir = path.sample_baked(maxf(0., d - 1.)).direction_to(path.sample_baked(minf(length, d + 1.)))
 		var row := PackedVector3Array()
+		var approach = 0.
+		if elevated:
+			# Leave a full row beyond the traffic envelope on each side.
+			var entry = 1. if raised[0] else smoothstep(0., zone.x - 1., d)
+			var exit = 1. if raised[1] else smoothstep(0., length - zone.y - 1., length - d)
+			approach = entry * exit
 		# Blend out the cross slope and the channel dip between the two bank heights.
 		var lift = 4. * t * (1. - t) * rise
 		var blend = smoothstep(0., minf(length * .5, 9.), minf(d, length - d))
@@ -113,21 +156,27 @@ func build_span(city, path: Curve2D, width: float, foot: bool):
 			var ground = city.terrain_height(p.x, p.y)
 			var grade = lerpf(ground, lerpf(start_y, end_y, t), blend)
 			var y = maxf(ground + .35 * lift, grade + lift) + .012
+			if elevated:
+				y = maxf(y, ground + .012 + approach * 6.4 + lift * .32)
 			row.append(Vector3(p.x, y, p.y))
 		# The elliptical vault drops into the riverbed at each pier.
 		var x = 2. * (i % steps) / steps - 1.
 		var drop = Vector3.DOWN * (.23 + (rise + 2.4) * (1. - sqrt(maxf(0., 1. - x * x))))
+		if elevated:
+			# Keep the underside shallow everywhere over traffic, including skew crossings.
+			drop = Vector3.DOWN * (.35 + .36 * x * x + (1. - approach) * 1.6)
 		if i % steps == 0 and i > 0 and i < steps * arches:
 			pier(city, row[0], row[-1])
 		if i > 0:
+			var over_road = foot or (deck.under and d >= zone.x - 1. and d <= zone.y + 2.)
 			for j in across:
 				var a = previous[j]
 				var b = row[j]
 				var c = row[j + 1]
 				var e = previous[j + 1]
 				quad(a, b, c, e, pavement)
-				index_triangle(a, b, c)
-				index_triangle(a, c, e)
+				index_triangle(a, b, c, over_road)
+				index_triangle(a, c, e, over_road)
 			quad(previous[0] + old_drop, previous[-1] + old_drop, row[-1] + drop, row[0] + drop, STONE)
 			for side in [0, -1]:
 				var a = previous[side]
@@ -151,10 +200,7 @@ func build(city):
 	for deck in JSON.parse_string(FileAccess.get_file_as_string("res://map/bridges.json")):
 		surface = SurfaceTool.new()
 		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var path = Curve2D.new()
-		for p in deck.path:
-			path.add_point(Vector2(p[0], p[1]))
-		build_span(city, path, deck.width, deck.foot)
+		build_span(city, span_path(deck), deck)
 		var node = MeshInstance3D.new()
 		node.mesh = surface.commit()
 		node.material_override = material

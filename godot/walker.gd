@@ -122,7 +122,7 @@ func supported(city) -> bool:
 	# Far from the origin a short shape sweep can miss the sloping triangle under
 	# the capsule. Confirm its bottom sphere against the same plane as the floor hit.
 	var normal = get_floor_normal()
-	var gap = position.y + .33 - city.height_at(position.x, position.z)
+	var gap = position.y + .33 - city.nearby_height(position)
 	return normal.y >= cos(floor_max_angle) and absf(gap * normal.y - .32) < .025
 
 

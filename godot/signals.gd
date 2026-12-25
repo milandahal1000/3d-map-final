@@ -51,7 +51,7 @@ func draw_tile(tile: Vector2i):
 		var arm = tiles[tile][i]
 		var dir = arm[1]
 		var p = arm[0] + dir.orthogonal() * (arm[2] + .3)
-		var base = Vector3(p.x, city.height_at(p.x, p.y), p.y)
+		var base = Vector3(p.x, city.height_at(p.x, p.y, true), p.y)
 		batch.set_instance_transform(i, Transform3D(Basis(Vector3.UP, atan2(-dir.x, -dir.y)), base))
 		# Compatibility multiplies the lamp vertex colour by the per-instance tint.
 		batch.set_instance_color(i, Color.WHITE)

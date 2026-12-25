@@ -35,7 +35,7 @@ func fits(city, at: Vector3, yaw: float, motion := Vector2.ZERO) -> bool:
 			return false
 		# Allow backing away if someone has moved up against the bike.
 		for person in city.crowd.walkers:
-			if person.active:
+			if person.active and absf(person.actor.position.y - at.y) < 2.:
 				var p = person.actor.position
 				var gap = Vector2(p.x, p.z) - end
 				if gap.length_squared() < .7 * .7 and gap.dot(motion) >= 0.:
@@ -43,6 +43,8 @@ func fits(city, at: Vector3, yaw: float, motion := Vector2.ZERO) -> bool:
 		for car in city.traffic.vehicles:
 			var gap = car.point - end
 			if gap.length_squared() > 12. or gap.dot(motion) < 0.:
+				continue
+			if absf(city.traffic.road_height(car, car.point) - at.y) > 3.:
 				continue
 			if (absf(gap.dot(car.forward)) < city.traffic.HALF_LENGTH[car.kind] + .4
 					and absf(gap.cross(car.forward)) < city.traffic.HALF_WIDTH[car.kind] + .4):
@@ -77,8 +79,8 @@ func update_pose(city, travel: Vector2, delta: float):
 	var rider = get_parent()
 	var axle = Vector3.FORWARD.rotated(Vector3.UP, rider.rotation.y) * AXLE
 	var p = global_position
-	var front = city.height_at(p.x + axle.x, p.z + axle.z)
-	var rear = city.height_at(p.x - axle.x, p.z - axle.z)
+	var front = city.nearby_height(p + axle)
+	var rear = city.nearby_height(p - axle)
 	rider.rotation.x = lerp_angle(rider.rotation.x, atan2(front - rear, 2. * AXLE), 1. - exp(-16. * delta))
 	rider.rotation.z = move_toward(rider.rotation.z, steer * .24 * smoothstep(1., 9., speed), delta * 1.6)
 	spin = fposmod(spin - signf(speed) * travel.length() / WHEEL_RADIUS, TAU)

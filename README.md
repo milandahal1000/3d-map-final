@@ -81,7 +81,7 @@ Open **Settings** and choose **Night** to see headlights and brake lights. **Pho
 
 ### Bridges
 
-Follow the river at **Pashupatinath** to the arched footbridges. At [Bijeshowri Bridge](screenshots/bijeshowri-bridge.png), [traffic and lane markings](screenshots/bridge-traffic.png) follow the same curved deck you can walk or ride across. The arches and railings are illustrative. Rani Pokhari retains its separate 21-span landmark model.
+Follow the river at **Pashupatinath** to the arched footbridges. At [Bijeshowri Bridge](screenshots/bijeshowri-bridge.png), [traffic and lane markings](screenshots/bridge-traffic.png) follow the same curved deck you can walk or ride across. At road crossings, the upper deck has raised approaches and the street below remains open to vehicles. The arches and railings are illustrative. Rani Pokhari retains its separate 21-span landmark model.
 
 ### Phase 16 windows, balconies and water tanks
 

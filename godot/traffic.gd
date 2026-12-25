@@ -16,6 +16,7 @@ const RANGE := 235.
 
 # Each row of traffic.bin is (east, south, speed in m/s, next row).
 var lanes: PackedVector4Array
+var on_bridge = FileAccess.get_file_as_bytes("res://map/traffic_decks.bin")
 var sources := {}
 var vehicles: Array[Driver] = []
 var batches: Array[MultiMesh] = []
@@ -168,13 +169,15 @@ func cruise(car: Driver) -> float:
 	var nearby: Array[Driver] = []
 	for other in vehicles:
 		if other != car and car.point.distance_squared_to(other.point) < 400.:
-			nearby.append(other)
+			if on_bridge[car.lane] == on_bridge[other.lane] or absf(
+					road_height(car, car.point) - road_height(other, other.point)) < 3.:
+				nearby.append(other)
 	var pedestrians: Array[Vector2] = []
 	for person in get_parent().crowd.walkers:
 		if person.active:
 			var feet = person.actor.position
 			var p = Vector2(feet.x, feet.z)
-			if p.distance_squared_to(car.point) < 400.:
+			if p.distance_squared_to(car.point) < 400. and absf(feet.y - road_height(car, car.point)) < 3.:
 				pedestrians.append(p)
 	var distance = 0.
 	for lane in car.approach:
@@ -256,7 +259,8 @@ func advance(delta: float, focus: Vector3, walk: bool):
 			room = stop
 			target = minf(target, sqrt(10. * stop))
 		var ahead = offset.dot(car.forward)
-		if walk and ahead > 0. and absf(offset.cross(car.forward)) < HALF_WIDTH[car.kind] + .75:
+		if (walk and ahead > 0. and absf(offset.cross(car.forward)) < HALF_WIDTH[car.kind] + .75
+				and absf(focus.y - road_height(car, here)) < 3.):
 			var gap = ahead - HALF_LENGTH[car.kind] - 1.5
 			room = minf(room, gap)
 			target = minf(target, sqrt(9. * maxf(0., gap)))
@@ -276,7 +280,7 @@ func advance(delta: float, focus: Vector3, walk: bool):
 		car.forward = car.forward.slerp(car.point.direction_to(goal), 1. - exp(-13. * delta))
 		# Keep off-screen drivers moving. Batch only those in view or close enough to cast shadows.
 		if camera and offset.length_squared() > 1600.:
-			var y = get_parent().height_at(car.point.x, car.point.y)
+			var y = road_height(car, car.point)
 			var point = Vector3(car.point.x, y, car.point.y)
 			if not camera.is_position_in_frustum(point - camera.basis.z * 12.):
 				continue
@@ -290,18 +294,21 @@ func advance(delta: float, focus: Vector3, walk: bool):
 		batches[i].visible_instance_count = counts[i]
 
 
+func road_height(car: Driver, point: Vector2) -> float:
+	return get_parent().height_at(point.x, point.y, not on_bridge[car.lane])
+
+
 func road_pose(car: Driver) -> Transform3D:
 	# Fit the wheelbase to the same terrain triangles used by the walker.
-	var city = get_parent()
 	var axle = AXLE[car.kind]
 	var nose = car.point + car.forward * axle
 	var tail = car.point - car.forward * axle
-	var front = city.height_at(nose.x, nose.y)
-	var rear = city.height_at(tail.x, tail.y)
+	var front = road_height(car, nose)
+	var rear = road_height(car, tail)
 	var up = (front + rear) * .5
 	var side = Vector2(-car.forward.y, car.forward.x)
 	var edge = car.point + side
-	var slope = city.height_at(edge.x, edge.y) - up
+	var slope = road_height(car, edge) - up
 	var right = Vector3(side.x, slope, side.y)
 	var back = Vector3(-car.forward.x, (rear - front) / (2. * axle), -car.forward.y)
 	var basis = Basis(right, back.cross(right), back).orthonormalized()
