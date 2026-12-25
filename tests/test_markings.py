@@ -1,4 +1,4 @@
-"""Check the paint, road topology and signal linkage shipped with both maps."""
+"""Check the paint, road topology and signal linkage across all street layers."""
 
 import json
 import unittest
@@ -17,7 +17,7 @@ class MarkingsTest(unittest.TestCase):
     def test_crossings(self):
         zebras = self.paint[self.paint[:, 4] == 0.43]
         segments = STRtree(linestrings(zebras[:, :4].reshape(-1, 2, 2)))
-        for layer in ("extension", "bhaktapur"):
+        for layer in ("extension", "bhaktapur", "lalitpur"):
             graph, _ = streets(json.loads((ROOT / f"data/processed/{layer}.json").read_text())["roads"])
             junctions = [xy(p) for p, arms in graph.items() if len(arms) >= 3]
             self.assertTrue(junctions)

@@ -90,13 +90,15 @@ def routes(city, layers):
 def bake():
     city = json.loads((MAP / "city.json").read_text())
     layers = [
-        json.loads((ROOT / f"data/processed/{name}.json").read_text()) for name in ("extension", "bhaktapur")
+        json.loads((ROOT / f"data/processed/{name}.json").read_text())
+        for name in ("extension", "bhaktapur", "lalitpur")
     ]
     paths = []
     for route in routes(city, layers):
         if route.length < MIN_LENGTH:
             continue
-        xy = np.asarray(route.simplify(.05).coords) * [1, -1]
+        # Measure the actual Godot positions. Float32 rounding reaches millimetres in the hills.
+        xy = (np.asarray(route.simplify(.05).coords) * [1, -1]).astype("<f4").astype(float)
         distance = np.r_[0, np.cumsum(np.linalg.norm(np.diff(xy, axis=0), axis=1))]
         if distance[-1] >= MIN_LENGTH:
             paths.append(np.column_stack((xy, distance, np.full(len(xy), distance[-1]))))

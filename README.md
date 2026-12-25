@@ -8,17 +8,18 @@ Explore a 3D reconstruction of Kathmandu on **1 April 2015**, before the earthqu
 
 ## Map coverage
 
-The connected map covers **Kathmandu municipality and everything inside Ring Road**, counting the overlap once. You can walk between the old city, Patan Durbar Square, Swayambhunath and Boudhanath. **Bhaktapur** has a separate 4 × 2.6 km street map. Press **M → Bhaktapur** to explore it, or fly across the intervening terrain.
+The connected map covers **Kathmandu municipality, the area inside Ring Road and all of Lalitpur District**, including the southern hills. Press **M → Lalitpur District** for the district map. **Bhaktapur** has a separate 4 × 2.6 km street map. Press **M → Bhaktapur** to explore it, or fly across the intervening terrain.
 
 | Area | Mapped land | Distinct building footprints | Tour stops |
 |---|---:|---:|---:|
 | [Kathmandu and Patan](docs/boundary.md) | 60.48 km² | 69,381 | 35 |
+| [Lalitpur outside the existing map](docs/lalitpur.md) | 385.58 km² | 13,766 | 12 |
 | [Bhaktapur](docs/valley.md) | 10.40 km² | 2,770 | 7 |
-| **Total** | **70.88 km²** | **72,151** | **42** |
+| **Total** | **456.45 km²** | **85,917** | **54** |
 
 [![Coverage map with Ring Road, all 13 district walk starts, three connected heritage sites and enlarged maps of the old city and Bhaktapur.](docs/coverage.png)](docs/coverage.png)
 
-The connected city total includes the [2.97 km² old city](docs/osm.md) with 4,216 footprints. The detailed 480 × 480 m areas at Patan, Swayambhunath and Boudhanath replace 766 [district footprints](docs/extension.md). The 2015 map has gaps, so some streets and buildings are missing.
+The connected city total includes the [2.97 km² old city](docs/osm.md) with 4,216 footprints. The detailed 480 × 480 m areas at Patan, Swayambhunath and Boudhanath replace 766 [district footprints](docs/extension.md). The 394.43 km² Lalitpur District overlaps 8.86 km² of the earlier map. The table counts that land once and rounds after summing. The 2015 map has gaps, especially in the southern hills.
 
 ### Find a destination
 
@@ -30,6 +31,7 @@ Press **M** and choose a map. Each link opens a screenshot of the corresponding 
 | [Kathmandu & Patan](docs/map-region.jpg) | 13 walks at Chamati, Chabahil, Sinamangal, Kalimati, Swayambhu, Maharajgunj, Kamal Pokhari, New Baneshwor, Pulchowk, Tusal, Maitri Nagar, Kot Devi and Pashupatinath |
 | [Valley heritage](docs/map-valley.jpg) | Patan Durbar Square, Bhaktapur Durbar Square, Swayambhunath Stupa and Boudhanath Stupa |
 | [Bhaktapur](docs/map-bhaktapur.jpg) | Durbar Square and six walks at Siddha Pokhari, Taumadhi Square, Dattatreya Square, Kamal Binayak, Suryabinayak and Jagati |
+| [Lalitpur District](docs/map-lalitpur.png) | Patan Durbar Square and 12 walks at Lubhu, Khokana, Harisiddhi, Bungamati, Chapagaon, Godawari, Chaughare, Lele, Dalchoki, Bukhel, Gotikhel and Gadhi Bhanjyan |
 
 ## Start the app
 
@@ -60,7 +62,9 @@ From the project root on this laptop, run `./build/linux/Kathmandu2071.x86_64`. 
 | Hide interface / fullscreen | H / F11 |
 | Close a panel / return to the square | Esc / Home |
 
-Press **M** for the map. Choose a landmark on the left to orbit it, or a walk on the right to start at street level in Ratna Park, Tundikhel, Indra Chowk, Asan or Thamel. The blue dot follows the character in Walk mode and the camera in other modes. Use **G** at Rani Pokhari to stand on the bridge or at Sundhara to look down into the stepped courtyard. The 42-stop tour starts at the selected destination and ends at Boudhanath.
+Press **M** for the map. Choose a landmark on the left to orbit it, or a walk on the right to start at street level in Ratna Park, Tundikhel, Indra Chowk, Asan or Thamel. The blue dot follows the character in Walk mode and the camera in other modes. Use **G** at Rani Pokhari to stand on the bridge or at Sundhara to look down into the stepped courtyard. The 54-stop tour starts at the selected destination and ends at Boudhanath.
+
+Choose **Lalitpur District** and click inside the outline to fly there. Search for a settlement or try the southern shortcuts to Pyutar, Thulo Chainpur, Gimdi and Chirdada. Press **G** to land on nearby open ground. Choose a named walk on the left to start on a mapped street.
 
 On the old city map, choose **Kathmandu & Patan**. Click land inside the outline for an aerial view, or select one of 13 neighbourhood walks. Use **O** for an orbit. Choose **Old city and landmarks** to return to the detailed plan.
 
@@ -139,7 +143,7 @@ Press **M** and choose **Kathmandu & Patan** for the 13 district walks. Try thes
 - At **Pashupatinath**, press **O** to see the two main roofs. Press **G** to return to the Bagmati footpath. Turn left to reach the bridge.
 - Explore **Pulchowk** near Patan, **Maitri Nagar** in the west and **Kot Devi** in the southeast. Press **I** for directions and historical map links.
 
-The connected map spans 60.48 km², including Patan Durbar Square, Boudhanath and Swayambhunath. The separate Bhaktapur map brings the total to 70.88 km² and 72,151 distinct building footprints.
+The earlier 60.48 km² map includes Patan Durbar Square, Boudhanath and Swayambhunath. The [district extension](docs/lalitpur.md) continues south from Patan.
 
 ### Phase 10 market streets
 
@@ -280,11 +284,13 @@ uv pip install -r scripts/requirements.txt
 .venv/bin/python scripts/osm.py
 .venv/bin/python scripts/boundary.py
 .venv/bin/python scripts/city_data.py
+.venv/bin/python scripts/lalitpur.py --extract
 .venv/bin/python scripts/bridges.py
 .venv/bin/python scripts/traffic.py
 .venv/bin/python scripts/markings.py
 .venv/bin/python scripts/valley.py
 .venv/bin/python scripts/terrain.py
+.venv/bin/python scripts/lalitpur.py
 .venv/bin/python scripts/footpaths.py
 .venv/bin/python scripts/foliage.py
 .venv/bin/python scripts/grass.py

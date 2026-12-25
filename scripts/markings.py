@@ -152,7 +152,7 @@ def link_lanes(signals, lanes):
 
 def bake():
     roads, walls = [], []
-    for layer in ("extension", "bhaktapur", "osm"):
+    for layer in ("extension", "bhaktapur", "lalitpur", "osm"):
         data = json.loads((ROOT / f"data/processed/{layer}.json").read_text())
         walls.extend(Polygon(b["outer"], b["holes"]) for b in data["buildings"])
         if layer != "osm":

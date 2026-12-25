@@ -12,7 +12,7 @@ class BridgesTest(unittest.TestCase):
     def test_road_links(self):
         paths = json.loads((ROOT / "godot/map/bridges.json").read_text())
         roads = []
-        for area in ("extension", "bhaktapur"):
+        for area in ("extension", "bhaktapur", "lalitpur"):
             roads.extend(json.loads((ROOT / f"data/processed/{area}.json").read_text())["roads"])
         self.assertEqual(paths, list(decks(roads)))
         nodes = Counter(tuple(p) for road in roads for p in road["line"])

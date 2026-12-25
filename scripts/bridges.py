@@ -30,7 +30,7 @@ def decks(roads):
 
 if __name__ == "__main__":
     streets = []
-    for area in ("extension", "bhaktapur"):
+    for area in ("extension", "bhaktapur", "lalitpur"):
         streets.extend(json.loads((ROOT / f"data/processed/{area}.json").read_text())["roads"])
     spans = list(decks(streets))
     (ROOT / "godot/map/bridges.json").write_text(json.dumps(spans, separators=(",", ":")) + "\n")

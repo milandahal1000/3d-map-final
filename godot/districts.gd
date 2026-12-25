@@ -15,15 +15,15 @@ var bounds: Rect2
 var building_count := 0
 
 
-func setup(data):
+func setup(data, prefix := ""):
 	var r = data.grid.region
 	bounds = Rect2(r[0], r[1], r[2], r[3])
 	size = Vector2i(data.mask_size[0], data.mask_size[1])
 	stride = ceili(size.x / 8.)
-	mask = FileAccess.get_file_as_bytes("res://map/blocked.bin").decompress(
+	mask = FileAccess.get_file_as_bytes("res://map/" + prefix + "blocked.bin").decompress(
 		stride * size.y, FileAccess.COMPRESSION_DEFLATE
 	)
-	source = FileAccess.open("res://map/blocks.bin", FileAccess.READ)
+	source = FileAccess.open("res://map/" + prefix + "blocks.bin", FileAccess.READ)
 	tiles = data.tiles
 	for tile in tiles:
 		building_count += int(tile[7])

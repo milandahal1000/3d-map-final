@@ -1,0 +1,254 @@
+[
+  {
+    "id": "lubhu",
+    "name_en": "Lubhu",
+    "name_ne": "लुभू",
+    "osm_id": "node/2266081486",
+    "spawn": [6555.93, 7004.76, 2.6],
+    "target": [6578.22, 7024.84],
+    "radius": 185,
+    "description_en": "Follow Dadathok Road southeast through Lubhu, on the eastern side of the district.",
+    "description_ne": "लुभूमा डाँडाथोक सडक हुँदै दक्षिणपूर्वतर्फ जानुहोस्।",
+    "sources": [
+      {
+        "title": "OpenStreetMap • Lubhu",
+        "url": "https://www.openstreetmap.org/node/2266081486/history"
+      },
+      {
+        "title": "OpenStreetMap • 196261845",
+        "url": "https://www.openstreetmap.org/way/196261845/history"
+      }
+    ]
+  },
+  {
+    "id": "khokana",
+    "name_en": "Khokana",
+    "name_ne": "खोकना",
+    "osm_id": "node/562963056",
+    "spawn": [-850.85, 7481.67, 2.6],
+    "target": [-875.08, 7464.37],
+    "radius": 185,
+    "description_en": "Walk northwest through Khokana. Bungamati lies about a kilometre to the southeast.",
+    "description_ne": "खोकनाबाट उत्तरपश्चिमतर्फ हिँड्नुहोस्। बुङमती यहाँबाट करिब एक किलोमिटर दक्षिणपूर्वमा पर्छ।",
+    "sources": [
+      {
+        "title": "OpenStreetMap • Khokana",
+        "url": "https://www.openstreetmap.org/node/562963056/history"
+      },
+      {
+        "title": "OpenStreetMap • 44314206",
+        "url": "https://www.openstreetmap.org/way/44314206/history"
+      }
+    ]
+  },
+  {
+    "id": "harisiddhi",
+    "name_en": "Harisiddhi",
+    "name_ne": "हरिसिद्धि",
+    "osm_id": "node/2313807785",
+    "spawn": [3243.73, 7649.74, 2.6],
+    "target": [3273.44, 7653.92],
+    "radius": 185,
+    "description_en": "Start facing east in Harisiddhi. Open the district map to find Lubhu across the valley.",
+    "description_ne": "हरिसिद्धिबाट पूर्वतर्फ यात्रा सुरु गर्नुहोस्। उपत्यकापारिको लुभू हेर्न जिल्लाको नक्सा खोल्नुहोस्।",
+    "sources": [
+      {
+        "title": "OpenStreetMap • Harisiddhi",
+        "url": "https://www.openstreetmap.org/node/2313807785/history"
+      },
+      {
+        "title": "OpenStreetMap • 301017103",
+        "url": "https://www.openstreetmap.org/way/301017103/history"
+      }
+    ]
+  },
+  {
+    "id": "bungamati",
+    "name_en": "Bungamati",
+    "name_ne": "बुङमती",
+    "osm_id": "node/3155824509",
+    "spawn": [-392.99, 8354.54, 2.6],
+    "target": [-418.06, 8371.02],
+    "radius": 185,
+    "description_en": "Follow the short street southwest through Bungamati. Khokana is to the northwest.",
+    "description_ne": "बुङमतीको छोटो सडकमा दक्षिणपश्चिमतर्फ हिँड्नुहोस्। खोकना उत्तरपश्चिममा पर्छ।",
+    "sources": [
+      {
+        "title": "OpenStreetMap • Bungamati",
+        "url": "https://www.openstreetmap.org/node/3155824509/history"
+      },
+      {
+        "title": "OpenStreetMap • 44314207",
+        "url": "https://www.openstreetmap.org/way/44314207/history"
+      }
+    ]
+  },
+  {
+    "id": "chapagaon",
+    "name_en": "Chapagaon",
+    "name_ne": "चापागाउँ",
+    "osm_id": "node/562962890",
+    "spawn": [1531.52, 11217.36, 2.6],
+    "target": [1511.87, 11240.03],
+    "radius": 185,
+    "description_en": "You are on the Satdobato–Tikabhairab road. Follow it southwest through Chapagaon.",
+    "description_ne": "तपाईं सातदोबाटो–टीकाभैरव सडकमा हुनुहुन्छ। चापागाउँ हुँदै दक्षिणपश्चिमतर्फ जानुहोस्।",
+    "sources": [
+      {
+        "title": "OpenStreetMap • Chapagaon",
+        "url": "https://www.openstreetmap.org/node/562962890/history"
+      },
+      {
+        "title": "OpenStreetMap • 224840654",
+        "url": "https://www.openstreetmap.org/way/224840654/history"
+      }
+    ]
+  },
+  {
+    "id": "godawari",
+    "name_en": "Godawari",
+    "name_ne": "गोदावरी",
+    "osm_id": "node/2207770553",
+    "spawn": [6907.63, 12244.13, 2.6],
+    "target": [6883.79, 12225.91],
+    "radius": 185,
+    "description_en": "Start on the bend in Godawari facing northwest, with the higher slopes behind you.",
+    "description_ne": "गोदावरीको घुम्तीबाट अग्ला डाँडालाई पछाडि पारेर उत्तरपश्चिमतर्फ हिँड्नुहोस्।",
+    "sources": [
+      {
+        "title": "OpenStreetMap • Godawari",
+        "url": "https://www.openstreetmap.org/node/2207770553/history"
+      },
+      {
+        "title": "OpenStreetMap • 154116163",
+        "url": "https://www.openstreetmap.org/way/154116163/history"
+      }
+    ]
+  },
+  {
+    "id": "chaughare",
+    "name_en": "Chaughare",
+    "name_ne": "चौघरे",
+    "osm_id": "node/2313807707",
+    "spawn": [5559.31, 14525.91, 2.6],
+    "target": [5530.22, 14533.17],
+    "radius": 185,
+    "description_en": "Walk west along the road near Chaughare. It winds down towards Lele.",
+    "description_ne": "चौघरे नजिकको सडक हुँदै पश्चिमतर्फ हिँड्नुहोस्। घुम्ती सडक लेलेतर्फ ओर्लिन्छ।",
+    "sources": [
+      {
+        "title": "OpenStreetMap • Chaughare",
+        "url": "https://www.openstreetmap.org/node/2313807707/history"
+      },
+      {
+        "title": "OpenStreetMap • 282655327",
+        "url": "https://www.openstreetmap.org/way/282655327/history"
+      }
+    ]
+  },
+  {
+    "id": "lele",
+    "name_en": "Lele",
+    "name_ne": "लेले",
+    "osm_id": "node/2865967518",
+    "spawn": [3109.5, 14932.14, 2.6],
+    "target": [3082.39, 14919.82],
+    "radius": 185,
+    "description_en": "Follow the road northwest near Lele. Turn around to explore the route towards Chaughare.",
+    "description_ne": "लेलेबाट उत्तरपश्चिमतर्फ हिँड्नुहोस्। चौघरेतर्फको बाटो हेर्न पछाडि फर्कनुहोस्।",
+    "sources": [
+      {
+        "title": "OpenStreetMap • Lele",
+        "url": "https://www.openstreetmap.org/node/2865967518/history"
+      },
+      {
+        "title": "OpenStreetMap • 282655327",
+        "url": "https://www.openstreetmap.org/way/282655327/history"
+      }
+    ]
+  },
+  {
+    "id": "dalchoki",
+    "name_en": "Dalchoki",
+    "name_ne": "दलचोकी",
+    "osm_id": "node/2287644487",
+    "spawn": [1370.62, 18962.68, 2.6],
+    "target": [1371.48, 18992.66],
+    "radius": 185,
+    "description_en": "Walk south along the ridge at Dalchoki. Switch to orbit for a view of the surrounding hills.",
+    "description_ne": "दलचोकीको डाँडामा दक्षिणतर्फ हिँड्नुहोस्। वरपरका पहाड हेर्न परिक्रमा गर्नुहोस्।",
+    "sources": [
+      {
+        "title": "OpenStreetMap • Dalchoki",
+        "url": "https://www.openstreetmap.org/node/2287644487/history"
+      },
+      {
+        "title": "OpenStreetMap • 330099361",
+        "url": "https://www.openstreetmap.org/way/330099361/history"
+      }
+    ]
+  },
+  {
+    "id": "bukhel",
+    "name_en": "Bukhel",
+    "name_ne": "बुखेल",
+    "osm_id": "node/2313807694",
+    "spawn": [5331.78, 22999.86, 2.6],
+    "target": [5302.55, 22993.14],
+    "radius": 185,
+    "description_en": "Follow the road west near Bukhel. The map shows only a few buildings along these hill roads.",
+    "description_ne": "बुखेल नजिकको सडकमा पश्चिमतर्फ हिँड्नुहोस्। यहाँका पहाडी सडकमा नक्साले थोरै घर मात्र देखाउँछ।",
+    "sources": [
+      {
+        "title": "OpenStreetMap • Bukhel",
+        "url": "https://www.openstreetmap.org/node/2313807694/history"
+      },
+      {
+        "title": "OpenStreetMap • 311603146",
+        "url": "https://www.openstreetmap.org/way/311603146/history"
+      }
+    ]
+  },
+  {
+    "id": "gotikhel",
+    "name_en": "Gotikhel",
+    "name_ne": "गोटीखेल",
+    "osm_id": "node/2313807778",
+    "spawn": [9497.75, 23837.14, 2.6],
+    "target": [9468.4, 23843.35],
+    "radius": 185,
+    "description_en": "Start just north of Gotikhel and follow the winding road west into the hills.",
+    "description_ne": "गोटीखेलको उत्तरबाट घुम्ती सडक हुँदै पश्चिमतर्फ पहाडमा जानुहोस्।",
+    "sources": [
+      {
+        "title": "OpenStreetMap • Gotikhel",
+        "url": "https://www.openstreetmap.org/node/2313807778/history"
+      },
+      {
+        "title": "OpenStreetMap • 335072210",
+        "url": "https://www.openstreetmap.org/way/335072210/history"
+      }
+    ]
+  },
+  {
+    "id": "gadhi",
+    "name_en": "Gadhi Bhanjyan",
+    "name_ne": "गढी भञ्ज्याङ",
+    "osm_id": "node/2313807761",
+    "spawn": [-4390.24, 25534.03, 2.6],
+    "target": [-4418.76, 25535.57],
+    "radius": 185,
+    "description_en": "Walk west near Gadhi Bhanjyan in the southwest of the district. Use the map to fly farther south to Pyutar.",
+    "description_ne": "जिल्लाको दक्षिणपश्चिममा गढी भञ्ज्याङ नजिक पश्चिमतर्फ हिँड्नुहोस्। अझ दक्षिणमा पर्ने प्युटार पुग्न नक्साबाट उड्नुहोस्।",
+    "sources": [
+      {
+        "title": "OpenStreetMap • Gadhi Bhanjyan",
+        "url": "https://www.openstreetmap.org/node/2313807761/history"
+      },
+      {
+        "title": "OpenStreetMap • 318094585",
+        "url": "https://www.openstreetmap.org/way/318094585/history"
+      }
+    ]
+  }
+]

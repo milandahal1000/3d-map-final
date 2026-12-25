@@ -36,6 +36,8 @@ const SPAWNS = {
 }
 var stops = SPAWNS.duplicate()
 var bhaktapur_walks := []
+var lalitpur_walks := []
+var district_landing := Vector2.INF
 var walker = preload("res://walker.gd").new()
 var engines = preload("res://engines.gd").new()
 var free_cursor := false
@@ -128,18 +130,20 @@ func _ready():
 	camera.look_at(Vector3(-51, 8, -31))
 	for item in JSON.parse_string(FileAccess.get_file_as_string("res://map/landmarks.json")):
 		sites[item.id] = item
-	for path in ["res://map/walks.json", "res://map/districts.json", "res://map/bhaktapur_walks.json"]:
+	for path in ["res://map/walks.json", "res://map/districts.json", "res://map/bhaktapur_walks.json", "res://map/lalitpur_walks.json"]:
 		for item in JSON.parse_string(FileAccess.get_file_as_string(path)):
 			sites[item.id] = item
 			if path == "res://map/bhaktapur_walks.json":
 				bhaktapur_walks.append(item.id)
+			if path == "res://map/lalitpur_walks.json":
+				lalitpur_walks.append(item.id)
 			if "spawn" in item:
 				stops[item.id] = item.spawn
 			var x = item.target[0]
 			var z = item.target[1]
 			city.pins[item.id] = Vector3(x, city.height_at(x, z), z)
 	stops.merge(city.entries)
-	city.districts.stream(camera.position)
+	city.stream(camera.position)
 	get_window().focus_exited.connect(sync_mouse.bind(false))
 	get_window().focus_entered.connect(sync_mouse)
 	add_child(walker)
@@ -325,13 +329,22 @@ func switch_mode(next):
 	hud.close()
 	walker.dismount()
 	walker.hide()
-	if next == "walk":
+	if next == "walk" and district_landing.is_finite():
+		free_cursor = false
+		var floor_point = landing_point(district_landing)
+		if not floor_point.is_finite():
+			hud.panel("map")
+			return
+		var forward = Vector3(sin(camera.rotation.y), 0., cos(camera.rotation.y))
+		var target = Vector3(floor_point.x, city.height_at(floor_point.x, floor_point.y) + 1.6, floor_point.y)
+		walker.place(floor_point.x, floor_point.y, city, camera, target - forward * 10.)
+	elif next == "walk":
 		free_cursor = false
 		var p = stops[selected]
 		if selected == "kasthamandap" and city.rebuilt:
 			# View the new galleries clear of the street pole.
 			p = [-51, 5, 8]
-		city.districts.stream(Vector3(p[0], 0, p[1]))
+		city.stream(Vector3(p[0], 0, p[1]))
 		var target = city.location(selected) + Vector3.UP * p[2]
 		if selected == "dharahara" and city.rebuilt:
 			target.y = city.tower.y + 39.
@@ -412,6 +425,7 @@ func switch_mode(next):
 		tour_time = 0.
 		tour_start = camera.position
 		tour_focus = camera.position - camera.basis.z * radius
+	district_landing = Vector2.INF
 	mode = next
 	if mode == "orbit":
 		update_orbit()
@@ -434,25 +448,53 @@ func update_orbit():
 		var t = smoothstep(0., 2.8, tour_time)
 		pos = tour_start.lerp(pos, t) + Vector3.UP * sin(PI * t) * minf(130., tour_start.distance_to(pos) * .45)
 		focus = tour_focus.lerp(focus, t)
+	pos.y = maxf(pos.y, city.height_at(pos.x, pos.z) + 1.)
 	camera.position = pos
 	camera.look_at(focus)
-	city.districts.stream(pos)
+	city.stream(pos)
 
 
 func visit(key, info = false):
+	district_landing = Vector2.INF
 	selected = key
 	switch_mode("orbit" if key in city.landmarks else "walk")
 	if info:
 		hud.panel("info")
 
 
-func fly_to(point: Vector2):
-	if city.blocked(point):
+func landing_point(at: Vector2) -> Vector2:
+	# Look for level, exposed ground near the clicked coordinate, clear of walls and roofs.
+	var space = get_world_3d().direct_space_state
+	var capsule = PhysicsShapeQueryParameters3D.new()
+	capsule.shape = CapsuleShape3D.new()
+	capsule.shape.height = 1.8
+	capsule.shape.radius = .45
+	capsule.collision_mask = 1
+	for i in 160:
+		var p = at + Vector2.from_angle(i * 2.399963) * (i * .36)
+		if city.blocked(p):
+			continue
+		var base = Vector3(p.x, city.height_at(p.x, p.y), p.y)
+		var ray = PhysicsRayQueryParameters3D.create(base + Vector3.UP * 90., base - Vector3.UP, 1)
+		var hit = space.intersect_ray(ray)
+		if not hit or hit.normal.y < .78 or absf(hit.position.y - base.y) > .1:
+			continue
+		capsule.transform = Transform3D(Basis.IDENTITY, base + Vector3.UP * 1.1)
+		if space.intersect_shape(capsule, 1).is_empty():
+			return p
+	return Vector2.INF
+
+
+func fly_to(point: Vector2, district := false):
+	if not district and city.blocked(point):
 		return
 	switch_mode("fly")
+	if district:
+		district_landing = point
 	camera.position = Vector3(point.x, city.height_at(point.x, point.y) + 180., point.y + 105.)
+	camera.position.y = maxf(camera.position.y, city.height_at(point.x, point.y + 105.) + 50.)
 	camera.look_at(Vector3(point.x, city.height_at(point.x, point.y), point.y))
-	city.districts.stream(camera.position)
+	city.stream(camera.position)
 
 
 func step_site(amount):
@@ -687,11 +729,12 @@ func _physics_process(delta):
 	if mode == "fly":
 		var velocity = (camera.basis.x * move.x + camera.basis.z * move.z + Vector3.UP * move.y).normalized()
 		camera.position += velocity * delta * speed * (3. if boost else 1.)
+		if district_landing.is_finite() and velocity != Vector3.ZERO:
+			district_landing = Vector2(camera.position.x, camera.position.z)
 		camera.position.x = clampf(camera.position.x, city.extent.position.x, city.extent.end.x)
 		camera.position.z = clampf(camera.position.z, city.extent.position.y, city.extent.end.y)
-		camera.position.y = clampf(
-			camera.position.y, city.height_at(camera.position.x, camera.position.z) + 1., 650.
-		)
+		var level = city.height_at(camera.position.x, camera.position.z)
+		camera.position.y = clampf(camera.position.y, level + 1., maxf(650., level + 650.))
 	elif walker.bike.visible:
 		var vel = walker.bike.drive(move, boost, Input.is_key_pressed(KEY_SPACE), camera, city, delta)
 		walker.move(vel, camera, city, delta)
@@ -699,7 +742,7 @@ func _physics_process(delta):
 		move.y = 0.
 		var vel = move.rotated(Vector3.UP, camera.rotation.y).normalized() * (5. if boost else 2.)
 		walker.move(vel, camera, city, delta)
-	city.districts.stream(map_position())
+	city.stream(map_position())
 
 
 func capture():

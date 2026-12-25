@@ -138,10 +138,13 @@ def landscape(data, core, polygon, *, name="regional", frame=None):
     draw.polygon(outline, 0)
     for h in polygon.interiors:
         draw.polygon(pos(h.coords), 1)
-    plan.paste("#c6beac", mask=mask)
-    ink.line(outline, "#7e6449", 5, joint="curve")
-    plan.thumbnail((3456, 3456), Image.Resampling.LANCZOS)
-    plan.save(MAP / f"{name}_plan.png")
+    if name == "lalitpur":
+        cover.paste((0, 0, 0, 0), mask=mask)
+    else:
+        plan.paste("#c6beac", mask=mask)
+        ink.line(outline, "#7e6449", 5, joint="curve")
+        plan.thumbnail((3456, 3456), Image.Resampling.LANCZOS)
+        plan.save(MAP / f"{name}_plan.png")
     cover.save(MAP / f"{name}_cover.png")
     # One bit per texel keeps collisions off open water without a second full-sized texture in memory.
     blocked = cover.getchannel("B").point(lambda b: 255 if b >= 125 else 0, mode="1")
@@ -249,7 +252,7 @@ def mesh(rows, grid, tanks):
     return b"".join(a.astype("<f4").tobytes() for a in [xyz, normal, tint, uv, style])
 
 
-def blocks(data, grid):
+def blocks(data, grid, *, prefix=""):
     groups = defaultdict(list)
     for row in data["buildings"]:
         x, n = row["outer"][0]
@@ -257,7 +260,7 @@ def blocks(data, grid):
     arrays = [np.asarray(grid[key]) for key in ("east", "south", "y")]
     tiles = []
     tanks = []
-    with (MAP / "blocks.bin").open("wb") as stream:
+    with (MAP / f"{prefix}blocks.bin").open("wb") as stream:
         for key, rows in sorted(groups.items()):
             raw = mesh(rows, arrays, tanks)
             blob = zlib.compress(raw, 4)
@@ -267,5 +270,5 @@ def blocks(data, grid):
             )
             stream.write(blob)
     assert sum(tile[-1] for tile in tiles) == len(data["buildings"])
-    np.asarray(tanks, dtype="<f4").tofile(MAP / "tanks.bin")
+    np.asarray(tanks, dtype="<f4").tofile(MAP / f"{prefix}tanks.bin")
     return tiles

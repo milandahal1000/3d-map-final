@@ -4,6 +4,12 @@ extends RefCounted
 enum { BARK, SPRAY, CROWN }
 const LOD_END = [118., 315., 1050.]
 var mesh := SurfaceTool.new()
+var material := ShaderMaterial.new()
+var levels := []
+var mask: PackedByteArray
+var stride: int
+var active := {}
+var last := Vector2i.MAX
 
 
 func point(p, normal, uv, kind, exposure):
@@ -96,10 +102,12 @@ func build_tree(lod: int):
 
 
 func plant(city, points: Array):
-	var material = ShaderMaterial.new()
 	material.shader = preload("res://foliage.gdshader")
 	material.set_shader_parameter("foliage", preload("res://map/foliage.png"))
-	var levels = [build_tree(0), build_tree(1), build_tree(2)]
+	levels = [build_tree(0), build_tree(1), build_tree(2)]
+	stride = ceili(city.lalitpur.bounds.size.x / 64.)
+	mask = FileAccess.get_file_as_bytes("res://map/lalitpur_trees.bin").decompress(
+		stride * ceili(city.lalitpur.bounds.size.y / 8.), FileAccess.COMPRESSION_DEFLATE)
 	var groups = {}
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 2071
@@ -108,26 +116,76 @@ func plant(city, points: Array):
 		if not tile in groups:
 			groups[tile] = []
 		var origin = Vector3(p[0], city.height_at(p[0], -p[1]), -p[1])
-		var detail = Color(rng.randf(), rng.randf(), rng.randf(), rng.randf())
-		var width = rng.randf_range(.66, 1.02) if detail.g < .82 else .49
-		if detail.g < .09:
-			width = 1.1
-		var rotation = Basis(Vector3.UP, rng.randf() * TAU)
-		var basis = rotation.scaled_local(Vector3(width, 1., width * rng.randf_range(.81, 1.16)) * p[2])
-		groups[tile].append([Transform3D(basis, origin), detail])
+		groups[tile].append(tree(origin, p[2], rng))
 	for group in groups.values():
-		for lod in levels.size():
-			var node = MultiMeshInstance3D.new()
-			var mm = MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.use_custom_data = true
-			mm.mesh = levels[lod]
-			mm.instance_count = group.size()
-			for i in group.size():
-				mm.set_instance_transform(i, group[i][0])
-				mm.set_instance_custom_data(i, group[i][1])
-			node.multimesh = mm
-			node.material_override = material
-			node.visibility_range_begin = LOD_END[lod - 1] if lod else 0.
-			node.visibility_range_end = LOD_END[lod]
-			city.add_child(node)
+		add_group(city, group)
+
+
+func tree(origin: Vector3, height: float, rng: RandomNumberGenerator):
+	var detail = Color(rng.randf(), rng.randf(), rng.randf(), rng.randf())
+	var width = rng.randf_range(.66, 1.02) if detail.g < .82 else .49
+	if detail.g < .09:
+		width = 1.1
+	var rotation = Basis(Vector3.UP, rng.randf() * TAU)
+	var basis = rotation.scaled_local(Vector3(width, 1., width * rng.randf_range(.81, 1.16)) * height)
+	return [Transform3D(basis, origin), detail]
+
+
+func add_group(parent, group: Array, far := 1050.):
+	for lod in levels.size():
+		var node = MultiMeshInstance3D.new()
+		var mm = MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = levels[lod]
+		mm.instance_count = group.size()
+		for i in group.size():
+			mm.set_instance_transform(i, group[i][0])
+			mm.set_instance_custom_data(i, group[i][1])
+		node.multimesh = mm
+		node.material_override = material
+		node.visibility_range_begin = LOD_END[lod - 1] if lod else 0.
+		node.visibility_range_end = minf(far, LOD_END[lod])
+		parent.add_child(node)
+
+
+func stream(city, here: Vector2):
+	var origin = city.lalitpur.bounds.position
+	var tile := Vector2i(((here - origin) / 128.).floor())
+	if last == tile:
+		return
+	last = tile
+	var area := Rect2i(tile - Vector2i(6, 6), Vector2i(13, 13))
+	for key in active.keys():
+		if not area.has_point(key):
+			if active[key]:
+				active[key].queue_free()
+			active.erase(key)
+	for z in range(maxi(0, area.position.y), area.end.y):
+		for x in range(maxi(0, area.position.x), area.end.x):
+			var key = Vector2i(x, z)
+			if not active.has(key):
+				active[key] = grove(city, key, origin)
+
+
+func grove(city, tile: Vector2i, origin: Vector2):
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(tile)
+	var group := []
+	for row in range(tile.y * 16, tile.y * 16 + 16):
+		for column in range(tile.x * 2, mini(stride, tile.x * 2 + 2)):
+			var index := row * stride + column
+			if index >= mask.size() or not mask[index]:
+				continue
+			for bit in 8:
+				if mask[index] & (128 >> bit):
+					var x = origin.x + (column * 8 + bit) * 8 + rng.randf_range(1., 7.)
+					var z = origin.y + row * 8 + rng.randf_range(1., 7.)
+					var p = Vector3(x, city.terrain_height(x, z), z)
+					group.append(tree(p, rng.randf_range(6., 14.), rng))
+	if group.is_empty():
+		return null
+	var parent = Node3D.new()
+	city.add_child(parent)
+	add_group(parent, group, 640.)
+	return parent

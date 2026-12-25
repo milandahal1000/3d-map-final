@@ -830,19 +830,76 @@ func check_streets(game):
 	await check_motorbike(game)
 
 
+func check_lalitpur(game):
+	var city = game.city
+	check(city.count == 85917 and city.lalitpur.building_count == 13766, "district footprints counted once")
+	check(game.stops.size() == 54 and game.lalitpur_walks.size() == 12, "district walk list")
+	game.hud.panel("map")
+	click(Vector2(game.hud.size.x * .5 + 360, 91 + 454))
+	check(game.hud.sheet_id == "lalitpur" and game.hud.placed.size() == 13, "district map with Patan")
+	var fields = game.hud.find_children("*", "LineEdit", true, false)
+	check(fields.size() == 1, "place finder")
+	if fields:
+		fields[0].text_changed.emit("Gimdi")
+		fields[0].text_submitted.emit("Gimdi")
+		check(game.mode == "fly" and game.camera.position.z > 31000., "fly to the southern hills")
+		await physics_frame
+		game.switch_mode("walk")
+		for tick in 6:
+			await physics_frame
+		check(game.mode == "walk" and game.walker.position.z > 31000. and game.walker.grounded,
+			"walk near Gimdi without a mapped road")
+		game.hud.panel("map")
+		check(game.hud.sheet_id == "lalitpur", "reopen the district from the south")
+		click(game.hud.placed.dalchoki.get_global_rect().get_center())
+		check(game.selected == "dalchoki" and game.mode == "walk", "click a district walk")
+	game.hud.close()
+	for id in game.lalitpur_walks:
+		game.visit(id)
+		for tick in 6:
+			await physics_frame
+		var p = game.walker.position
+		check(game.walker.grounded, id + " floor contact")
+		check(game.walker.arm > 3., id + " follow view")
+		check(absf(p.y - city.height_at(p.x, p.z)) < .2, id + " terrain height")
+		check(not city.blocked(Vector2(p.x, p.z)), id + " walkable spawn")
+		check(city.crowd.walkers.any(func(w): return w.active), id + " footpath")
+		check(city.ground.get_shader_parameter("street_frame").z > 0., id + " street detail")
+		if id == "dalchoki":
+			game.switch_mode("fly")
+			await physics_frame
+			check(game.camera.position.y > 650., "fly above the ridge")
+		if id == "khokana":
+			check(city.lalitpur.active.size() > 0, "load nearby buildings")
+	var distant = city.lalitpur.active.keys()
+	game.visit("kasthamandap")
+	await physics_frame
+	check(not distant.any(func(id): return city.lalitpur.active.has(id)), "unload distant buildings")
+	check(not city.blocked(Vector2(-51, -12)), "old city still accessible")
+
+
 func run():
 	var game = load("res://main.tscn").instantiate()
 	root.add_child(game)
 	await physics_frame
 	await physics_frame
+	if "--lalitpur" in OS.get_cmdline_user_args():
+		await check_lalitpur(game)
+		if "--streets" in OS.get_cmdline_user_args():
+			await check_streets(game)
+		else:
+			check_bridges(game.city)
+		print("District checks complete. Failures = ", failures)
+		quit(failures)
+		return
 	if "--streets" in OS.get_cmdline_user_args():
 		await check_streets(game)
 		print("Street checks complete. Failures = ", failures)
 		quit(failures)
 		return
-	check(game.city.count == 72151 and game.city.models.size() == 18, "city loads")
+	check(game.city.count == 85917 and game.city.models.size() == 18, "city loads")
 	check(game.city.blocked(Vector2(870, -420)) and not game.city.blocked(Vector2(830, -428.55)), "pond and bridge")
-	check(game.sites.size() == 42 and game.stops.size() == 42, "all destinations")
+	check(game.sites.size() == 54 and game.stops.size() == 54, "all destinations")
 	check(game.city.blocked(Vector2(220, -685)), "Ikha Pokhari blocks walking")
 	check(game.city.blocked(Vector2(1854, -735)) and game.city.blocked(Vector2(1767, -1038)), "district ponds")
 	check(game.city.blocked(Vector2(-2500, -4200)), "outside city and Ring Road")

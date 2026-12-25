@@ -1,4 +1,4 @@
-"""Bake directed, left-hand traffic lanes from the two April 2015 street layers."""
+"""Bake directed, left-hand traffic lanes from the April 2015 street layers."""
 
 import json
 from collections import defaultdict, deque
@@ -121,7 +121,7 @@ def network(roads, buildings):
 
 def bake():
     roads, buildings = [], []
-    for name in ("extension", "bhaktapur", "osm"):
+    for name in ("extension", "bhaktapur", "lalitpur", "osm"):
         layer = json.loads((ROOT / f"data/processed/{name}.json").read_text())
         buildings.extend(layer["buildings"])
         if name != "osm":  # The district streets already include the detailed core.
@@ -129,10 +129,10 @@ def bake():
     rows = network(roads, buildings)
     length = np.linalg.norm(rows[rows[:, 3].astype(int), :2] - rows[:, :2], axis=1)
     assert np.isfinite(rows).all() and length.min() > 0
-    for east in (False, True):
-        region = (rows[:, 0] > 10000) == east
+    east = (rows[:, 0] > 10000) & (rows[:, 1] < 5000)
+    for label, region in (("Bhaktapur", east), ("Kathmandu and Lalitpur", ~east)):
         print(
-            "Bhaktapur" if east else "Kathmandu",
+            label,
             len(rows[region]),
             "points",
             round(length[region].sum() / 1000, 2),

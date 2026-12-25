@@ -1,4 +1,4 @@
-"""Check NPC route continuity, clearance and proximity to the 42 walk starts."""
+"""Check NPC route continuity, clearance and proximity to all walk starts."""
 
 import ast
 import json
@@ -31,17 +31,17 @@ class FootpathsTest(unittest.TestCase):
     def test_coverage(self):
         source = (MAP.parent / "main.gd").read_text().split("const SPAWNS = ", 1)[1]
         stops = ast.literal_eval(source[:source.index("}") + 1])
-        for name in ("districts", "bhaktapur_walks"):
+        for name in ("districts", "bhaktapur_walks", "lalitpur_walks"):
             stops.update({s["id"]: s["spawn"] for s in json.loads((MAP / f"{name}.json").read_text())})
         stops.update({k: v["spawn"] for k, v in self.city["valley"].items()})
-        self.assertEqual(len(stops), 42)
+        self.assertEqual(len(stops), 54)
         paths = STRtree(self.paths)
         for name, (x, z, _) in stops.items():
             self.assertTrue(paths.query(Point(x, z), predicate="dwithin", distance=45).size, name)
 
     def test_clearance(self):
         obstacles = []
-        for name in ("osm", "extension", "bhaktapur"):
+        for name in ("osm", "extension", "bhaktapur", "lalitpur"):
             layer = json.loads((ROOT / f"data/processed/{name}.json").read_text())
             obstacles.extend(Polygon(b["outer"], b["holes"]) for b in layer["buildings"])
             obstacles.extend(

@@ -112,14 +112,18 @@ func release_jump():
 	jump_held = false
 
 
-func supported() -> bool:
+func supported(city) -> bool:
 	if not is_on_floor():
 		return false
 	feet.force_shapecast_update()
 	for i in feet.get_collision_count():
 		if feet.get_collision_normal(i).y >= cos(floor_max_angle):
 			return true
-	return false
+	# Far from the origin a short shape sweep can miss the sloping triangle under
+	# the capsule. Confirm its bottom sphere against the same plane as the floor hit.
+	var normal = get_floor_normal()
+	var gap = position.y + .33 - city.height_at(position.x, position.z)
+	return normal.y >= cos(floor_max_angle) and absf(gap * normal.y - .32) < .025
 
 
 func follow(camera, delta := 0.):
@@ -180,7 +184,7 @@ func move(direction, camera, city, delta):
 			velocity.x = 0.
 			velocity.z = 0.
 	var was_grounded = grounded
-	grounded = supported()
+	grounded = supported(city)
 	if grounded:
 		floor_y = position.y
 		can_cut = false

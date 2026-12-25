@@ -1,5 +1,18 @@
 # Desktop verification
 
+## Lalitpur District
+
+Godot 4.8 loaded 85,917 building footprints and 18 landmarks. The district and street checks passed together. They opened the district map, searched for Gimdi, landed there, visited all 12 new walks and returned to the old city. They checked floor contact, camera clearance, pedestrian activity, detailed road tiles, unloading of distant buildings and flight above 650 m relative to the old city origin. The street checks covered all 175 additional bridge decks, traffic signals and motorbike controls.
+
+Run these commands from the project root after import.
+
+```sh
+godot --headless --fixed-fps 60 --path godot --script ../tests/scene.gd -- --lalitpur --streets
+.venv/bin/python -m unittest tests.test_lalitpur tests.test_footpaths tests.test_bridges tests.test_markings tests.test_traffic
+```
+
+The 15 offline Python checks passed. The district checks compare the original city heights to the expanded grid, check the boundary, street joins and building IDs, and sample the walking, road and tree masks at each new start. The combined map contains 25,264 paths for pedestrians and 149,290 directed lane segments. Counts in earlier verification reports below describe those builds.
+
 ## Arched bridges, tyre sounds and traffic lights
 
 The Godot 4.8 street checks loaded the full city. They tested both ends and the midpoint of all 142 additional decks, checked the walking collision height, and sampled 21 points along each route. All four vehicle types stopped before a red light and moved on green with a motorcycle queued behind them. The rider braking check covered red and green. The audio test covered the engine and tyre loops, including rain, idling, mute and photo mode.
