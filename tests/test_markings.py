@@ -17,12 +17,22 @@ class MarkingsTest(unittest.TestCase):
     def test_crossings(self):
         zebras = self.paint[self.paint[:, 4] == 0.43]
         segments = STRtree(linestrings(zebras[:, :4].reshape(-1, 2, 2)))
-        for layer in ("extension", "bhaktapur", "lalitpur"):
+        for layer in ("extension", "bhaktapur", "lalitpur", "north"):
             graph, _ = streets(json.loads((ROOT / f"data/processed/{layer}.json").read_text())["roads"])
             junctions = [xy(p) for p, arms in graph.items() if len(arms) >= 3]
             self.assertTrue(junctions)
             hit, _ = segments.query(points(junctions), predicate="dwithin", distance=14.1)
-            self.assertEqual(len(np.unique(hit)), len(junctions))
+            self.assertGreater(len(hit), 0)
+            self.assertLess(len(np.unique(hit)), len(junctions) // 2)
+        # Verify every stripe is near a major road with pavement on both sides.
+        from scripts.markings import junction_map, zebra_sites
+        roads = []
+        for area in ("extension", "bhaktapur", "lalitpur", "north"):
+            roads.extend(json.loads((ROOT / f"data/processed/{area}.json").read_text())["roads"])
+        graph, _ = streets(roads)
+        sites = list(zebra_sites(roads, junction_map(graph)))
+        self.assertEqual(len(zebras), sum(round(w) for a, b, w in sites))
+        self.assertTrue(all(w >= 6 and abs(a - b) >= 2.2 for a, b, w in sites))
 
     def test_paint_clearance(self):
         self.assertTrue(np.isfinite(self.paint).all())

@@ -1,4 +1,4 @@
-"""Bake road paint and signal approaches for the two playable street networks."""
+"""Bake road paint and signal approaches for the Kathmandu Valley."""
 
 import json
 from collections import defaultdict
@@ -24,7 +24,7 @@ def streets(roads):
     travel = set()
     for road in roads:
         tags = road["tags"]
-        # Public driveways, shared streets and unnamed roads also need crossings, even without through traffic.
+        # Include public side roads when reserving space for turns and stop bars.
         if tags["highway"] in ("road", "service", "living_street"):
             road = dict(road, tags=dict(tags, highway="unclassified"))
         for a, b, *_ in lanes([road]):
@@ -150,9 +150,36 @@ def link_lanes(signals, lanes):
             arm["lanes"].append([int(index), round(float(distance), 4)])
 
 
+def zebra_sites(roads, junctions):
+    """Select through streets where both ends of a crossing lead to pavement."""
+    eligible = set()
+    for road in roads:
+        tags = road["tags"]
+        if (tags["highway"] in {"primary", "secondary", "tertiary", "trunk"}
+                and road["width_m"] >= 6 and tags.get("bridge", "no") == "no"
+                and tags.get("junction") != "roundabout"):
+            eligible.update(frozenset((a, b)) for a, b, *_ in lanes([road]))
+    paths = np.fromfile(MAP / "footpaths.bin", "<f4").reshape(-1, 4)
+    sidewalks = STRtree(linestrings(paths[:, :2], indices=np.cumsum(paths[:, 2] == 0) - 1))
+    accepted = []
+    for p, arms in junctions.items():
+        for n, (a, b, width) in arms.items():
+            if frozenset((p, n)) not in eligible or abs(b - a) < 2.2:
+                continue
+            midpoint = (a + b) / 2
+            edge = 1j * (b - a) / abs(b - a) * (width / 2 + 1)
+            if not all(sidewalks.query(points(xy(end)), predicate="dwithin", distance=3).size
+                       for end in (midpoint + edge, midpoint - edge)):
+                continue
+            if any(abs(midpoint - other) < 12 for other in accepted):
+                continue
+            accepted.append(midpoint)
+            yield a, b, width
+
+
 def bake():
     roads, walls = [], []
-    for layer in ("extension", "bhaktapur", "lalitpur", "osm"):
+    for layer in ("extension", "bhaktapur", "lalitpur", "north", "osm"):
         data = json.loads((ROOT / f"data/processed/{layer}.json").read_text())
         walls.extend(Polygon(b["outer"], b["holes"]) for b in data["buildings"])
         if layer != "osm":
@@ -160,15 +187,14 @@ def bake():
     graph, travel = streets(roads)
     junctions = junction_map(graph)
     paint = []
-    for arms in junctions.values():
-        for a, b, width in arms.values():
-            # Zebra blocks run parallel to travel, evenly spaced across the carriageway.
-            count = round(width)
-            step = 0.8j * (b - a) / abs(b - a) * width / count
-            for i in range(count):
-                offset = (i - (count - 1) / 2) * step
-                paint.append((*xy(a + offset), *xy(b + offset), 0.43))
-    assert all(junctions.values())
+    sites = list(zebra_sites(roads, junctions))
+    for a, b, width in sites:
+        # Zebra blocks run parallel to travel, evenly spaced across the carriageway.
+        count = round(width)
+        step = 0.8j * (b - a) / abs(b - a) * width / count
+        for i in range(count):
+            offset = (i - (count - 1) / 2) * step
+            paint.append((*xy(a + offset), *xy(b + offset), 0.43))
     signals = []
     for junction, bars in controls(graph, travel, junctions, STRtree(walls)):
         signals.append(junction)
@@ -199,7 +225,7 @@ def bake():
     output = np.vstack((np.asarray(paint, dtype="<f4"), dashed))
     output.tofile(MAP / "markings.bin")
     (MAP / "junctions.json").write_text(json.dumps(signals, separators=(",", ":")) + "\n")
-    print(len(junctions), "intersections,", sum(map(len, junctions.values())), "zebras,", len(signals),
+    print(len(junctions), "intersections,", len(sites), "zebras,", len(signals),
           "signal groups,", len(dashed), "dashes,", len(output), "stripes")
 
 
