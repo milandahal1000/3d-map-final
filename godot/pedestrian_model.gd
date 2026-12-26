@@ -5,12 +5,24 @@ const SEGMENT := 42.
 const SKIN := [Color("ae6846"), Color("c4835c"), Color("975537"), Color("d9996a")]
 const CLOTH := [Color("508697"), Color("90223f"), Color("ac5025"), Color("205457")]
 const TROUSERS := [Color("826347"), Color("b88a58"), Color("30384a"), Color("394558")]
+# Columns follow the four garment cuts. Each row is a separate dye lot.
+const PALETTES := [
+	CLOTH,
+	[Color("e5d6b2"), Color("ce5c40"), Color("263447"), Color("aa3a52")],
+	[Color("456aa1"), Color("1c8879"), Color("b68e43"), Color("785592")],
+	[Color("a3ae95"), Color("b42b6c"), Color("356644"), Color("ad612c")],
+	[Color("99443d"), Color("e7ac44"), Color("425176"), Color("454338")],
+	[Color("629577"), Color("484283"), Color("a92926"), Color("3276a0")],
+	[Color("745342"), Color("3b91a4"), Color("69516b"), Color("c29660")],
+	[Color("afbace"), Color("d97b91"), Color("327581"), Color("89764c")],
+]
 const INK := Color("202835")
 const CREAM := Color("f3e2be")
 const GOLD := Color("e5a347")
 const LEATHER := Color("573226")
 enum { SHIRT, KURTA, JACKET, SWEATER }
 
+var palette := 0
 var hips: int
 var chest: int
 var head: int
@@ -140,8 +152,10 @@ func face_patch(color: Color, side: int, points: Array):
 
 func portrait(skin: Color, style: int):
 	var hair = [Color("211c21"), Color("21181a"), Color("18171c"), Color("382523")][style]
+	if palette in [3, 7] and style != 1:
+		hair = Color("77706a") if palette == 3 else Color("433d39")
 	var lips = skin.lerp(Color("842f2b"), .60 if style == 1 else .38)
-	var jaw = 5.9 if style == 1 else 6.6
+	var jaw = (5.9 if style == 1 else 6.6) + (palette % 3 - 1) * .43
 	shape(skin, [
 		[1, .1, .1, -6], [1.4, 2.8, 3.6, -5.2], [2.9, 4.9, 6.8, -2.35],
 		[4.8, jaw, 8.15, -1.3], [7.1, 7, 9.2, -.17], [9.9, 7.75, 9.8, .23],
@@ -236,12 +250,16 @@ func helmet(on: bool):
 
 func set_appearance(seed_id: int):
 	var style = posmod(seed_id, 4)
+	palette = posmod(floori(seed_id / 4.), PALETTES.size())
 	var skin = SKIN[posmod(seed_id + floori(seed_id / 4.), SKIN.size())]
 	begin()
 	attach(chest)
 	shape(skin, [[46, 7, 7], [54, 5.8, 6, -.5], [64, 5.4, 6, -1.6]])
 	attach(head)
-	portrait(skin, posmod(seed_id + floori(seed_id / 16.), 4))
+	var hair = posmod(seed_id + floori(seed_id / 8.), 4)
+	portrait(skin, hair)
+	if palette:
+		headwear(style, hair)
 	for i in 2:
 		attach(arms[i][1])
 		var side = 1 - 2 * i
@@ -260,8 +278,8 @@ func set_appearance(seed_id: int):
 func dress(style: int):
 	begin()
 	attach(hips)
-	var pants = TROUSERS[style]
-	shape(CLOTH[KURTA] if style == KURTA else pants, [[-10, .2, .2], [-7, 15, 10], [-1, 17.5, 12], [8, 16, 11], [9, .2, .2]], 0., .76)
+	var pants = TROUSERS[(style + palette) % TROUSERS.size()]
+	shape(PALETTES[palette][KURTA] if style == KURTA else pants, [[-10, .2, .2], [-7, 15, 10], [-1, 17.5, 12], [8, 16, 11], [9, .2, .2]], 0., .76)
 	for leg in legs:
 		attach(leg[0], leg[1])
 		var leg_rows = [
@@ -291,11 +309,13 @@ func dress(style: int):
 	finish("Shoes")
 	begin()
 	tailor(style)
+	if palette:
+		accessories(style)
 	finish("Top")
 
 
 func tailor(style: int):
-	var color = CLOTH[style]
+	var color = PALETTES[palette][style]
 	var trim = [color.lightened(.23), GOLD, INK, color.darkened(.32)][style]
 	var hem = [7., -6., -2., -4.][style]
 	attach(chest)
@@ -381,7 +401,8 @@ func shawl():
 	hinge = -2.
 	# Continuous folded cloth from the front hem, over the shoulder and down the back.
 	var previous = []
-	var dyes = [INK, GOLD, Color("245465"), Color("153946"), Color("245465"), GOLD, INK]
+	var dye = PALETTES[palette][SWEATER]
+	var dyes = [INK, GOLD, dye, dye.darkened(.27), dye, GOLD, INK]
 	for p in [[-8, -19, -17], [-9, 4, -16], [-10, 20, -13], [-11, 36, -14],
 			[-12, 47, -11], [-12, 53, -6], [-12, 54, 1], [-12, 52, 7], [-11, 46, 11],
 			[-10, 32, 13], [-8, 18, 13], [-7, 0, 15], [-6, -23, 16]]:
@@ -394,3 +415,65 @@ func shawl():
 				triangle(dyes[j], previous[j], previous[j+1], row[j])
 				triangle(dyes[j], previous[j+1], row[j+1], row[j])
 		previous = row
+
+
+func headwear(style: int, hair: int):
+	attach(head)
+	var choice = (palette + style * 2) % 6
+	if choice == 0:
+		# Two-tone patterned topi with a folded crown.
+		shape(INK, [[15, 9, 11], [17, 9.8, 12], [26, 8.4, 10], [28, 1, 9]], 0., .76)
+		for i in 16:
+			var a = i * TAU / 16.
+			var p = Vector3(9.7 * sin(a), 21, 11.9 * cos(a))
+			var edge = Vector3(1.9 * cos(a), 0, -2.3 * sin(a))
+			var dye = CREAM if i % 2 else Color("c15642")
+			triangle(dye, p - edge, p + Vector3.UP * 4, p + edge)
+			triangle(dye, p - edge, p + edge, p - Vector3.UP * 4)
+	elif choice == 1:
+		shape(TROUSERS[style], [[15, 9.6, 11.6], [21, 9.3, 11.3], [25, 6, 8], [26, 0, 0]])
+		oval(TROUSERS[style], 0, 15.4, -11., 9.4, .68, 7.)
+	elif choice == 2 or hair == 1:
+		oval(Color("241b1b"), 0., 14., 10., 5., 5., 5.)
+		for i in 4:
+			oval(Color("2c2020"), .75 * (i % 2), 8 - 5 * i, 12., 3.1 - .27 * i, 4., 3.)
+		oval(GOLD, 0, -9, 12, 2.2, .9, 2.2)
+	if choice in [3, 5]:
+		band(INK, Vector3(-1.5, 11.8, -11), Vector3(1.5, 11.8, -11), .42, .42)
+		for side in [-1, 1]:
+			var center = Vector3(side * 3.55, 11.6, -10.8)
+			for i in 10:
+				var a = i * TAU / 10.
+				var b = (i + 1) * TAU / 10.
+				band(INK, center + Vector3(2.7 * cos(a), 2.15 * sin(a), 0.),
+					center + Vector3(2.7 * cos(b), 2.15 * sin(b), 0.), .42, .42)
+			band(INK, Vector3(side * 6., 12, -10.8), Vector3(side * 8.5, 12, .4), .6, .5)
+
+
+func accessories(style: int):
+	attach(chest)
+	var accent = PALETTES[palette][(style + 1) % 4]
+	match (palette * 3 + style) % 5:
+		0:
+			# Day pack, exterior pocket and shoulder straps.
+			shape(INK, [[6, 11, 3, 17], [10, 15, 8, 18], [39, 15, 9, 18], [48, 8, 5, 16]], 0., .6)
+			shape(accent, [[10, 12, 4, 26], [27, 12, 5, 26], [29, 11, 3, 26]], 0., .5)
+			for side in [-1, 1]:
+				var x = side * 12.
+				band(INK, Vector3(x, 51, -9), Vector3(x, 51, 15), 4., 4.)
+				band(INK, Vector3(x, 51, -9), Vector3(x, 18, -12), 4., 3.)
+		1:
+			for z in [-14., 14.]:
+				band(LEATHER, Vector3(-13, 50, z * .7), Vector3(17, 5, z), 3.1, 3.)
+			shape(LEATHER, [[-5, 7, 5, -9], [14, 8, 6, -9], [16, 7, 4, -9]], 17., .53)
+			oval(GOLD, 17., 9., -15., 1.4, 1.4, .6)
+		2:
+			shape(accent, [[46, 13, 12], [50, 15, 13], [56, 10, 10], [57, 6, 7]])
+			band(accent, Vector3(4, 52, -12), Vector3(9, 18, -15), 9., 3.)
+		3:
+			shape(accent, [[5, 18.5, 14], [17, 18, 13], [36, 20.5, 15, -1],
+				[46, 20.6, 13], [52, 13, 8]], 0., .78)
+			for side in [-1, 1]:
+				band(INK, Vector3(side * 11, 50, -8), Vector3(0, 32, -16), 2., 2.)
+			for i in 4:
+				oval(GOLD, 0., 10. + i * 6., -14. + minf(0., 1. - i), .8, .8, .65)

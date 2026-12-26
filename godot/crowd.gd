@@ -48,13 +48,17 @@ func _ready():
 				starts[tile] = []
 			starts[tile].append(Vector4(point.x, point.y, i, next))
 			next += 18.
-	for i in LIMIT:
+	# Keep spare identities offstage, so respawning a neighbour does not
+	# repeat the same person or regenerate skinned meshes during movement.
+	for i in preload("res://pedestrian_model.gd").PALETTES.size() * 4:
 		var person = Walker.new()
 		person.actor = PERSON.new()
-		person.actor.appearance = i * 5
+		person.actor.appearance = i
 		person.actor.phase = rng.randf()
 		person.actor.breath = rng.randf() * TAU
-		person.actor.scale *= rng.randf_range(.91, 1.06)
+		var height = rng.randf_range(.9, 1.07)
+		var build = rng.randf_range(.87, 1.13)
+		person.actor.scale = Vector3(build, height, build)
 		person.actor.hide()
 		add_child(person.actor)
 		walkers.append(person)
@@ -139,7 +143,7 @@ func populate(here: Vector2):
 			person.actor.hide()
 			empty.append(person)
 	last = here
-	if empty.is_empty():
+	if occupied.size() >= LIMIT or empty.is_empty():
 		return
 	for x in range(-1, 2):
 		for z in range(-1, 2):
@@ -154,7 +158,7 @@ func populate(here: Vector2):
 		if occupied.any(func(p): return point.distance_squared_to(p) < 16.):
 			continue
 		occupied.append(point)
-		var person = empty.pop_front()
+		var person = empty.pop_at(rng.randi_range(0, empty.size() - 1))
 		if person.fall or person.returning:
 			person.actor.reset()
 			person.fall = null

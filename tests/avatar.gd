@@ -64,6 +64,15 @@ func run():
 	check(hash(rig.get_node("Top").mesh.surface_get_arrays(0)) == outfits[0], "Swapped to first outfit")
 	rig.set_appearance(0)
 	check(hash(rig.get_node("Body").mesh.surface_get_arrays(0)) == portraits[0], "Repeatable seed")
+	var looks = {}
+	for id in 4 * rig.PALETTES.size():
+		rig.set_appearance(id)
+		var outfit = hash(rig.get_node("Top").mesh.surface_get_arrays(0))
+		check(not looks.has(outfit), "Every active clothing combination is unique")
+		looks[outfit] = true
+		check(rig.get_node("Body").mesh.get_aabb().size.is_finite(), "Headwear geometry")
+	print(looks.size(), " distinct crowd outfits")
+	rig.set_appearance(0)
 	check_motion(avatar)
 	check_rider(avatar)
 	print("Avatar test failures: ", failures)

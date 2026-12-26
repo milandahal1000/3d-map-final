@@ -75,7 +75,7 @@ Hitting a vehicle knocks you down. A moving driver stops for at least four secon
 
 ### Street traffic
 
-People follow footpaths and sidewalks. Paths stop at the edge of drivable roads, including side streets. Look for pedestrians near Taumadhi Square and on the Rani Pokhari bridge. The app loads nearby people and vehicles as you move through the map.
+The crowd rotates through 32 looks with different builds, hairstyles, hats, clothing and bags. People follow footpaths and sidewalks. Paths stop at the edge of drivable roads, including side streets. Look for pedestrians near Taumadhi Square and on the Rani Pokhari bridge. The app loads nearby people and vehicles as you move through the map.
 
 Choose **Kalimati** or **New Baneshwor**, or **Jagati** in Bhaktapur. Cars, taxis, microbuses and motorcycles keep left on two-way streets. Riders also use narrower roads. Step into a lane and approaching drivers slow down. Step clear and they move on.
 

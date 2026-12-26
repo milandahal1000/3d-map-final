@@ -63,7 +63,7 @@ func check_traffic(game):
 			var pose = traffic.road_pose(car)
 			var ground = traffic.road_height(car, car.point)
 			check(absf(pose.origin.y - ground) < .2 and pose.basis.y.y > .8, "vehicle follows road surface")
-		var pedestrian = game.city.crowd.walkers[0]
+		var pedestrian = game.city.crowd.walkers.filter(func(w): return w.active).front()
 		var foot = pedestrian.actor.position
 		# The nearest driver may be waiting at a light or held after an impact.
 		var starts = traffic.vehicles.map(func(car): return car.point)
@@ -261,7 +261,7 @@ func check_motorbike(game):
 	key(KEY_V, true)
 	key(KEY_V, false)
 	check(bike.visible, "mount in Bhaktapur")
-	var walker = game.city.crowd.walkers[0]
+	var walker = game.city.crowd.walkers.filter(func(w): return w.active).front()
 	check(not bike.fits(game.city, walker.actor.position, 0.), "leave room for a pedestrian")
 	var car = game.city.traffic.vehicles[0]
 	var road = game.city.traffic.road_height(car, car.point)
