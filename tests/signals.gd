@@ -2,7 +2,8 @@ extends SceneTree
 
 # Verify the visible lamps as well as the CPU stop logic on a real Jagati approach.
 class Street extends Node3D:
-	func height_at(_x, _z):
+	func height_at(_x, _z, lower := false):
+		assert(lower, "Signal poles should stand on the street under an overpass")
 		return 0.
 
 
