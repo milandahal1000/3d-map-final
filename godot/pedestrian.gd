@@ -6,7 +6,7 @@ const TAKEOFF_TIME := .10
 const MIN_FALL_TIME := .13
 const LAND_TIME := .20
 
-enum State { IDLE, WALK, RUN, JUMP_START, AIRBORNE, FALL, LAND, RIDE }
+enum State { IDLE, WALK, RUN, JUMP_START, AIRBORNE, FALL, LAND, RIDE, KNOCKED_DOWN }
 
 var state := State.IDLE
 var state_time := 0.
@@ -38,6 +38,7 @@ func rotate_joint(index: int, angles: Vector3):
 
 
 func reset():
+	rig.set_bone_pose_rotation(rig.hips, Quaternion.IDENTITY)
 	state = State.IDLE
 	state_time = 0.
 	phase = 0.
@@ -167,3 +168,26 @@ func reach(
 	rig.set_bone_pose_rotation(bones[1], first.inverse() * second)
 	if bones.size() == 3:
 		rig.set_bone_pose_rotation(bones[2], second.inverse())
+
+
+# Rotate around the hips as the feet come up. Keep the spine, hands and head
+# clear of the ground, then tuck one knee and sit up before standing.
+func fall_pose(time: float, rise_progress: float, lift: float):
+	state = State.KNOCKED_DOWN
+	var roll = smoothstep(0., .36, time) * (1. - smoothstep(.18, .98, rise_progress))
+	var brace = sin(PI * smoothstep(0., .62, time))
+	var sit = sin(PI * rise_progress)
+	var tilt = roll * 1.51
+	var height = 18. * roll + 92.3 * cos(tilt) - 15. * sit
+	rig.set_bone_pose_position(rig.hips, Vector3(0, height + lift * 100., 0))
+	rotate_joint(rig.hips, Vector3.RIGHT * tilt)
+	rotate_joint(rig.chest, Vector3(-.12 * roll - .76 * sit, .16 * sit, .08 * brace))
+	rotate_joint(rig.head, Vector3(-.18 * roll - .22 * brace + .31 * sit, .22 * roll, 0))
+	for i in 2:
+		var side = 2 * i - 1
+		var bend = (.27 + .18 * side) * roll + .53 * brace + (.7 + .24 * side) * sit
+		rotate_joint(rig.legs[i][0], Vector3(bend, 0., side * .14 * roll))
+		rotate_joint(rig.legs[i][1], Vector3.RIGHT * (-1.85 * bend))
+		rotate_joint(rig.legs[i][2], Vector3.RIGHT * (.82 * bend))
+		rotate_joint(rig.arms[i][0], Vector3(.93 * brace - .29 * sit, 0., side * (.12 + .66 * roll + .48 * brace)))
+		rotate_joint(rig.arms[i][1], Vector3.RIGHT * (.32 + .66 * brace + .48 * sit))

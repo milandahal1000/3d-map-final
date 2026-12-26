@@ -65,16 +65,17 @@ func check_traffic(game):
 			check(absf(pose.origin.y - ground) < .2 and pose.basis.y.y > .8, "vehicle follows road surface")
 		var pedestrian = game.city.crowd.walkers[0]
 		var foot = pedestrian.actor.position
-		var lead = traffic.vehicles[0]
-		var start = lead.point
+		# The nearest driver may be waiting at a light or held after an impact.
+		var starts = traffic.vehicles.map(func(car): return car.point)
 		game.photo.open()
 		await physics_frame
 		await physics_frame
-		check(lead.point == start and pedestrian.actor.position == foot, "photo holds street activity")
+		check(traffic.vehicles.map(func(car): return car.point) == starts
+				and pedestrian.actor.position == foot, "photo holds street activity")
 		game.hud.close()
 		await physics_frame
 		await physics_frame
-		check(lead.point != start, "returning to the street resumes traffic")
+		check(traffic.vehicles.map(func(car): return car.point) != starts, "returning to the street resumes traffic")
 		check(pedestrian.actor.position != foot, "pedestrian resumes walking")
 	check(fleet.size() == 4, "cars, taxis, microbuses and riders")
 

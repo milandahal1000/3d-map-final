@@ -590,6 +590,8 @@ func _unhandled_input(event):
 				hud.toggle_sound()
 			KEY_V:
 				if mode == "walk" and not hud.page:
+					if walker.fall:
+						return
 					if walker.toggle_bike(city, camera):
 						hud.refresh()
 					else:
@@ -738,6 +740,8 @@ func _physics_process(delta):
 	elif walker.bike.visible:
 		var vel = walker.bike.drive(move, boost, Input.is_key_pressed(KEY_SPACE), camera, city, delta)
 		walker.move(vel, camera, city, delta)
+		if walker.fall:
+			hud.refresh()
 	else:
 		move.y = 0.
 		var vel = move.rotated(Vector3.UP, camera.rotation.y).normalized() * (5. if boost else 2.)

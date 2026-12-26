@@ -11,6 +11,10 @@ const GROUND_ACCELERATION := 36.0
 const AIR_ACCELERATION := 15.0
 const FOLLOW_DISTANCE := 4.2
 
+var fall
+var fallen_bike: Node3D
+var impact_y: float
+var last_vehicle
 var feet := ShapeCast3D.new()
 var grounded := false
 var grace_ticks := 0
@@ -50,9 +54,23 @@ func _ready():
 	hide()
 
 
+func end_fall():
+	if fallen_bike:
+		fallen_bike.queue_free()
+		fallen_bike = null
+	avatar.rig.helmet(false)
+	avatar.reset()
+	velocity = Vector3.ZERO
+	fall = null
+
+
 func dismount():
+	if fall:
+		end_fall()
+	last_vehicle = null
 	if not bike.visible:
 		return
+	bike.parked_hit = Vector2.ZERO
 	bike.hide()
 	avatar.rig.helmet(false)
 	bike.speed = 0.
@@ -64,6 +82,8 @@ func dismount():
 
 
 func toggle_bike(city, camera) -> bool:
+	if fall:
+		return false
 	if bike.visible:
 		dismount()
 	elif grounded and bike.fits(city, position, camera.rotation.y):
@@ -102,7 +122,7 @@ func place(x, z, city, camera, target = null):
 
 
 func jump():
-	if bike.visible:
+	if bike.visible or fall:
 		return
 	buffered_ticks = roundi(JUMP_BUFFER_TIME * Engine.physics_ticks_per_second)
 	jump_held = true
@@ -128,6 +148,8 @@ func supported(city) -> bool:
 
 func follow(camera, delta := 0.):
 	var eye = position + Vector3.UP * (1.54 if bike.visible else 1.65)
+	if fall:
+		eye.y -= .97 * (1. - fall.rise) * smoothstep(0., .4, fall.time)
 	if first_person:
 		avatar.hide()
 		camera.position = eye
@@ -143,11 +165,79 @@ func follow(camera, delta := 0.):
 	camera.position = eye.lerp(pivot + camera.basis.z * arm, smoothstep(.4, 1.8, arm))
 
 
+func crash(car, motion: Vector2):
+	var relative = motion - car.forward * car.speed if car else motion
+	var away = Vector2(position.x, position.z) - car.point if car else -motion
+	var push = away.normalized()
+	if bike.visible:
+		# The dropped bike stays where it struck the vehicle.
+		impact_y = position.y
+		fallen_bike = bike.model.duplicate()
+		add_child(fallen_bike)
+		fallen_bike.top_level = true
+		fallen_bike.global_transform = Transform3D(Basis(Vector3.UP, avatar.rotation.y), position)
+		bike.hide()
+		bike.speed = 0.
+		bike.steer = 0.
+		avatar.rotation = Vector3.UP * avatar.rotation.y
+		push = (push + push.orthogonal() * .65).normalized()
+	if not push:
+		push = -relative.normalized()
+	if car:
+		car.hit()
+	bike.parked_hit = Vector2.ZERO
+	last_vehicle = car
+	fall = preload("res://impact.gd").new(push, minf(relative.length(), 9.))
+	velocity = Vector3.ZERO
+	buffered_ticks = 0
+	grace_ticks = 0
+	jump_held = false
+	can_cut = false
+
+
+func contacts(city, old: Vector3, motion: Vector2):
+	if last_vehicle and last_vehicle not in city.traffic.vehicles:
+		last_vehicle = null
+	var riding = bike.visible
+	var radius = .4 if riding else .32
+	var axle = -avatar.basis.z * bike.AXLE
+	axle.y = 0.
+	# Sweep the centre and both wheels, including during reverse and slow frames.
+	var steps = maxi(1, ceili(old.distance_to(position) / .24))
+	for i in range(1, steps + 1):
+		var center = old.lerp(position, float(i) / steps)
+		for offset in ([axle, Vector3.ZERO, -axle] if riding else [Vector3.ZERO]):
+			var point = center + offset
+			var car = city.traffic.contact(point, radius, motion)
+			if car and (motion or car.speed > .1):
+				position = old.lerp(position, float(i - 1) / steps)
+				if car != last_vehicle:
+					crash(car, motion)
+				else:
+					velocity = Vector3.ZERO
+				return
+			if motion:
+				var person = city.crowd.contact(point, radius, motion)
+				if person:
+					city.crowd.hit(person, motion)
+					if riding:
+						bike.speed *= .67
+	if motion:
+		last_vehicle = null
+
+
 func move(direction, camera, city, delta):
+	if fall:
+		fall.advance(avatar, delta)
+		if fallen_bike:
+			var lean = smoothstep(0., .4, fall.time)
+			fallen_bike.rotation.z = -1.37 * lean
+			fallen_bike.position.y = impact_y + .24 * lean
+		direction = Vector3(fall.velocity.x, 0., fall.velocity.y)
 	var planar = Vector2(velocity.x, velocity.z)
 	var target = Vector2(direction.x, direction.z)
 	# Turn immediately on narrow streets. Preserve momentum in the air.
-	if bike.visible:
+	if bike.visible or fall:
 		planar = target
 	elif grounded and target:
 		planar = target.normalized() * move_toward(planar.length(), target.length(), GROUND_ACCELERATION * delta)
@@ -183,6 +273,16 @@ func move(direction, camera, city, delta):
 			position.z = old.z
 			velocity.x = 0.
 			velocity.z = 0.
+	if bike.visible and bike.parked_hit:
+		crash(null, bike.parked_hit)
+	elif not fall and "traffic" in city:
+		for index in get_slide_collision_count():
+			var collision = get_slide_collision(index)
+			if collision.get_collider().is_in_group("parked_bikes") and Vector3(planar.x, 0., planar.y).dot(collision.get_normal()) < -.2:
+				crash(null, planar)
+				break
+		if not fall:
+			contacts(city, old, planar)
 	var was_grounded = grounded
 	grounded = supported(city)
 	if grounded:
@@ -193,7 +293,10 @@ func move(direction, camera, city, delta):
 		buffered_ticks = maxi(0, buffered_ticks - 1)
 	var travel = Vector2(position.x - old.x, position.z - old.z)
 	var pace = travel.length() / delta
-	if bike.visible:
+	if fall:
+		if fall.rise >= 1.:
+			end_fall()
+	elif bike.visible:
 		bike.update_pose(city, travel, delta)
 	else:
 		if pace > .1:

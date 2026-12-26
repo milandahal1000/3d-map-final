@@ -444,6 +444,7 @@ func obstacle(pos: Vector3, size: Vector3, yaw := 0.):
 	body.rotation.y = deg_to_rad(yaw)
 	body.add_child(box_col)
 	add_child(body)
+	return body
 
 
 func collider(faces: PackedVector3Array):

@@ -22,6 +22,9 @@ class Walker:
 	var pace: float
 	var pause := 0.
 	var active := false
+	var fall
+	var returning := false
+	var home: Vector3
 
 
 func _ready():
@@ -152,6 +155,10 @@ func populate(here: Vector2):
 			continue
 		occupied.append(point)
 		var person = empty.pop_front()
+		if person.fall or person.returning:
+			person.actor.reset()
+			person.fall = null
+			person.returning = false
 		person.active = true
 		person.segment = int(row.z)
 		person.progress = row.w
@@ -162,6 +169,77 @@ func populate(here: Vector2):
 		person.actor.rotation.y = atan2(-dir.x, -dir.y)
 		if empty.is_empty():
 			break
+
+
+func contact(at: Vector3, radius: float, motion: Vector2):
+	for person in walkers:
+		if not person.active or person.fall:
+			continue
+		var gap = person.actor.position - at
+		var offset = Vector2(gap.x, gap.z)
+		if absf(gap.y) < 1.8 and offset.length_squared() < (radius + .3) ** 2 and offset.dot(motion) >= 0.:
+			return person
+	return null
+
+
+func hit(person: Walker, motion: Vector2):
+	if not person.returning:
+		person.home = person.actor.position
+	person.returning = false
+	person.fall = preload("res://impact.gd").new(motion, motion.length())
+	person.actor.show()
+
+
+func advance_fall(person: Walker, delta: float, city):
+	var actor = person.actor
+	var fall = person.fall
+	fall.advance(actor, delta)
+	if fall.velocity:
+		var step = Vector3(fall.velocity.x, 0., fall.velocity.y) * delta
+		var dest = actor.position + step
+		dest.y = city.nearby_height(dest)
+		# Leave space for the body at a wall or a railing. Stop at water,
+		# a vehicle or a sudden drop off the side of a raised deck.
+		var from = actor.position + Vector3.UP * .52
+		var ray = PhysicsRayQueryParameters3D.create(from, from + step + step.normalized() * .68, 1)
+		if (city.blocked(Vector2(dest.x, dest.z)) or absf(dest.y - actor.position.y) > .42
+				or city.traffic.contact(dest, .4, fall.velocity)
+				or not get_world_3d().direct_space_state.intersect_ray(ray).is_empty()):
+			fall.velocity = Vector2.ZERO
+		else:
+			actor.position = dest
+	if fall.rise >= 1.:
+		actor.reset()
+		person.fall = null
+		person.returning = true
+		# Rejoin the closest point on this pavement, instead of retracing
+		# the full distance if the impact was along the path.
+		var a = paths[person.segment]
+		var b = paths[person.segment + 1]
+		var edge = Vector2(b.x - a.x, b.y - a.y).normalized()
+		var gap = actor.position - person.home
+		var progress = clampf(person.progress + edge.dot(Vector2(gap.x, gap.z)), a.z, b.z)
+		var shift = edge * (progress - person.progress)
+		person.home += Vector3(shift.x, 0, shift.y)
+		person.progress = progress
+
+
+func return_to_path(person: Walker, delta: float, city):
+	var actor = person.actor
+	var gap = person.home - actor.position
+	gap.y = 0.
+	if gap.length() < .08:
+		person.returning = false
+		return
+	var step = gap.limit_length(2.3 * delta)
+	var dest = actor.position + step
+	if city.traffic.contact(dest, .4, Vector2(step.x, step.z)):
+		actor.animate(delta, 0., true, 0.)
+		return
+	dest.y = city.nearby_height(dest)
+	actor.position = dest
+	actor.rotation.y = rotate_toward(actor.rotation.y, atan2(-gap.x, -gap.z), delta * 7.)
+	actor.animate(delta, 2.3, true, 0.)
 
 
 func advance(delta: float, focus: Vector3, walking: bool):
@@ -176,6 +254,12 @@ func advance(delta: float, focus: Vector3, walking: bool):
 		if not person.active:
 			continue
 		var actor = person.actor
+		if person.fall:
+			advance_fall(person, delta, city)
+			continue
+		if person.returning:
+			return_to_path(person, delta, city)
+			continue
 		var total = paths[person.segment].w
 		var speed = person.pace
 		if person.pause > 0.:

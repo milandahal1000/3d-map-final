@@ -67,6 +67,12 @@ Choose **Jagati** or **New Baneshwor** for a long stretch of road. At a landmark
 
 Hold **W** to accelerate, **Shift** for extra speed and **A** or **D** to steer. Release the throttle to coast. **Space** brakes to a stop. **S** slows the bike and then reverses. Use the mouse to look around and scroll up for first person. Tap **V** again to get off where you are. Changing stops or leaving Walk mode also puts the bike away.
 
+### Collisions
+
+If you walk, run or ride into a pedestrian, they fall in the direction of the impact. Higher speeds send them farther, until a wall, water or another vehicle stops them. They get up and rejoin their footpath.
+
+Hitting a vehicle knocks you down. A moving driver stops for at least four seconds and waits for the way to clear. After you get up, press **V** on open ground to ride again.
+
 ### Street traffic
 
 People follow footpaths and sidewalks. Paths stop at the edge of drivable roads, including side streets. Look for pedestrians near Taumadhi Square and on the Rani Pokhari bridge. The app loads nearby people and vehicles as you move through the map.

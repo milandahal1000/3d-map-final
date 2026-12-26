@@ -1,0 +1,121 @@
+extends SceneTree
+
+# Exercise the real controller and skeletons on an unobstructed, level test road.
+class Street extends Node3D:
+	var traffic = preload("res://traffic.gd").new()
+	var crowd = preload("res://crowd.gd").new()
+
+	func blocked(_p):
+		return false
+
+	func nearby_height(_p):
+		return 0.
+
+	func height_at(_x, _z, _lower := false):
+		return 0.
+
+
+var failures := 0
+var city = Street.new()
+var body = preload("res://walker.gd").new()
+var camera = Camera3D.new()
+var dt := 1. / 60.
+
+
+func check(ok, message):
+	if not ok:
+		failures += 1
+		push_error(message)
+
+
+func _initialize():
+	run.call_deferred()
+
+
+func launch(speed):
+	var person = city.crowd.walkers[0]
+	body.place(0., 0., city, camera)
+	body.grounded = true
+	camera.rotation = Vector3.ZERO
+	person.active = false
+	check(body.toggle_bike(city, camera), "Mount on open ground")
+	person.active = true
+	person.actor.position = Vector3(0., 0., -signf(speed) * 1.38)
+	person.segment = 0
+	person.progress = 10.
+	var start = person.actor.position
+	body.bike.speed = speed
+	body.move(Vector3.FORWARD * speed, camera, city, dt)
+	check(person.fall != null and body.bike.visible, "Contact topples pedestrian and slows bike")
+	if not person.fall:
+		return 0.
+	var first = person.fall
+	body.contacts(city, body.position, Vector2(0., -speed))
+	check(first == person.fall, "No repeated kick while down")
+	var distance = 0.
+	for i in 300:
+		if person.fall:
+			city.crowd.advance_fall(person, dt, city)
+			distance = maxf(distance, (start.z - person.actor.position.z) * signf(speed))
+		elif person.returning:
+			city.crowd.return_to_path(person, dt, city)
+		if i == 36:
+			var rig = person.actor.rig
+			check(rig.get_bone_pose_position(rig.hips).y < 40., "Pedestrian is down")
+	check(not person.fall and not person.returning, "Pedestrian recovers")
+	return distance
+
+
+func run():
+	root.add_child(city)
+	city.add_child(city.traffic)
+	city.add_child(city.crowd)
+	city.add_child(body)
+	city.add_child(camera)
+	var floor_body = StaticBody3D.new()
+	var shape = CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = Vector3(80, 1, 80)
+	shape.position.y = -.5
+	floor_body.add_child(shape)
+	city.add_child(floor_body)
+	await physics_frame
+	await physics_frame
+	city.crowd.paths = PackedVector4Array([Vector4(0, -10, 0, 20), Vector4(0, 10, 20, 20)])
+	var slow = launch(3.)
+	var fast = launch(16.)
+	check(slow > 0. and fast > slow * 3., "Impact distance increases with speed")
+	check(launch(-3.) > 0., "Backing into someone pushes them behind the bike")
+	print("Pedestrian travel at 3 and 16 m/s: %.2f and %.2f m" % [slow, fast])
+	city.crowd.walkers[0].active = false
+	var traffic = city.traffic
+	for kind in traffic.MODELS.size():
+		body.place(0., 0., city, camera)
+		body.grounded = true
+		traffic.vehicles.clear()
+		check(body.toggle_bike(city, camera), "Remount")
+		var car = traffic.Driver.new()
+		car.kind = kind
+		car.forward = Vector2.UP
+		car.point = Vector2(0, -traffic.HALF_LENGTH[kind] - 1.15)
+		car.speed = 3.
+		car.pace = 1.
+		traffic.vehicles.append(car)
+		check(traffic.contact(Vector3(0, 6, -1), .4, Vector2.UP) == null, "Separate deck levels")
+		var start = car.point
+		body.bike.speed = 10.
+		body.move(Vector3.FORWARD * 10., camera, city, dt)
+		check(body.fall and body.fallen_bike and not body.bike.visible, "Rider thrown clear")
+		check(not body.toggle_bike(city, camera), "Cannot remount while down")
+		traffic.last = start
+		traffic.refill = 10.
+		for tick in 180:
+			traffic.advance(dt, body.position, true)
+			body.move(Vector3.ZERO, camera, city, dt)
+		check(car.point == start and car.speed == 0., "Vehicle held during recovery")
+		check(not body.fall and not body.fallen_bike, "Recover on foot")
+		for tick in 110:
+			traffic.advance(dt, Vector3(10, 0, 0), false)
+		check(car.stopped == 0. and car.speed > 0., "Driver resumes after hold")
+	print("Impact failures = ", failures)
+	quit(failures)

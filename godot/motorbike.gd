@@ -8,6 +8,7 @@ const AXLE := .655
 
 var speed := 0.
 var steer := 0.
+var parked_hit := Vector2.ZERO
 var spin := 0.
 var clearance = PhysicsShapeQueryParameters3D.new()
 var model = preload("res://models/ride.glb").instantiate()
@@ -24,7 +25,10 @@ func _ready():
 func fits(city, at: Vector3, yaw: float, motion := Vector2.ZERO) -> bool:
 	var heading = Basis(Vector3.UP, yaw)
 	clearance.transform = Transform3D(heading, at + Vector3.UP * .84)
-	if not get_world_3d().direct_space_state.intersect_shape(clearance, 1).is_empty():
+	var overlaps = get_world_3d().direct_space_state.intersect_shape(clearance, 1)
+	if not overlaps.is_empty():
+		if motion and overlaps[0].collider.is_in_group("parked_bikes"):
+			parked_hit = motion
 		return false
 	var center = Vector2(at.x, at.z)
 	if city.blocked(center):
@@ -33,26 +37,18 @@ func fits(city, at: Vector3, yaw: float, motion := Vector2.ZERO) -> bool:
 	for end in [center + forward * AXLE, center - forward * AXLE]:
 		if city.blocked(end):
 			return false
-		# Allow backing away if someone has moved up against the bike.
-		for person in city.crowd.walkers:
-			if person.active and absf(person.actor.position.y - at.y) < 2.:
-				var p = person.actor.position
-				var gap = Vector2(p.x, p.z) - end
-				if gap.length_squared() < .7 * .7 and gap.dot(motion) >= 0.:
-					return false
-		for car in city.traffic.vehicles:
-			var gap = car.point - end
-			if gap.length_squared() > 12. or gap.dot(motion) < 0.:
-				continue
-			if absf(city.traffic.road_height(car, car.point) - at.y) > 3.:
-				continue
-			if (absf(gap.dot(car.forward)) < city.traffic.HALF_LENGTH[car.kind] + .4
-					and absf(gap.cross(car.forward)) < city.traffic.HALF_WIDTH[car.kind] + .4):
+	# Check people and vehicles without side effects when mounting. In motion
+	# the walker resolves impacts along the actual path after static collisions.
+	if not motion:
+		for offset in [-AXLE, 0., AXLE]:
+			var point = at + Vector3(forward.x, 0, forward.y) * offset
+			if city.crowd.contact(point, .4, motion) or city.traffic.contact(point, .4, motion):
 				return false
 	return true
 
 
 func drive(input: Vector3, boost: bool, brake: bool, camera, city, delta: float) -> Vector3:
+	parked_hit = Vector2.ZERO
 	var target = TOP_SPEED if boost else CRUISE
 	if input.z >= 0.:
 		target = -input.z * REVERSE

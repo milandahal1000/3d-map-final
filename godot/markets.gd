@@ -354,4 +354,4 @@ static func park_bikes(city):
 		for part in bike.get_children():
 			part.visibility_range_end = 90.
 		city.add_child(bike)
-		city.obstacle(p, Vector3(.8, 1.3, 1.95), place[2])
+		city.obstacle(p, Vector3(.8, 1.3, 1.95), place[2]).add_to_group("parked_bikes")

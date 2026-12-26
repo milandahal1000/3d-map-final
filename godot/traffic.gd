@@ -42,6 +42,13 @@ class Driver:
 	var travelled := 0.
 	var stop_at := INF
 	var pace: float
+	var stopped := 0.
+
+	func hit():
+		speed = 0.
+		target = 0.
+		stop_at = 0.
+		stopped = 4.
 
 
 func _ready():
@@ -131,6 +138,28 @@ func spawn(here: Vector2, reset: bool):
 		think = 0.
 
 
+# Test the nearest point on the oriented body. A rider already touching a
+# bumper must be able to reverse away without triggering a second impact.
+func contact(at: Vector3, radius: float, motion: Vector2):
+	var center = Vector2(at.x, at.z)
+	for car in vehicles:
+		var offset = center - car.point
+		var length = HALF_LENGTH[car.kind]
+		var width = HALF_WIDTH[car.kind]
+		if offset.length_squared() > (length + width + radius) ** 2:
+			continue
+		var side = car.forward.orthogonal()
+		var nearest = car.forward * clampf(offset.dot(car.forward), -length, length)
+		nearest += side * clampf(offset.dot(side), -width, width)
+		var normal = offset - nearest
+		if normal.length_squared() > radius * radius or absf(road_height(car, car.point) - at.y) > 2.5:
+			continue
+		var relative = motion - car.forward * car.speed
+		if not motion or normal.dot(relative) <= 0.:
+			return car
+	return null
+
+
 func look_ahead(car: Driver):
 	# Distance to each upcoming merge, measured along the route.
 	car.approach.clear()
@@ -150,7 +179,7 @@ func look_ahead(car: Driver):
 			break
 		car.approach[lane] = distance
 		start = end
-	car.stop_at = signal_room(car)
+	car.stop_at = 0. if car.stopped > 0. else signal_room(car)
 
 
 func signal_room(car: Driver) -> float:
@@ -242,7 +271,7 @@ func advance(delta: float, focus: Vector3, walk: bool):
 		for car in vehicles:
 			look_ahead(car)
 		for car in vehicles:
-			car.target = cruise(car)
+			car.target = 0. if car.stopped > 0. else cruise(car)
 	var camera = get_viewport().get_camera_3d()
 	var counts = [0, 0, 0, 0]
 	for i in range(vehicles.size() - 1, -1, -1):
@@ -252,6 +281,9 @@ func advance(delta: float, focus: Vector3, walk: bool):
 			vehicles.remove_at(i)
 			continue
 		var target = minf(car.target, lanes[car.lane].z)
+		if car.stopped > 0.:
+			car.stopped = maxf(0., car.stopped - delta)
+			target = 0.
 		var room = car.clearance
 		# Route geometry is cached at 10 Hz, but the light can change on any physics tick.
 		var stop = signal_room(car)
