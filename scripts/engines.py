@@ -55,6 +55,16 @@ def engine(rng, rpm, cylinders, exhaust, rattle):
     return pcm
 
 
+def electric():
+    """Quiet electric drive whine and fan, with whole cycles across the loop."""
+    t = np.arange(RATE * SECONDS) / RATE
+    noise = np.random.default_rng(2072).standard_normal(len(t))
+    fan = np.convolve(noise, np.hanning(36) / 36, mode="same")
+    wave = np.sin(2 * np.pi * 194 * t + .12 * np.sin(2 * np.pi * 6 * t))
+    wave += .3 * np.sin(2 * np.pi * 388 * t) + .15 * np.sin(2 * np.pi * 777 * t)
+    return np.rint(3700 * (wave + fan * 3)).astype("<i2")
+
+
 if __name__ == "__main__":
     FOLDER.mkdir(exist_ok=True)
     wavfile.write(FOLDER / "tyres.wav", RATE, tyres())
@@ -64,5 +74,7 @@ if __name__ == "__main__":
         ("taxi", 1920, 3, 141, 0.13),
         ("microbus", 1200, 4, 84, 0.24),
         ("motorbike", 2840, 1, 135, 0.18),
+        ("city_bus", 1080, 6, 70, 0.21),
     ]:
         wavfile.write(FOLDER / f"{name}.wav", RATE, engine(rng, rpm, cylinders, exhaust, rattle))
+    wavfile.write(FOLDER / "safa_tempo.wav", RATE, electric())

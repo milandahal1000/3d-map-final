@@ -8,15 +8,18 @@ const MODELS = [
 	preload("res://models/traffic/suv.glb"),
 	preload("res://models/traffic/pickup.glb"),
 	preload("res://models/traffic/scooter.glb"),
+	preload("res://models/traffic/city_bus.glb"),
+	preload("res://models/traffic/safa_tempo.glb"),
 ]
 const PAINT = ["2b659d", "993e37", "c2c5c6", "46675d", "d9c9a9", "343741", "a94528",
 	"e7e1d8", "477781", "622f4a", "49526b", "cb993a", "4b423a", "83a3ad"]
-const HALF_LENGTH = [1.8, 1.8, 2.45, .97, 2.26, 2.26, .84]
-const HALF_WIDTH = [.8, .8, .9, .4, .94, .94, .38]
-const AXLE = [1.13, 1.13, 1.505, .655, 1.34, 1.34, .61]
-enum { HATCHBACK, TAXI, MICROBUS, BIKE, SUV, PICKUP, SCOOTER }
+const HALF_LENGTH = [1.8, 1.8, 2.45, .97, 2.26, 2.26, .84, 4.24, 1.6]
+const HALF_WIDTH = [.8, .8, .9, .4, .94, .94, .38, 1.2, .72]
+const AXLE = [1.13, 1.13, 1.505, .655, 1.34, 1.34, .61, 2.54, .95]
+enum { HATCHBACK, TAXI, MICROBUS, BIKE, SUV, PICKUP, SCOOTER, BUS, TEMPO }
 const TWO_WHEELERS = [BIKE, BIKE, SCOOTER]
-const FLEET = [HATCHBACK, HATCHBACK, TAXI, MICROBUS, BIKE, BIKE, SUV, PICKUP, SCOOTER]
+const FLEET = [HATCHBACK, HATCHBACK, TAXI, MICROBUS, BIKE, BIKE, SUV, PICKUP, SCOOTER, TEMPO]
+const TRANSIT = [MICROBUS, BUS, TEMPO]
 const LIMIT := 64
 const RANGE := 235.
 
@@ -24,6 +27,7 @@ const RANGE := 235.
 var lanes: PackedVector4Array
 var on_bridge = FileAccess.get_file_as_bytes("res://map/traffic_decks.bin")
 var sources := {}
+var stops := {}
 var vehicles: Array[Driver] = []
 var batches: Array[MultiMesh] = []
 var surface := ShaderMaterial.new()
@@ -49,6 +53,10 @@ class Driver:
 	var stop_at := INF
 	var pace: float
 	var stopped := 0.
+	var pickup := -1
+	var pickup_at := INF
+	var served := -1
+	var dwell := 0.
 
 	func hit():
 		speed = 0.
@@ -80,6 +88,9 @@ func _ready():
 	lanes = FileAccess.get_file_as_bytes("res://map/traffic.bin").to_vector4_array()
 	add_child(signals)
 	signals.setup(lanes)
+	for stop in JSON.parse_string(FileAccess.get_file_as_string("res://map/transit_stops.json")):
+		stops[int(stop.lane)] = stop.back
+	add_stop_markers()
 	for i in lanes.size():
 		var row = lanes[i]
 		var start = Vector2(row.x, row.y)
@@ -95,9 +106,63 @@ func _ready():
 			d += spacing
 
 
+func add_stop_markers():
+	# Bake the bus pictogram once and place it on the left kerb of each lane.
+	var sign = SurfaceTool.new()
+	sign.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var box = BoxMesh.new().get_mesh_arrays()
+	var block = func(p: Vector3, size: Vector3, color: Color):
+		for i in box[Mesh.ARRAY_INDEX]:
+			sign.set_normal(box[Mesh.ARRAY_NORMAL][i])
+			sign.set_color(color)
+			sign.add_vertex(p + box[Mesh.ARRAY_VERTEX][i] * size)
+	var blue = Color("235995")
+	block.call(Vector3(0, 1.32, 0), Vector3(.078, 2.64, .078), Color("596164"))
+	block.call(Vector3(0, 2.43, 0), Vector3(.66, .78, .108), blue)
+	block.call(Vector3(0, 2.45, 0), Vector3(.45, .46, .118), Color.WHITE)
+	block.call(Vector3(0, 2.49, 0), Vector3(.35, .2, .128), blue)
+	for side in [-1, 1]:
+		block.call(Vector3(side * .13, 2.3, 0), Vector3(.064, .057, .128), blue)
+		block.call(Vector3(side * .14, 2.18, 0), Vector3(.08, .088, .118), Color.WHITE)
+	var material = StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	sign.set_material(material)
+	var mesh = sign.commit()
+	for lane in stops:
+		var row = lanes[lane]
+		var end = destination(lane)
+		var dir = Vector2(row.x, row.y).direction_to(end)
+		var setback = 4.1 if row.z >= 10. else 2.45 if row.z >= 8. else 1.94
+		var p = end - dir * stops[lane] + dir.orthogonal() * setback
+		var post = MeshInstance3D.new()
+		post.mesh = mesh
+		post.visibility_range_end = 145.
+		post.rotation.y = atan2(-dir.x, -dir.y)
+		post.position = Vector3(p.x, get_parent().height_at(p.x, p.y, true), p.y)
+		add_child(post)
+
+
 func destination(lane: int) -> Vector2:
 	var row = lanes[int(lanes[lane].w)]
 	return Vector2(row.x, row.y)
+
+
+func bus_corridor(lane: int, pos: Vector2) -> bool:
+	# Start long vehicles on main roads with room to straighten out.
+	var distance := 0.
+	var previous = pos.direction_to(destination(lane))
+	while distance < 100.:
+		if lanes[lane].z < 8.:
+			return false
+		var end = destination(lane)
+		var direction = pos.direction_to(end)
+		if direction.dot(previous) < .84:
+			return false
+		distance += pos.distance_to(end)
+		previous = direction
+		pos = end
+		lane = int(lanes[lane].w)
+	return true
 
 
 func spawn(here: Vector2, reset: bool):
@@ -123,16 +188,20 @@ func spawn(here: Vector2, reset: bool):
 		if not reset and here.distance_to(last) < 5. and dir.dot(here - pos) <= 0.:
 			continue
 		var gap = 65. if speed == 4. else 22. if speed < 9. else 14.
+		var bus = speed >= 8. and rng.randf() < .18 and bus_corridor(lane, pos)
 		var clear = true
 		for other in vehicles:
-			if pos.distance_to(other.point) < (gap if other.forward.dot(dir) > .6 else 6.):
+			var spacing = gap if other.forward.dot(dir) > .6 else 6.
+			if bus or other.kind == BUS:
+				spacing = maxf(spacing, 10.)
+			if pos.distance_to(other.point) < spacing:
 				clear = false
 				break
 		if not clear:
 			continue
 		var car = Driver.new()
 		var options = TWO_WHEELERS if speed == 4. else FLEET
-		car.kind = options[rng.randi() % options.size()]
+		car.kind = BUS if bus else options[rng.randi() % options.size()]
 		car.paint = Color(PAINT[rng.randi() % PAINT.size()])
 		car.point = pos
 		car.forward = dir
@@ -171,6 +240,10 @@ func look_ahead(car: Driver):
 	# Distance to each upcoming merge, measured along the route.
 	car.approach.clear()
 	car.bars.clear()
+	car.pickup = -1
+	car.pickup_at = INF
+	if car.served != car.lane:
+		car.served = -1
 	car.travelled = 0.
 	var start = car.point
 	var lane = car.lane
@@ -178,6 +251,11 @@ func look_ahead(car: Driver):
 	while distance < 24.:
 		var end = destination(lane)
 		distance += start.distance_to(end)
+		if car.kind in TRANSIT and stops.has(lane) and car.served != lane and car.pickup == -1:
+			var gap = distance - stops[lane]
+			if gap >= -.01:
+				car.pickup = lane
+				car.pickup_at = maxf(0., gap)
 		if signals.stops.has(lane):
 			var bar = signals.stops[lane]
 			car.bars.append(Vector2(distance - bar.x - HALF_LENGTH[car.kind], bar.y))
@@ -186,7 +264,7 @@ func look_ahead(car: Driver):
 			break
 		car.approach[lane] = distance
 		start = end
-	car.stop_at = 0. if car.stopped > 0. else signal_room(car)
+	car.stop_at = 0. if car.stopped > 0. or car.dwell > 0. else minf(car.pickup_at, signal_room(car))
 
 
 func signal_room(car: Driver) -> float:
@@ -293,6 +371,20 @@ func advance(delta: float, focus: Vector3, walk: bool):
 			car.stopped = maxf(0., car.stopped - delta)
 			target = 0.
 		var room = car.clearance
+		# Pickup distance and stop-bar distance both use the current lane
+		# chain. Serve once, then recheck the light and queue before leaving.
+		if car.pickup >= 0:
+			var left = maxf(0., car.pickup_at - car.travelled)
+			room = minf(room, left)
+			target = minf(target, sqrt(8. * left))
+			if left < .025 and car.speed < .5 and not car.stopped:
+				car.served = car.pickup
+				car.pickup = -1
+				car.dwell = 4. if car.kind == BUS else 2.5
+		if car.dwell > 0.:
+			car.dwell = maxf(0., car.dwell - delta)
+			target = 0.
+			room = 0.
 		# Route geometry is cached at 10 Hz, but the light can change on any physics tick.
 		var stop = signal_room(car)
 		if stop < room:

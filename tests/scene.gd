@@ -162,7 +162,7 @@ func check_signals(city):
 			traffic.vehicles.assign([car])
 			var follower = traffic.Driver.new()
 			follower.kind = traffic.BIKE
-			follower.point = line - dir * 24.
+			follower.point = car.point - dir * (traffic.HALF_LENGTH[kind] + traffic.HALF_LENGTH[follower.kind] + 2.)
 			follower.forward = dir
 			follower.lane = lane
 			follower.speed = row.z
@@ -182,7 +182,7 @@ func check_signals(city):
 			signals.clock = -bar.y
 			for tick in 150:
 				traffic.advance(1. / 60., focus, false)
-			check((car.point - line).dot(dir) > 2., "vehicle %d pulls away on green" % kind)
+			check((car.point - line).dot(dir) + traffic.HALF_LENGTH[kind] > 4., "vehicle %d pulls away on green" % kind)
 			check(follower.speed > 1., "queue starts on green")
 		signals.clock = signals.HALF - .5 - bar.y
 		check(signals.must_stop(bar.y, 1., 0.) and signals.must_stop(bar.y + signals.HALF, 1., 0.),

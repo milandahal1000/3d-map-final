@@ -77,13 +77,19 @@ Hitting a vehicle knocks you down. A moving driver stops for at least four secon
 
 The crowd rotates through 32 looks with different builds, hairstyles, hats, clothing and bags. People follow footpaths and sidewalks. Paths stop at the edge of drivable roads, including side streets. Look for pedestrians near Taumadhi Square and on the Rani Pokhari bridge. The app loads nearby people and vehicles as you move through the map.
 
-Choose **Kalimati** or **New Baneshwor**, or **Jagati** in Bhaktapur. Cars, taxis, microbuses and motorcycles keep left on two-way streets. Riders also use narrower roads. Step into a lane and approaching drivers slow down. Step clear and they move on.
+Choose **Kalimati** or **New Baneshwor**, or **Jagati** in Bhaktapur. Hatchbacks, taxis, SUVs, pickups, microbuses, city buses, Safa tempos, motorcycles and scooters keep left on two-way streets. Two-wheelers also use narrower roads. Step into a lane and approaching drivers slow down. Step clear and they move on.
 
 Listen for the different engine pitches as cars, taxis, microbuses and bikes accelerate. Tyres get louder with speed and on wet roads. Press **N** or use **Settings → Sound** to mute traffic and your motorbike together.
 
 At **Jagati**, turn around to see the [junction behind the starting point](screenshots/jagati-signal.png). Watch vehicles stop behind the white bar on red. Zebra crossings appear on selected wider approaches with pavement on both sides. On amber, drivers stop if they have enough braking distance. Both directions briefly show red before the next green. Only NPC drivers obey the signals automatically. You control your bike’s speed and braking, including at red lights. At **New Baneshwor**, follow the dashed lane markings to the next set of lights. The signals also cycle at night.
 
 Open **Settings** and choose **Night** to see headlights and brake lights. **Photo** and the side-by-side comparison hold the vehicles still. Traffic is illustrative in all three periods.
+
+### Public transport
+
+Try **Kalimati** and look for the blue bus-stop sign. Green city buses, white three-wheeled Safa tempos and striped microbuses pause at 48 mapped stops when their lanes pass them. City buses wait four seconds and smaller public vehicles wait two and a half. A queue or red light keeps them stopped longer. Vehicles pick up at the kerb side of their lane. Passenger boarding and timetabled routes are outside this simulation.
+
+Vehicle shapes and colours draw on [Clean Energy Nepal’s Kathmandu Valley public transport fact sheet](https://www.cen.org.np/uploads/doc/public-transportation-in-kv-maya-factsheet-4-60b9e4406ee31.pdf). Stop locations use the 1 April 2015 OpenStreetMap snapshot. The game moves each stop to a nearby through lane with room for the vehicle. Signs, fleet mix and route numbers are illustrative.
 
 ### Bridges
 
@@ -252,6 +258,8 @@ godot --path godot
 godot --headless --path godot --script ../tests/avatar.gd
 godot --headless --path godot --script ../tests/engines.gd
 godot --headless --fixed-fps 60 --path godot --script ../tests/scene.gd -- --streets
+godot --headless --fixed-fps 60 --path godot --script ../tests/impacts.gd
+godot --headless --fixed-fps 60 --path godot --script ../tests/transit.gd
 godot --path godot --script ../tests/signals.gd
 godot --headless --fixed-fps 60 --path godot --script ../tests/jump.gd
 godot --headless --fixed-fps 60 --path godot --script ../tests/scene.gd
@@ -288,6 +296,7 @@ uv pip install -r scripts/requirements.txt
 .venv/bin/python scripts/valley_map.py
 .venv/bin/python scripts/footpaths.py
 .venv/bin/python scripts/markings.py
+.venv/bin/python scripts/transit_stops.py
 .venv/bin/python scripts/foliage.py
 .venv/bin/python scripts/grass.py
 .venv/bin/python scripts/stones.py
@@ -302,6 +311,7 @@ uv pip install -r scripts/requirements.txt
 .venv/bin/python scripts/stupas.py
 .venv/bin/python scripts/motorbike.py
 .venv/bin/python scripts/vehicles.py
+.venv/bin/python scripts/public_transport.py
 .venv/bin/python scripts/engines.py
 .venv/bin/python scripts/shop_signs.py
 .venv/bin/python -m unittest discover -s tests -v

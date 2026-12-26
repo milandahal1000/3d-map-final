@@ -1,7 +1,15 @@
 extends SceneTree
 
 var failures := 0
-var traffic = {"vehicles": [], "BIKE": 3}
+class Traffic:
+	const BIKE = 3
+	var vehicles = []
+
+	func road_height(_car, _point):
+		return 1.
+
+
+var traffic = Traffic.new()
 
 
 class Car:
@@ -9,10 +17,6 @@ class Car:
 	var kind: int
 	var pace := 1.
 	var speed := 0.
-
-
-func height_at(_x, _z):
-	return 1.
 
 
 func check(ok, message):
