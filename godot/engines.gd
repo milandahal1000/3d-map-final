@@ -4,7 +4,10 @@ const SOUNDS = [
 	preload("res://audio/hatchback.wav"),
 	preload("res://audio/taxi.wav"),
 	preload("res://audio/microbus.wav"),
-	preload("res://audio/motorbike.wav")
+	preload("res://audio/motorbike.wav"),
+	preload("res://audio/hatchback.wav"),
+	preload("res://audio/microbus.wav"),
+	preload("res://audio/motorbike.wav"),
 ]
 const TYRES = preload("res://audio/tyres.wav")
 const LIMIT := 10
@@ -50,7 +53,7 @@ func motor(speaker: AudioStreamPlayer3D, kind: int, point: Vector3, revs: float,
 	if speed < .5:
 		tread.stop()
 		return
-	var wheels = .55 if kind == 3 else 1.25 if kind == 2 else 1.
+	var wheels = .55 if kind in [3, 6] else 1.25 if kind in [2, 5] else 1.
 	tread.volume_db = -21. + 7. * rain + linear_to_db(wheels * minf(speed / 10., 1.3))
 	tread.pitch_scale = .68 + speed * .044
 	if not tread.playing:
@@ -89,4 +92,8 @@ func advance(delta: float, city, walker, paused: bool, rain := 0.):
 		var p = car.point
 		var point = Vector3(p.x, city.height_at(p.x, p.y), p.y)
 		var revs = (.48 + car.speed * .12) if car.kind == city.traffic.BIKE else (.64 + car.speed * .083)
+		match car.kind:
+			4: revs *= .82
+			5: revs *= 1.12
+			6: revs = .62 + car.speed * .139
 		motor(voices[car], car.kind, point, revs * car.pace, car.speed, rain, delta)

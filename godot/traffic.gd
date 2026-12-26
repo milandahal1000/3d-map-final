@@ -5,12 +5,18 @@ const MODELS = [
 	preload("res://models/traffic/taxi.glb"),
 	preload("res://models/traffic/microbus.glb"),
 	preload("res://models/traffic/motorbike.glb"),
+	preload("res://models/traffic/suv.glb"),
+	preload("res://models/traffic/pickup.glb"),
+	preload("res://models/traffic/scooter.glb"),
 ]
-const PAINT = ["2b659d", "993e37", "c2c5c6", "46675d", "d9c9a9", "343741", "a94528"]
-const HALF_LENGTH = [1.8, 1.8, 2.45, .97]
-const HALF_WIDTH = [.8, .8, .9, .4]
-const AXLE = [1.13, 1.13, 1.505, .655]
-const BIKE := 3
+const PAINT = ["2b659d", "993e37", "c2c5c6", "46675d", "d9c9a9", "343741", "a94528",
+	"e7e1d8", "477781", "622f4a", "49526b", "cb993a", "4b423a", "83a3ad"]
+const HALF_LENGTH = [1.8, 1.8, 2.45, .97, 2.26, 2.26, .84]
+const HALF_WIDTH = [.8, .8, .9, .4, .94, .94, .38]
+const AXLE = [1.13, 1.13, 1.505, .655, 1.34, 1.34, .61]
+enum { HATCHBACK, TAXI, MICROBUS, BIKE, SUV, PICKUP, SCOOTER }
+const TWO_WHEELERS = [BIKE, BIKE, SCOOTER]
+const FLEET = [HATCHBACK, HATCHBACK, TAXI, MICROBUS, BIKE, BIKE, SUV, PICKUP, SCOOTER]
 const LIMIT := 64
 const RANGE := 235.
 
@@ -125,7 +131,8 @@ func spawn(here: Vector2, reset: bool):
 		if not clear:
 			continue
 		var car = Driver.new()
-		car.kind = BIKE if speed == 4. else [0, 0, 1, 2, BIKE, BIKE][rng.randi() % 6]
+		var options = TWO_WHEELERS if speed == 4. else FLEET
+		car.kind = options[rng.randi() % options.size()]
 		car.paint = Color(PAINT[rng.randi() % PAINT.size()])
 		car.point = pos
 		car.forward = dir
@@ -273,7 +280,8 @@ func advance(delta: float, focus: Vector3, walk: bool):
 		for car in vehicles:
 			car.target = 0. if car.stopped > 0. else cruise(car)
 	var camera = get_viewport().get_camera_3d()
-	var counts = [0, 0, 0, 0]
+	var counts = PackedInt32Array()
+	counts.resize(batches.size())
 	for i in range(vehicles.size() - 1, -1, -1):
 		var car = vehicles[i]
 		var offset = here - car.point

@@ -68,7 +68,11 @@ def taxi_sign():
 def car(name):
     van, taxi = name == "microbus", name == "taxi"
     paint = IVORY if van or taxi else BLUE
-    if van:
+    if name in ("suv", "pickup"):
+        w, length, axle, radius = 0.885, 2.19, 1.34, 0.356
+        lamp_y, window_y, roof_y, mirror_z = 0.8, 1.07, 1.65, -0.86
+        front, top, rear = -1.18, -0.71, 0.36 if name == "pickup" else 1.94
+    elif van:
         w, length, axle, radius = 0.855, 2.375, 1.505, 0.33
         lamp_y, window_y, roof_y, mirror_z = 0.79, 1.066, 1.78, -1.92
         front, top, rear = -2.31, -1.955, 2.29
@@ -80,7 +84,7 @@ def car(name):
     roof = BLACK if taxi else paint
     sill = ring(0.33, w, -length, length)
     belt = ring(lamp_y + 0.087, w, -length, length)
-    bottom = ring(window_y, w - 0.018, front, length - 0.04)
+    bottom = ring(window_y, w - 0.018, front, 0.43 if name == "pickup" else length - 0.04)
     upper = ring(roof_y, w - (0.064 if van else 0.112), top, rear, 0.085)
     crown = ring(roof_y + 0.069, w - 0.17, top + 0.085, rear - 0.07, 0.14)
     yield hull([ring(0.21, w - 0.047, -length + 0.07, length - 0.07), sill], BLACK)
@@ -89,6 +93,22 @@ def car(name):
     yield hull([upper, crown, ring(2.04 if van else 1.443, w - 0.245, top + 0.21, rear - 0.195)], roof)
     if taxi:
         yield from taxi_sign()
+    if name == "suv":
+        for side in [-1, 1]:
+            yield box((side * 0.57, 1.81, 0.65), (0.04, 0.1, 2.22), BLACK)
+            yield box((0, 1.85, 0.69 + side * 0.76), (1.34, 0.04, 0.07), STEEL)
+            yield box((side * w, 0.31, 0), (0.12, 0.085, 1.8), CHROME)
+    if name == "pickup":
+        yield box((0, 0.925, 1.31), (1.73, 0.09, 1.66), RUBBER)
+        for x in np.linspace(-0.72, 0.72, 11):
+            yield box((x, 0.976, 1.31), (0.055, 0.015, 1.57), STEEL)
+        for side in [-1, 1]:
+            yield box((side * 0.82, 1.02, 1.285), (0.12, 0.27, 1.63), paint)
+            yield box((side * 0.82, 1.17, 1.285), (0.13, 0.04, 1.63), BLACK)
+            yield rod((side * 0.69, 1.65, 0.52), (side * 0.8, 1.1, 0.92), 0.045, STEEL)
+        yield box((0, 1.63, 0.52), (1.49, 0.08, 0.09), STEEL)
+        yield box((0, 1.0, 2.1), (1.68, 0.31, 0.11), paint)
+        yield box((0, 1.05, 2.16), (0.28, 0.05, 0.04), BLACK)
 
     # Painted pillars at the four corners, black rubber seals between the panes.
     for i in [1, 3, 5, 7]:
@@ -101,14 +121,14 @@ def car(name):
         yield rod((x + 0.175, window_y, front), blade + [x, 0, -0.006], 0.01, BLACK, 5)
     for s in [-1, 1]:
         yield rod(bottom[2] * [s, 1, 1], bottom[3] * [s, 1, 1], 0.017, BLACK)
-        for z in [-0.97, -0.03, 0.93, 1.6] if van else [0.28, 1.085]:
+        for z in [-0.97, -0.03, 0.93, 1.6] if van else [0.24] if name == "pickup" else [0.28, 1.085]:
             yield rod((s * (w - 0.018), window_y, z), (s * upper[2, 0], roof_y, z), 0.032, BLACK)
-        for z in [-0.97, 0.32] if van else [-0.755, 0.28, 1.085]:
+        for z in [-0.97, 0.32] if van else [-0.755, 0.28] if name == "pickup" else [-0.755, 0.28, 1.085]:
             seam = (s * w, lamp_y + 0.087, z)
             yield rod((s * w, 0.62 if z > 1.0 else 0.33, z), seam, 0.006, STEEL, 4)
             yield rod(seam, (s * (w - 0.018), window_y, z), 0.006, STEEL, 4)
         yield box((s * w, 0.545, 0), (0.031, 0.052, 2 * length - 0.22), BLACK)
-        for z in [-1.09, -0.83] if van else [0.163, 0.935]:
+        for z in [-1.09, -0.83] if van else [0.163] if name == "pickup" else [0.163, 0.935]:
             yield box((s * (w + 0.003), window_y - 0.107, z), (0.036, 0.039, 0.147), BLACK)
         if van:
             yield box((s * w, 0.837, 0), (0.014, 0.145, 4.5), BLUE)
@@ -159,9 +179,32 @@ def car(name):
     yield box((0, roof_y - 0.017, rear), (0.31, 0.041, 0.042), TAILLIGHT)
 
 
-def rider():
-    yield from bike_parts(parked=False)
-    jacket, denim = "ab532a", "29374d"
+def wheel(x, z, r):
+    yield rod((x - 0.11, r, z), (x + 0.11, r, z), r, RUBBER, 16)
+    for side in [-1, 1]:
+        for out, size, color in [(0.12, 0.65, CHROME), (0.13, 0.5, STEEL), (0.14, 0.23, CHROME)]:
+            yield rod((x, r, z), (x + side * out, r, z), r * size, color, 12)
+
+
+def rider(scooter=False):
+    if scooter:
+        for z in (-0.61, 0.61):
+            yield from wheel(0, z, 0.226)
+        yield box((0, 0.224, -0.08), (0.39, 0.084, 0.77), RUBBER)
+        yield hull([ring(0.22, 0.17, -0.57, -0.36), ring(0.85, 0.23, -0.52, -0.4)], BLUE)
+        yield hull([ring(0.36, 0.13, -0.02, 0.77), ring(0.68, 0.237, -0.09, 0.82)], BLUE)
+        yield hull([ring(0.68, 0.23, -0.09, 0.82), ring(0.8, 0.2, -0.02, 0.72)], BLACK)
+        yield box((0, 0.635, 0.815), (0.22, 0.075, 0.028), TAILLIGHT)
+        yield box((0, 0.965, -0.465), (0.43, 0.173, 0.24), BLUE)
+        yield box((0, 0.97, -0.596), (0.244, 0.113, 0.033), HEADLIGHT)
+        yield rod((-0.335, 1.058, -0.36), (0.335, 1.058, -0.36), 0.032, BLACK)
+        for s in (-1, 1):
+            yield rod((s * 0.09, 0.23, -0.61), (s * 0.09, 0.9, -0.46), 0.035, STEEL)
+            yield rod((s * 0.18, 1.02, -0.46), (s * 0.31, 1.21, -0.46), 0.011, BLACK)
+            yield box((s * 0.31, 1.21, -0.46), (0.114, 0.075, 0.048), BLACK)
+    else:
+        yield from bike_parts(parked=False)
+    jacket, denim = ("396c70" if scooter else "ab532a"), "29374d"
 
     # Elliptical cross sections from hips up to the shoulders, helmet and visor.
     def oval(y, z, w, d):
@@ -218,3 +261,6 @@ if __name__ == "__main__":
     for name in ("hatchback", "taxi", "microbus"):
         export(name, car(name))
     export("motorbike", rider())
+    export("suv", car("suv"))
+    export("pickup", car("pickup"))
+    export("scooter", rider(True))

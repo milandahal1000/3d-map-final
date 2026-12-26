@@ -35,7 +35,7 @@ func run():
 		check(clip.loop_begin == 0 and clip.loop_end == 71999 and not clip.stereo, "Complete mono loop")
 	for i in sound.LIMIT + 2:
 		var car = Car.new()
-		car.kind = i % 4
+		car.kind = i % sound.SOUNDS.size()
 		car.point = Vector2(i * 4., -3.)
 		traffic.vehicles.push_front(car)
 	sound.advance(.1, self, walker, false)

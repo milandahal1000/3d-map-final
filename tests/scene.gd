@@ -77,7 +77,7 @@ func check_traffic(game):
 		await physics_frame
 		check(traffic.vehicles.map(func(car): return car.point) != starts, "returning to the street resumes traffic")
 		check(pedestrian.actor.position != foot, "pedestrian resumes walking")
-	check(fleet.size() == 4, "cars, taxis, microbuses and riders")
+	check(fleet.size() == traffic.MODELS.size(), "varied traffic on major roads")
 
 	# Stand in a straight lane in front of one driver, then step to the side.
 	for car in traffic.vehicles:
