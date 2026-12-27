@@ -64,6 +64,8 @@ vec4 land_data(int source, vec2 uv, vec4 gradient) {
 }
 #include "res://water.gdshaderinc"
 
+#include "res://street_probe.gdshaderinc"
+
 void vertex(){
     world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
     if(terrain_patch>0.) UV=(world.xz-core.xy)/core.zw;
@@ -256,7 +258,15 @@ void fragment() {
         float sheen=puddle*(.09+.35*grazing*grazing+rough*.09);
         ALBEDO*=1.-.31*puddle;
         ROUGHNESS=mix(ROUGHNESS,.32+.13*rough,puddle);
-        EMISSION+=wet_sky.rgb*sheen;
+        vec3 mirrored=wet_sky.rgb;
+        if(probe_enabled && puddle>.0) {
+            vec3 normal=normalize(mix(mat3(VIEW_MATRIX)[1], NORMAL, .28));
+            vec3 ray=mat3(INV_VIEW_MATRIX)*reflect(-VIEW,normal);
+            vec3 image=street_radiance(ray,1.25+1.5*(1.-puddle),CAMERA_POSITION_WORLD);
+            mirrored=mix(mirrored,image,.88);
+            sheen*=1.44;
+        }
+        EMISSION+=mirrored*sheen;
         if(electricity>0. && edge<.5 && puddle>0.){
             // Project the reflected view ray to the 4.6 m lamp plane on the 1 m light map.
             vec2 ray=(p-CAMERA_POSITION_WORLD.xz)*4.6/max(1.,CAMERA_POSITION_WORLD.y-world.y);

@@ -11,6 +11,8 @@ uniform vec4 core;
 varying vec3 world;
 varying vec2 roof_uv;
 varying vec2 wall_uv;
+#include "res://street_probe.gdshaderinc"
+
 void vertex(){
     world=VERTEX;
     roof_uv=UV;
@@ -29,6 +31,7 @@ void fragment(){
     bool clay_roof=kind==5. || kind==-5. || kind==-3.;
     float d=length(VERTEX);
     vec3 c=COLOR.rgb;
+    bool glass=false;
     float fine=1.-smoothstep(23.,82.,d);
     float grit=hash(floor(vec2(world.x+world.z,world.y-world.z)*50.))-.5;
     // Opaque building vertices store a stable palette seed in the spare alpha channel.
@@ -159,6 +162,7 @@ void fragment(){
                         c=mix(dark,vec3(.33,.19,.12),bay);
                         if(!wood && !door){
                             c=mix(vec3(.077,.12,.146),vec3(.32,.43,.48),bay);
+                            glass=!frame;
                             c*=.74+.42*f;
                             if(bay>.77 && p.x>half_w*.49) c=mix(c,vec3(.79,.67,.50),.56);
                         }
@@ -207,4 +211,13 @@ void fragment(){
     ALBEDO=(c+grit*.052*fine)*(1.-.21*wet);
     ROUGHNESS=.90-.48*wet;
     SPECULAR=.14+.21*wet;
+    if(glass && probe_enabled && fine>0.) {
+        vec3 ray=mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);
+        float grazing=1.-clamp(abs(dot(NORMAL,VIEW)),0.,1.);
+        float film=(.21+.37*grazing*grazing+.07*monsoon)*fine;
+        ALBEDO*=1.-1.12*film;
+        EMISSION+=street_radiance(ray,1.25+1.8*(1.-fine),CAMERA_POSITION_WORLD)*film;
+        ROUGHNESS=mix(ROUGHNESS,.21,fine);
+        SPECULAR=mix(SPECULAR,.42,fine);
+    }
 }
