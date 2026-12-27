@@ -110,4 +110,10 @@ func run():
 		if distance < 70. or walker.fall or not walker.bike.visible:
 			push_error("Incomplete ride at %s (mounted %s, fallen %s)" % [id, walker.bike.visible, walker.fall != null])
 			failed = true
+	# Let the audio mixer release the final engine and tyre loops after
+	# collecting the last frame, including on a remote display with dummy audio.
+	game.engines.muted = true
+	game.engines.advance(0., game.city, game.walker, true)
+	OS.delay_msec(125)
+	await process_frame
 	quit(int(failed))
