@@ -973,6 +973,17 @@ func check_lalitpur(game):
 	check(not city.blocked(Vector2(-51, -12)), "old city still accessible")
 
 
+func finish(game, suite):
+	# The fixed-step test can exit before the real-time audio mixer has
+	# released the last engine and tyre loops. Match the engine test teardown.
+	game.engines.muted = true
+	game.engines.advance(0., game.city, game.walker, true)
+	OS.delay_msec(125)
+	await process_frame
+	print(suite, " checks complete. Failures = ", failures)
+	quit(failures)
+
+
 func run():
 	var game = load("res://main.tscn").instantiate()
 	root.add_child(game)
@@ -984,13 +995,11 @@ func run():
 			await check_streets(game)
 		else:
 			check_bridges(game.city)
-		print("District checks complete. Failures = ", failures)
-		quit(failures)
+		await finish(game, "District")
 		return
 	if "--streets" in OS.get_cmdline_user_args():
 		await check_streets(game)
-		print("Street checks complete. Failures = ", failures)
-		quit(failures)
+		await finish(game, "Street")
 		return
 	check(game.city.count == 133246 and game.city.models.size() == 18, "city loads")
 	check(game.city.blocked(Vector2(870, -420)) and not game.city.blocked(Vector2(830, -428.55)), "pond and bridge")
@@ -1218,5 +1227,4 @@ func run():
 	game.hour = 17.
 	game.light()
 	await check_streets(game)
-	print("Scene checks complete. Failures = ", failures)
-	quit(failures)
+	await finish(game, "Scene")
