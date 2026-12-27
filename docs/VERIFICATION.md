@@ -1,5 +1,31 @@
 # Desktop verification
 
+## Street and weather comparison
+
+Run the five-stop weather pass in a desktop session with the following command.
+
+```sh
+.tools/godot --path godot --disable-vsync --resolution 1280x720 --script ../tests/streaming_performance.gd -- --weather --screenshots
+```
+
+The test uses Medium, hides the HUD and waits 25 frames after each jump. It measures 32 stationary frames and records the primitive count on the last one. Asan, Patan and Kasthamandap use midday light. Bhaktapur and Kalimati use late afternoon light, with rain at Kalimati. A comparison on the same Intel Iris Xe computer with Godot 4.8 in OpenGL compatibility mode gave the following results.
+
+| View | [Before](https://github.com/milandahal1000/3d-map-final/commit/865903421cb8e644327d346128777e12d377fa11) FPS | [After](https://github.com/milandahal1000/3d-map-final/commit/8cef5d9c230c0820c051b8e544e40e3e651c2277) FPS | Primitives before | Primitives after |
+|---|---:|---:|---:|---:|
+| Asan | 7.15 | 9.86 | 935,203 | 669,349 |
+| Patan | 8.89 | 12.09 | 782,659 | 527,743 |
+| Bhaktapur | 7.53 | 11.79 | 743,748 | 565,756 |
+| Kalimati | 6.08 | 8.63 | 1,084,977 | 828,501 |
+| Kasthamandap | 9.05 | 12.38 | 560,521 | 451,037 |
+
+The scene entered the tree in 21.29 seconds, down from 24.50 seconds. Godot reported 264 MB of static memory at that point, down from 312 MB. These figures describe one run per build. They exclude menu selection and the wait for the first usable frame. Moving traffic and background loading can change the results. A repeat with a headless test running alongside the game ranged from 5.87 FPS at rainy Kalimati to 12.90 FPS at Patan. The laptop still fell short of 30 FPS at all five stops.
+
+![Street view of the carved eaves and bell rows at Asan](../screenshots/asan-shrine.png)
+
+![Rain collecting on asphalt at Kalimati](../screenshots/kalimati-monsoon.png)
+
+![The cloud layer under evening light above Kathmandu](../screenshots/valley-dusk.png)
+
 ## Streaming build
 
 Run this test from the repository root on a desktop display.
