@@ -41,6 +41,7 @@ const Store = preload("res://tile_store.gd")
 const StreamWindow = preload("res://stream_window.gd")
 @onready var land_store = Store.new("terrain")
 @onready var block_store = Store.new("blocks")
+@onready var neighborhood = preload("res://neighborhood.gd").new()
 var land = StreamWindow.new()
 var streetscape = StreamWindow.new()
 var openings := []
@@ -155,6 +156,7 @@ func _ready():
 	var r = lalitpur.bounds
 	ground.set_shader_parameter("lalitpur", Vector4(r.position.x, r.position.y, r.size.x, r.size.y))
 	ground.set_shader_parameter("lalitpur_cover", preload("res://map/lalitpur_cover.png"))
+	add_child(neighborhood)
 	add_child(bridges)
 	bridges.build(self)
 	bridges.stream(Vector2.ZERO)
@@ -306,6 +308,7 @@ func change_time(value: Period):
 			variants[i].visible = i == active
 			picks[key][i].collision_layer = 2 if i == active else 0
 	stream_sites(last_floor)
+	neighborhood.stream(last_floor, rebuilt, detail)
 
 
 func location(key):
@@ -440,6 +443,7 @@ func stream(pos: Vector3):
 	forest.stream(self, here)
 	northern_forest.stream(self, here)
 	stream_tanks(here)
+	neighborhood.stream(here, rebuilt, detail)
 	var tile = Vector2i((here / streets.step).floor())
 	if tile == street_key:
 		return

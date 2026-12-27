@@ -1,0 +1,260 @@
+"""Original metre-scale street kit. Run blender -b -t 2 -P scripts/valley_kit.py.
+Design coordinates use Godot axes, +Z towards the street. Each object is one
+batch with vertex colours. Keep animated parts separate at their pivot.
+"""
+import math
+from pathlib import Path
+
+import bpy
+import bmesh
+from mathutils import Vector, Matrix
+
+OUT = Path(__file__).resolve().parents[1] / "godot/models/valley_kit.glb"
+bpy.ops.wm.read_factory_settings(use_empty=True)
+verts, faces, dyes = [], [], []
+material = bpy.data.materials.new("Pigment")
+material.use_nodes = True
+nodes = material.node_tree.nodes
+color = nodes.new("ShaderNodeVertexColor")
+color.layer_name = "Col"
+material.node_tree.links.new(color.outputs[0], nodes.get("Principled BSDF").inputs["Base Color"])
+names = []
+
+
+def part(name):
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata([(x, -z, y) for x, y, z in verts], [], faces)
+    mesh.update()
+    assert not mesh.validate()
+    attr = mesh.color_attributes.new("Col", "BYTE_COLOR", "POINT")
+    for i, dye in enumerate(dyes):
+        attr.data[i].color_srgb = (*[c / 255 for c in bytes.fromhex(dye)], 1)
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.materials.append(material)
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    names.append(name)
+    verts.clear()
+    faces.clear()
+    dyes.clear()
+
+
+def solid(points, polys, dye):
+    start = len(verts)
+    verts.extend(points)
+    dyes.extend([dye] * len(points))
+    faces.extend(tuple(i + start for i in poly) for poly in polys)
+
+
+def box(x, y, z, w, h, d, dye, rot=0, axis="X"):
+    mat = Matrix.Rotation(rot, 3, axis)
+    points = [Vector((x, y, z)) + mat @ Vector((a * w/2, b * h/2, c * d/2))
+              for a in (-1, 1) for b in (-1, 1) for c in (-1, 1)]
+    solid(points, [(0, 1, 3, 2), (4, 6, 7, 5), (2, 3, 7, 6),
+                   (0, 4, 5, 1), (0, 2, 6, 4), (1, 5, 7, 3)], dye)
+
+
+def lathe(a, b, profile, dye, n=12, oval=1):
+    v = Vector(b) - Vector(a)
+    mat = Vector((0, 1, 0)).rotation_difference(v).to_matrix()
+    points, polys = [], []
+    for j, (h, r) in enumerate(profile):
+        for i in range(n):
+            t = math.tau * i / n
+            points.append(Vector(a) + v*h + mat @ Vector((r*math.cos(t), 0, r*oval*math.sin(t))))
+            if j:
+                k = j*n+i
+                m = j*n+(i+1) % n
+                polys.append((k-n, m-n, m, k))
+    polys.extend([tuple(range(n)), tuple(range(len(points)-n, len(points)))])
+    solid(points, polys, dye)
+
+
+def rod(a, b, r, dye, n=8):
+    lathe(a, b, [(0, r), (1, r)], dye, n)
+
+
+def roundel(x, y, z, w, h, d, dye, n=10):
+    lathe((x, y-h, z), (x, y+h, z), [(0, .2*w), (.15, .72*w), (.4, w),
+          (.66, .97*w), (.88, .65*w), (1, .2*w)], dye, n, d/w)
+
+
+dark, red, gold, white = "432519", "b53122", "edaf43", "ffebc7"
+teak, timber, bronze, iron = "945031", "602f21", "ac6930", "242934"
+blue, green, yellow = "1e647e", "368d71", "ffbf37"
+# Projecting three-bay carved sanjhya. Deep reveals and stepped cornices.
+box(0, 0, .05, 2.28, 1.42, .12, dark)
+for k in (-1, 0, 1):
+    x = k*.72
+    box(x, 0, .13, .66, 1.18, .08, "211714")
+    for i in range(-3, 4):
+        box(x+i*.08, 0, .19, .022, 1.17, .033, teak)
+    for i in range(-6, 7):
+        box(x, i*.086, .19, .64, .024, .029, timber if i % 3 else teak)
+    for side in (-1, 1):
+        box(x+side*.334, 0, .207, .09, 1.45, .135, timber)
+        for y in (-.525, .525):
+            box(x+side*.334, y, .235, .135, .095, .175, teak)
+    box(x, .34, .24, .64, .058, .06, teak)
+    box(x, .46, .27, .135, .135, .042, bronze, .785, "Z")
+    box(x, -.84, .185, .11, .29, .31, dark, -.46)
+for sign in (-1, 1):
+    for i, dye in enumerate([teak, dark, bronze, timber]):
+        box(0, sign*(.607+i*.061), .155, 2.28+i*.10, .063, .33+i*.055, dye)
+part("Sanjhya")
+
+# Woven awnings with alternating scallops, angled supports and garlands.
+for name, dye in [("Masala", red), ("Indigo", blue), ("Jade", green)]:
+    for i in range(13):
+        x = (i-6)*.2
+        tone = dye if i % 3 else white
+        box(x, 2.57, .54, .201, .048, 1.18, tone, .28)
+        box(x, 2.32, 1.095, .2, .18+(i % 2)*.04, .036, tone)
+        box(x, 2.246, 1.118, .195, .022, .01, yellow)
+    for side in (-1, 1):
+        rod((side*1.21, 1.98, .04), (side*1.21, 2.395, 1.08), .024, iron)
+        for i in range(9):
+            roundel(side*1.14, 2.18-i*.095, .38, .073, .061, .066, yellow if i % 3 else "e16d18", 6)
+    part(name)
+for i, crop in enumerate([red, green, "e58424"]):
+    x = (i-1)*.49
+    for y in [.1, .25, .40]:
+        box(x, y, .23, .45, .128, .428, teak if i != 1 else bronze)
+    for j in range(4):
+        for k in range(3):
+            roundel(x+(j-1.5)*.1, .48+.025*(j % 2), .1+k*.12, .063, .064, .058, crop, 6)
+part("Produce")
+
+# Gilded hanging ghanta and carved shelter.
+for s in [-1, 1]:
+    box(s*.83, 1.31, 0, .216, 2.62, .27, timber)
+    box(s*.83, .18, 0, .42, .36, .49, "998575")
+    for y in [.5, 2.1, 2.26]:
+        box(s*.83, y, 0, .28, .075, .32, gold)
+    box(s*.63, 2.29, 0, .14, .75, .16, teak, -.71*s, "Z")
+    box(0, 2.91, .29*s, 2.59, .135, .80, red, .47*s)
+    box(0, 2.73, .625*s, 2.69, .075, .094, gold)
+box(0, 3.12, 0, 2.56, .12, .15, bronze)
+box(0, 2.58, 0, 2.27, .23, .38, dark)
+rod((0, 2.55, 0), (0, 1.96, 0), .04, bronze)
+lathe((0, 1, 0), (0, 2.11, 0), [(0,.51), (.05,.52), (.10,.435), (.23,.37), (.72,.29),
+    (.82,.24), (.87,.115), (.91,.176), (1,.055)], bronze, 24)
+for h, r in [(1.07,.49), (1.32,.37), (1.69,.33)]:
+    rod((0,h,0), (0,h+.04,0), r, gold, 24)
+roundel(0,.92,0,.098,.16,.098,gold)
+part("Ghanta")
+for i in range(21):
+    x = (i-10)*.39
+    y = .036*x*x
+    dye = [blue, white, red, green, yellow][i % 5]
+    box(x, y-.2, 0, .35, .43, .016, dye, x*.07, "Z")
+    box(x, y-.21, .011, .11, .096, .012, bronze, .785, "Z")
+    rod((x-.2, .036*(x-.2)**2, 0), (x+.2, .036*(x+.2)**2, 0), .009, dark, 5)
+part("Flags")
+
+# A stone votive chaitya with recessed niches and thirteen bronze rings.
+for y, w, h, c in [(.11,1.68,.22,"88756c"),(.29,1.46,.14,"9d8775"),(.52,1.18,.32,white),
+                    (.75,1.32,.14,"ad9276"),(1.4,.54,.27,gold)]:
+    box(0,y,0,w,h,w,c)
+lathe((0,.81,0),(0,1.39,0),[(0,.63),(.3,.602),(.6,.51),(.81,.4),(1,.20)],"f1e3ca",20)
+for i in range(13):
+    rod((0,1.54+i*.062,0),(0,1.60+i*.062,0),.281-.016*i, gold if i%2 else bronze,16)
+roundel(0,2.44,0,.12,.14,.12,gold)
+for s in [-1, 1]:
+    box(0,.51,.599*s,.29,.32,.028,dark)
+    box(.599*s,.51,0,.028,.32,.29,dark)
+part("Chaitya")
+
+# Solar arrays and air conditioning for the contemporary streets.
+for x in (-.93, .93):
+    for z in (-.5, .5):
+        box(x, .36-z*.33, z, .047, .72-z*.66, .047, iron)
+box(0,.72,0,2.22,.088,1.36,"a8aaa8",.31)
+for i in range(8):
+    for j in range(5):
+        z = (j-2)*.243
+        box((i-3.5)*.27,.772-.32*z,z,.26,.022,.239,"244168" if (i+j)%3 else "305280",.31)
+part("Solar")
+box(0,0,.202,.88,.52,.39,"d1cdba")
+rod((-.13,0,.402),(-.13,0,.416),.21,iron,18)
+for j in range(-4,5):
+    box(-.13,j*.04,.425,.405,.018,.016,"a59d91")
+box(.28,.12,.413,.18,.08,.032,blue)
+part("Cooler")
+
+# Articulated street dog. The front of the dog is -Z.
+tan, fur = "b66532", "dc9b54"
+roundel(0,.45,.015,.138,.166,.335,tan)
+roundel(0,.48,-.19,.14,.183,.168,fur)
+roundel(0,.627,-.287,.142,.145,.14,fur)
+roundel(0,.58,-.41,.087,.077,.111,white)
+roundel(0,.605,-.492,.059,.044,.045,iron)
+for s in [-1,1]:
+    roundel(.066*s,.665,-.396,.019,.021,.02,"211817")
+    lathe((.10*s,.68,-.25),(.145*s,.84,-.245),[(0,.068),(1,.009)],timber,6)
+rod((0,.525,-.21),(0,.563,-.235),.137,"bf2933",12)
+part("Hound")
+for i in range(2):
+    rod((0,0,0),(0,-.193,i*.058),.057,tan)
+    rod((0,-.18,i*.058),(0,-.374,0),.037,fur)
+    roundel(0,-.374,-.018,.047,.04,.066,white)
+    part(["Foreleg","Hindleg"][i])
+rod((0,0,0),(0,.15,.147),.035,tan)
+rod((0,.15,.147),(0,.234,.074),.029,white)
+part("Tail")
+roundel(0,.142,0,.074,.085,.149,"737b89")
+roundel(0,.235,-.088,.055,.065,.057,"334c51")
+rod((0,.23,-.116),(0,.217,-.169),.015,bronze,5)
+for s in [-1,1]:
+    rod((s*.026,.014,.008),(s*.026,.1,0),.009,"c84336",5)
+    roundel(.042*s,.249,-.115,.008,.008,.008,red,6)
+box(0,.164,.131,.112,.023,.153,"424956",-.2)
+part("Pigeon")
+roundel(.10,0,.031,.137,.022,.085,"5e6672",8)
+for i in range(4):
+    box(.19-i*.032,0,.113,.037,.019,.123,"343842",-.24,"Y")
+part("Wing")
+
+# Classic twin clocks. The speedometer needle pivots around the larger dial.
+chrome, rubber, leather = "c6cfd0", "171c20", "472c20"
+for s in (-1,1):
+    rod((0,-.056,0),(s*.193,-.007,.031),.014,chrome,16)
+    rod((s*.19,-.007,.031),(s*.317,.011,.067),.018,rubber)
+    rod((s*.207,.004,.021),(s*.31,.053,-.011),.008,chrome)
+    roundel(s*.254,.016,.07,.053,.048,.06,leather)
+    rod((s*.264,.006,.068),(s*.361,-.137,.245),.056,"795039",12)
+    for i in range(4):
+        roundel(s*(.224+i*.02),.026,.042,.014,.024,.025,"362722")
+    for i in range(2):
+        rod((s*.193,.016+i*.015,.035),(s*.23,.023+i*.015,.046),.009,iron)
+    rod((s*.18,.002,0),(s*.228,.13,-.064),.005,chrome)
+    roundel(s*.235,.135,-.064,.048,.034,.012,iron)
+    roundel(s*.235,.135,-.059,.044,.031,.011,"9ba6ac")
+for x, r in [(0,.064),(-.101,.034),(.101,.034)]:
+    lathe((x,0,-.067),(x,0,.005),[(0,r*.85),(.77,r),(.99,r),(1,r*.91)],chrome,32)
+    rod((x,0,.005),(x,0,.007),r*.91,rubber,36)
+    for j in range(41):
+        a = -2.28+j*.114
+        box(x+math.sin(a)*r*.756,math.cos(a)*r*.756,.008,.0016,r*(.17 if j%5==0 else .073),
+            .001,yellow if j > 32 else white,-a,"Z")
+    if x:
+        box(x,.007,.009,.002,.027,.001,red,-.53,"Z")
+    rod((x,0,.009),(x,0,.013),.005,chrome)
+roundel(0,-.148,.09,.137,.108,.176,"97251f",24)
+box(0,-.072,.135,.027,.068,.151,"e1af58",.35)
+part("Cockpit")
+box(0,.017,0,.0038,.055,.002,"ff4e25")
+part("Needle")
+
+assert bpy.ops.export_scene.gltf(filepath=str(OUT), export_format="GLB", export_yup=True,
+                                 export_animations=False, export_vertex_color="ACTIVE") == {"FINISHED"}
+bpy.ops.wm.read_factory_settings(use_empty=True)
+assert bpy.ops.import_scene.gltf(filepath=str(OUT)) == {"FINISHED"}
+assert sorted(o.name for o in bpy.context.scene.objects) == sorted(names)
+for obj in bpy.context.scene.objects:
+    assert len(obj.data.color_attributes) and all(v > 0 for v in obj.dimensions), obj.name
+print("Round trip", len(names), "meshes,", sum(len(o.data.polygons) for o in bpy.context.scene.objects), "triangles")
