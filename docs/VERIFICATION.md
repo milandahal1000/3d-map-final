@@ -1,5 +1,51 @@
 # Desktop verification
 
+## Streaming build
+
+Run this test from the repository root on a desktop display.
+
+```sh
+/usr/bin/time -v .tools/godot --path godot --disable-vsync --resolution 1280x720 --script ../tests/streaming_performance.gd -- --screenshots
+```
+
+One comparison on Intel Iris Xe graphics with Godot 4.8, OpenGL compatibility and Medium graphics gave these results. The timer starts with the engine and ends when the main scene enters the tree. It excludes the menu, time spent choosing settings and the wait for the first usable frame. The test moves to each location, lets 30 frames render, records a screenshot, then measures 60 frames while standing still. The draw count comes from the last frame.
+
+| Measure | Earlier build | Streamed build |
+|---|---:|---:|
+| Scene initialisation | 130.25 s | 25.24 s |
+| Godot static memory at scene initialisation | 856 MB | 312 MB |
+| Peak resident memory during the run | 1,313,540 KiB | 792,432 KiB |
+
+| Place | Earlier FPS | Streamed FPS | Earlier draws | Streamed draws |
+|---|---:|---:|---:|---:|
+| Asan | 4.00 | 6.12 | 801 | 525 |
+| Patan | 6.35 | 8.33 | 415 | 313 |
+| Bhaktapur | 5.89 | 7.17 | 496 | 403 |
+| Kalimati | 3.97 | 5.90 | 915 | 675 |
+| Kasthamandap | 6.75 | 8.62 | 478 | 390 |
+
+These are single development runs. Background load and cache state differed. A final cosmetic adjustment reduced the saturation of the cloth highlights after this measurement. Medium still runs slowly on this machine. Try Low first. The frame rate during travel and the delay after a long map jump can differ from the stationary readings.
+
+The [cache guide](streaming.md) covers regeneration and tests. The district test also checks the ground texture budget, destination markers and photo grid. Run `godot --headless --fixed-fps 60 --path godot --script ../tests/eras.gd` to exercise Modern and historic landings.
+
+### Test coverage
+
+The district and street run passed, including rural landings and clearance for the 259 bridge spans. A separate run visited all 54 walking starts. The era, rider, jump, impact, engine and public transport checks passed. In the impact test, a pedestrian travelled 0.74 m at a contact speed of 3 m/s and 10.63 m at 16 m/s. The transit check covered 48 stops.
+
+The Python suite passed 55 of 59 tests. Four comparisons were skipped because the local checkout lacked the historical source caches. The streaming tests can run independently with the checked-in map data.
+
+### Implementation commits
+
+| Area | GitHub changes |
+|---|---|
+| Map streaming | [Local geometry and navigation](https://github.com/milandahal1000/3d-map-final/commit/e5cd9016e95404d66f89c03f497852bbfa6cbcfc) · [Release headers](https://github.com/milandahal1000/3d-map-final/commit/323ba6f29234c5fb45b2b9813d661e71a7e076c6) · [Ground textures and stones](https://github.com/milandahal1000/3d-map-final/commit/f36ec41a459da674c5ec56f495a218131f7b3dd3) · [Modern buildings](https://github.com/milandahal1000/3d-map-final/commit/1a13e98eb51907162e4c57be29539690957b24b3) |
+| Environment | [Blender models](https://github.com/milandahal1000/3d-map-final/commit/b146f15e61b7a82a415a932b1561b2a5f6ac8bef) · [Paving and shops](https://github.com/milandahal1000/3d-map-final/commit/00c1ef976d86fd725f315a808bad2b5038510517) · [Lighting and presets](https://github.com/milandahal1000/3d-map-final/commit/ade6e9b07ac947402c5953cbb5ad43568e84ff89) · [Clothing and shadows](https://github.com/milandahal1000/3d-map-final/commit/a74314ed4035358a04b85a24e9cb76e598ebc31a) |
+| Riding | [Cockpit and handling](https://github.com/milandahal1000/3d-map-final/commit/71bac5e94fc07fd36a80fb6dec363563aacceb4d) · [Braking test](https://github.com/milandahal1000/3d-map-final/commit/6b533cb5fd642affc4195433e33f0cf177a8036e) · [Parked bike contacts](https://github.com/milandahal1000/3d-map-final/commit/960270074c1d343cf8a923d51f484a15cbae817d) |
+| Street activity | [Pedestrians and animals](https://github.com/milandahal1000/3d-map-final/commit/bc0310e0387cb2d33049972b0c818a7743a1f209) · [Boarding](https://github.com/milandahal1000/3d-map-final/commit/4bd906445a25bd5d4a932edd1b63fef2a61023e9) · [Frame updates](https://github.com/milandahal1000/3d-map-final/commit/db055444605c0a22123a1ffcb1eb4303b20f53eb) |
+| Controls | [Start menu](https://github.com/milandahal1000/3d-map-final/commit/b7918eefd63a3d12ad4a54d9e089e1bee480b2cc) · [Scene loading](https://github.com/milandahal1000/3d-map-final/commit/64063ff7dfa9dc6c9d2da905f4a8034a4f8064e8) · [Waypoints and grid](https://github.com/milandahal1000/3d-map-final/commit/302002db22c714159e478d160b188ab6996acc55) |
+| Distribution | [Map attribution and package contents](https://github.com/milandahal1000/3d-map-final/commit/b34d06c03be0cb62f66ad4bafe92d59629184a10) |
+| Earlier traffic work | [Lamp tests](https://github.com/milandahal1000/3d-map-final/commit/d3de23d018a156f012700b694ad887f267c7cf27) · [Impacts](https://github.com/milandahal1000/3d-map-final/commit/7fbf8ca95fd43b7ac7523d358abe2e89a18ab1f5) · [Outfits](https://github.com/milandahal1000/3d-map-final/commit/160b0e73724b3b0a47f9e8225055cbe4c5ead6b7) · [Vehicles](https://github.com/milandahal1000/3d-map-final/commit/89b8ae93746f8e3037ea3543ab8160d974d7f5a1) · [Public transport](https://github.com/milandahal1000/3d-map-final/commit/25a0817ee592fa9aa6eb4ed9fa6993cadc1b4779) |
+
 ## Continuous valley map
 
 The project includes 133,246 building footprints and 18 landmarks. The Python suite checks the three district polygons, playable land near Sundarijal, Changu Narayan and Nagarkot, the original terrain samples, street tile ranges and bilingual place index. The 57-test run passed 53 checks. Four comparisons require older local OpenStreetMap download caches.
