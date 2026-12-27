@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled;
 #include "res://tiles.gdshaderinc"
 uniform float electricity = 0.;
+uniform bool contemporary = false;
 uniform float monsoon = 0.;
 uniform sampler2D streetlights : filter_linear_mipmap, repeat_disable;
 uniform sampler2D shop_signs : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -112,8 +113,29 @@ void fragment(){
             bool shop=UV.y<1. && UV2.y>.5;
             if(shop && p.x<.448 && f<.875){
                 c=dark;
-                if(f>.72) c=mix(vec3(.174,.294,.285),vec3(.606,.189,.109),step(.56,bay));
-                else if(p.x<.39 && f<.682) c=mix(dark,vec3(.51,.46,.39),bay)*(.95+.05*cos(230.*f));
+                if(f>.72){
+                    float index=floor(bay*23.98);
+                    vec2 board=vec2(mod(index,4.),floor(index/4.));
+                    vec2 st=vec2((v.x-.052)/.896,1.-(f-.72)/.155);
+                    c=texture(shop_signs,(board+clamp(st,vec2(.012,.018),vec2(.988,.982)))/vec2(4.,6.)).rgb;
+                    EMISSION=c*electricity*(contemporary ? 1.04 : .54);
+                }else if(p.x<.395 && f<.689){
+                    if(bay<.34){
+                        c=mix(vec3(.18,.27,.255),vec3(.52,.416,.36),bay*3.)*(.86+.13*cos(230.*f));
+                    }else{
+                        // View-dependent recess behind the outer door jambs.
+                        vec2 inside=vec2(v.x+.078*dot(VIEW,vec3(NORMAL.z,0.,-NORMAL.x)),f);
+                        vec2 shelf=inside*vec2(12.,7.);
+                        float packet=hash(floor(shelf)+id);
+                        vec3 goods=mix(vec3(.65,.237,.102),vec3(.847,.639,.214),packet);
+                        if(packet<.34) goods=vec3(.134,.371,.342);
+                        float stocked=step(.145,fract(shelf.y))*step(.17,fract(shelf.x));
+                        stocked*=step(.18,abs(inside.x-.5))*step(.08,f)*step(f,.58);
+                        c=mix(dark*.46,goods,stocked);
+                        if(f>.622 && f<.642) c=vec3(.99,.89,.66);
+                        EMISSION=c*vec3(1.25,.82,.42)*(.17+electricity*1.52);
+                    }
+                }
             } else if(!shop){
                 float half_w=wood?(gallery?.405:.215+.085*paint):.258;
                 if(modern) half_w=projecting || layout<.55?.325:(layout<.8?.172:.265);
@@ -151,6 +173,15 @@ void fragment(){
                     else c*=.8;
                     EMISSION=vec3(0.);
                 }
+            }
+        }
+        if(fine>0.){
+            vec2 q=vec2(world.x+world.z,world.y);
+            float streak=hash(floor(q*vec2(8.,.38)));
+            float aging=.075*(streak-.5)-.18*(1.-smoothstep(.0,.39,UV.y));
+            c*=1.+aging*fine*(contemporary?.63:1.);
+            if(wood && !blank && f>.84 && f<.9){
+                c*=.79+.18*step(.39,fract(v.x*21.));
             }
         }
         c*=.78+.22*smoothstep(0.,.77,UV.y);

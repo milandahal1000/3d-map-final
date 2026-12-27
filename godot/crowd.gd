@@ -30,9 +30,8 @@ class Walker:
 
 
 func _ready():
-	var paving = StandardMaterial3D.new()
-	paving.albedo_color = Color("bba78e")
-	paving.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var paving = ShaderMaterial.new()
+	paving.shader = preload("res://sidewalk.gdshader")
 	sidewalk.material_override = paving
 	sidewalk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sidewalk)
@@ -83,6 +82,7 @@ func draw_pavement(tile: Vector2i):
 					segments[index] = true
 					index += 1
 	var vertices := PackedVector3Array()
+	var uv := PackedVector2Array()
 	var city = get_parent()
 	for i in segments:
 		var a = Vector2(paths.row(i).x, paths.row(i).y)
@@ -97,6 +97,9 @@ func draw_pavement(tile: Vector2i):
 			var end_right = curb_point(p - side)
 			if not city.rani_cut.has_point(p) and city.bridges.deck_height(p) == -INF:
 				vertices.append_array([left, right, end_left, end_left, right, end_right])
+				var u = float(j) * a.distance_to(b) / steps
+				var v = float(j + 1) * a.distance_to(b) / steps
+				uv.append_array([Vector2(0,u), Vector2(1,u), Vector2(0,v), Vector2(0,v), Vector2(1,u), Vector2(1,v)])
 			left = end_left
 			right = end_right
 	sidewalk.mesh = null
@@ -105,6 +108,7 @@ func draw_pavement(tile: Vector2i):
 	var arrays = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_TEX_UV] = uv
 	var normals := PackedVector3Array()
 	normals.resize(vertices.size())
 	normals.fill(Vector3.UP)

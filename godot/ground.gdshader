@@ -117,6 +117,26 @@ void fragment() {
     stone+=paving*.05*(hash(floor(block*.29))-.5)*(1.-smoothstep(50.,136.,d));
     float road=smoothstep(.24,.96,roads.r);
     vec3 base=mix(stone,mix(vec3(.362,.347,.336),vec3(.5,.434,.38),square)+stain*.6+.16*grit,road);
+    if(fade>0. && roads.g<.95) {
+        // Staggered stone courses on historic pedestrian approaches.
+        vec2 slab=p*paving_axis*vec2(1.95,3.75);
+        slab.x+=.5*mod(floor(slab.y),2.);
+        vec2 bevel=abs(fract(slab)-.5);
+        float joint=smoothstep(.448,.498,max(bevel.x,bevel.y));
+        vec3 sandstone=mix(vec3(.68,.465,.328),vec3(.562,.483,.413),hash(floor(slab)));
+        sandstone*=1.+.74*stain+.34*grit-.26*joint;
+        base=mix(base,sandstone,paving*.74*fade);
+        // Warp the edge of an older asphalt patch, with exposed aggregate.
+        if(road>.05 && square<.1) {
+            vec2 broken=p*.49+vec2(noise(p*1.37),noise(p*.83))*.24;
+            float wear=noise(broken*.66)+.085*noise(p*8.);
+            float repair=smoothstep(.652,.682,wear);
+            float crack=1.-smoothstep(.0,.017+fwidth(wear),abs(wear-.654));
+            float chips=hash(floor(p*53.))-.5;
+            base+=road*fade*(.062*chips-.044*repair-.092*crack);
+            base*=1.-fade*road*.10*smoothstep(.765,.82,wear);
+        }
+    }
     base=mix(base,grass,roads.g);
     vec2 bump=paving_axis*(surface.rg-.5)*fade*paving*(1.-road)*(1.-roads.g);
     NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*vec3(bump.x,0.,bump.y));
