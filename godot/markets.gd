@@ -5,6 +5,13 @@ const TIMBER = Color("512c21")
 const BRASS = Color("dda94a")
 const CLOTH = ["bd4037", "2b7679", "e9b345", "a13567", "378b54", "3a5397"]
 
+# East, south, footprint width and number of roofs.
+const ASAN_SHRINES = [[573.5, -389.8, 3.3, 3], [562.33, -399.23, 3.15, 2]]
+const PLINTH = .27
+const OVERHANG = .93
+const TIER_SCALE = .68
+const ROOF_RISE = 1.08
+
 # Facade material codes 7 and 8+ select merchandise and boards in the sign atlas.
 const GOODS = 7
 const SIGN_START = 8
@@ -42,8 +49,8 @@ const PARKING = [
 
 static func build(city):
 	# The Annapurna point sits on the edge of Siddhidas Marga. Set the base back from the lane.
-	shrine(city, 573.5, -389.8, 3.3, 3.3, 3)
-	shrine(city, 562.33, -399.23, 3.15, 3.15, 2)
+	for row in ASAN_SHRINES:
+		shrine(city, row[0], row[1], row[2], row[2], row[3])
 	shrine(city, 287.5, -235., 5., 12., 1)
 	for point in [[550, -392], [553, -392.5], [551, -389], [560, -384], [570.9, -392.5], [575, -394], [578, -394]]:
 		stall(city, point[0], point[1], false)
@@ -68,15 +75,15 @@ static func shrine(city, x, z, width, depth, tiers):
 	var brick = Color("a35838", tile_seed)
 	var roof = Color(Color("b14d34") if tiers == 1 else BRASS, tile_seed)
 	city.box(p, size * .5 + Vector3.UP * .27, Color("91816d"))
-	var y = .27
+	var y = PLINTH
 	for i in tiers:
 		var h = 5.5 if tiers == 1 else (2.5 if i == 0 else 1.25)
 		var r = size * .44
 		var corners = [Vector3(-1, 0, -1), Vector3(1, 0, -1), Vector3(1, 0, 1), Vector3(-1, 0, 1)]
 		var floor_pos = p + Vector3.UP * y
 		var eave = floor_pos + Vector3.UP * h
-		var ridge = eave + Vector3.UP * (1.65 if tiers == 1 else 1.08)
-		var outer = r + Vector3(.93, 0, .93)
+		var ridge = eave + Vector3.UP * (1.65 if tiers == 1 else ROOF_RISE)
+		var outer = r + Vector3(OVERHANG, 0, OVERHANG)
 		var inner = r * .72 if i + 1 < tiers else Vector3(.1, 0, maxf(.1, r.z - r.x))
 		for j in 4:
 			var a = corners[j]
@@ -106,30 +113,49 @@ static func shrine(city, x, z, width, depth, tiers):
 				var side = a.lerp(b, k / bays)
 				city.box(floor_pos + side * r + Vector3.UP * h * .5, Vector3(.075, h * .5, .075), TIMBER)
 				city.box(eave + side * r - Vector3.UP * .34, Vector3(.11, .09, .11), BRASS)
-			var count = roundi((outer * (b - a)).length() / .38)
-			for k in count:
-				var bell = eave + outer * a.lerp(b, float(k) / count) - Vector3.UP * .23
-				city.box(bell, Vector3(.037, .085, .037), BRASS)
+			if tiers == 1:
+				var count = roundi((outer * (b - a)).length() / .38)
+				for k in count:
+					var bell = eave + outer * a.lerp(b, float(k) / count) - Vector3.UP * .23
+					city.box(bell, Vector3(.037, .085, .037), BRASS)
 		city.box(eave - Vector3.UP * .09, outer + Vector3.UP * .09, Color("962e21"))
 		city.box(eave - Vector3.UP * .25, r + Vector3(.25, .07, .25), TIMBER)
 		city.box(ridge, inner + Vector3.UP * .075, BRASS)
-		if tiers > 1 and i == 0:
-			for side in [-1, 1]:
-				city.box(p + Vector3(-r.x - .08, 1.41, side * .73), Vector3(.08, 1.12, .07), BRASS)
-				city.box(p + Vector3(side * .73, 1.41, r.z + .08), Vector3(.07, 1.12, .08), BRASS)
-			city.box(p + Vector3(-r.x - .08, 2.45, 0), Vector3(.13, .12, .92), BRASS)
-			city.box(p + Vector3(0, 2.45, r.z + .08), Vector3(.92, .12, .13), BRASS)
 		if tiers == 1:
 			# Akash Bhairab's projecting timber balcony on the east frontage.
 			city.box(p + Vector3(2.48, 3, 0), Vector3(.42, .1, 5.31), TIMBER)
 			for k in range(-12, 13):
 				city.box(p + Vector3(2.84, 3.42, k * .425), Vector3(.04, .37, .04), BRASS if k % 3 == 0 else TIMBER)
 			city.box(p + Vector3(2.84, 3.79, 0), Vector3(.07, .07, 5.24), TIMBER)
-		size *= .68
+		size *= TIER_SCALE
 		y = ridge.y - p.y
-	for j in 5:
-		var radius = .25 - j * .046
-		city.box(p + Vector3(0, y + .11 + j * .22, 0), Vector3(radius, .12, radius), BRASS)
+	if tiers == 1:
+		for j in 5:
+			var radius = .25 - j * .046
+			city.box(p + Vector3(0, y + .11 + j * .22, 0), Vector3(radius, .12, radius), BRASS)
+
+
+# Keep small carvings in the neighbourhood window. Only the existing plinth
+# and brickwork block movement. All fixtures face out along their local +Z.
+static func ornaments(city, key: Vector2i, items: Dictionary):
+	for row in ASAN_SHRINES:
+		if Vector2i((Vector2(row[0], row[1]) / 80.).floor()) != key:
+			continue
+		var base = Vector3(row[0], city.height_at(row[0], row[1]) + PLINTH, row[1])
+		var radius = row[2] * .44
+		for tier in row[3]:
+			var h = 2.5 if tier == 0 else 1.25
+			for side in 4:
+				var facing = Basis(Vector3.UP, side * PI * .5)
+				var wall = base + facing.z * radius
+				if tier == 0 and side in [0, 3]:
+					items.get_or_add("Portal", []).append(Transform3D(facing, wall))
+				var width = (radius + OVERHANG) * 2. / 4.7
+				var support = facing.scaled_local(Vector3(width, 1., 1.))
+				items.get_or_add("Tundal", []).append(Transform3D(support, wall + Vector3.UP * h))
+			base.y += h + ROOF_RISE
+			radius *= TIER_SCALE
+		items.get_or_add("Gajura", []).append(Transform3D(Basis.IDENTITY, base))
 
 
 static func stall(city, x, z, beads):

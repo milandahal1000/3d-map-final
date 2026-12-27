@@ -63,6 +63,7 @@ func block(key, modern, detail):
 		var pos = Vector3(x, city.terrain_height(x, z) + rows[i+3], z)
 		var basis = Basis(Vector3.UP, rows[i+4]).scaled_local(Vector3(rows[i+5], 1., 1.))
 		items.get_or_add(SHOPS[kind], []).append(Transform3D(basis, pos))
+	city.Markets.ornaments(city, key, items)
 	for id in COURTS:
 		for row in COURTS[id]:
 			if Vector2i((Vector2(row[0], row[1]) / 80.).floor()) != key:

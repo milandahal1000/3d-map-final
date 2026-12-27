@@ -250,6 +250,75 @@ part("Cockpit")
 box(0,.017,0,.0038,.055,.002,"ff4e25")
 part("Needle")
 
+# A carved portal for a 2.5 m storey. The local origin sits on the plinth,
+# with the back of the timber frame against the street-facing brickwork.
+box(0, .947, .06, 1.71, 1.91, .16, "281816")
+for side in (-1, 1):
+    x = side * .306
+    box(x, .872, .154, .58, 1.68, .05, "6e3322")
+    for y in (.44, 1.28):
+        box(x, y, .186, .465, .67, .028, dark)
+        box(x, y, .21, .378, .557, .037, "843a24")
+        box(x, y, .25, .205, .205, .055, bronze, math.pi/4, "Z")
+        rod((x, y, .263), (x, y, .31), .078, gold, 8)
+    for y in (.072, .846, 1.681):
+        box(x, y, .213, .593, .057, .034, bronze)
+        for i in (-1, 0, 1):
+            rod((x+.183*i, y, .223), (x+.183*i, y, .249), .017, gold, 6)
+    for i, dye in enumerate([bronze, dark, gold, timber]):
+        box(side*(.632+.075*i), .896, .185, .078, 1.82, .14-i*.021, dye)
+    for y in (.12, 1.67):
+        box(side*.747, y, .198, .317, .14, .16, gold)
+        box(side*.747, y, .289, .21, .057, .03, red)
+    for i in range(9):
+        box(side*.75, .326+.145*i, .267, .087, .087, .056, gold, math.pi/4, "Z")
+box(0, .875, .20, .043, 1.75, .106, bronze)
+for i, dye in enumerate([dark, gold, red, bronze]):
+    box(0, 1.797+i*.071, .171, 1.89+.072*i, .078, .27+i*.047, dye)
+# Flower swags and a pair of tiered brass oil stands.
+for i in range(-14, 15):
+    x = i * .064
+    y = 1.925 - .3*abs(math.sin(math.pi*i/14))
+    roundel(x, y, .427, .049, .047, .046, "f27612" if i % 4 else yellow, 5)
+for side in (-1, 1):
+    x = side*1.086
+    lathe((x, 0, .133), (x, .885, .133),
+          [(0,.138),(.08,.146),(.19,.067),(.74,.024),(.78,.132),(.82,.145),
+           (.94,.029),(1,.014)], bronze)
+    rod((x,.705,.133), (x,.737,.133), .151, gold)
+part("Portal")
+
+# A 4.7 m eave section. Each bracket runs from the masonry out to the soffit.
+for y, w, h, z, dye in [(-.042,.135,.1,.917,bronze),(-.12,.166,.056,.94,gold),
+                        (-.174,.093,.063,.898,dark),(-.198,.12,.034,.892,bronze)]:
+    box(0, y, z, 4.7, h, w, dye)
+for i in (-3, -1, 1, 3):
+    x = .368*i
+    a, b = (x,-.967,.005), (x,-.166,.784)
+    lathe(a, b, [(0,.076),(.15,.113),(.22,.079),(.71,.044),(.83,.118),(1,.09)], timber, 6)
+    for t in (.18, .74):
+        c = Vector(a).lerp(Vector(b), t)
+        rod(c, c+Vector((0,.044,.043)), .127, bronze, 6)
+    box(x,-.841,.055,.224,.286,.149,teak)
+    box(x,-.298,.647,.232,.193,.242,dark)
+for j in range(-5, 6):
+    x = j*.413
+    rod((x,-.201,.897), (x,-.303,.897), .012, bronze, 5)
+    lathe((x,-.397,.897), (x,-.281,.897), [(0,.075),(.18,.063),(.76,.043),(1,.022)], gold, 7)
+    box(x,-.424,.897,.044,.075,.016,bronze,math.pi/4,"Z")
+part("Tundal")
+
+# Stepped gilt cap, lotus mouldings and a tapering spire.
+lathe((0,0,0), (0,1.58,0), [(0,.276),(.095,.305),(.15,.167),(.218,.072),
+      (.312,.249),(.39,.268),(.51,.121),(.58,.207),(.63,.132),(.74,.166),
+      (.80,.067),(.88,.084),(1,.011)], bronze, 16)
+for h, radius in [(.129,.316),(.279,.166),(.64,.27),(.91,.218),(1.15,.176),(1.371,.088)]:
+    rod((0,h,0), (0,h+.067,0), radius, gold, 16)
+for i in range(12):
+    angle = math.tau*i/12
+    roundel(.237*math.sin(angle),.504,.237*math.cos(angle),.072,.135,.072,gold,6)
+part("Gajura")
+
 assert bpy.ops.export_scene.gltf(filepath=str(OUT), export_format="GLB", export_yup=True,
                                  export_animations=False, export_vertex_color="ACTIVE") == {"FINISHED"}
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -257,4 +326,7 @@ assert bpy.ops.import_scene.gltf(filepath=str(OUT)) == {"FINISHED"}
 assert sorted(o.name for o in bpy.context.scene.objects) == sorted(names)
 for obj in bpy.context.scene.objects:
     assert len(obj.data.color_attributes) and all(v > 0 for v in obj.dimensions), obj.name
+    if obj.name in {"Tundal", "Portal", "Gajura"}:
+        assert min(f.area for f in obj.data.polygons) > 1e-8
+        print(obj.name, "metres", [round(v, 3) for v in obj.dimensions], "triangles", len(obj.data.polygons))
 print("Round trip", len(names), "meshes,", sum(len(o.data.polygons) for o in bpy.context.scene.objects), "triangles")
