@@ -30,6 +30,8 @@ var arms: Array[Array] = []
 var legs: Array[Array] = []
 var surface := SurfaceTool.new()
 var fabric := StandardMaterial3D.new()
+static var cloth: ShaderMaterial
+var garment := false
 var binding: Skin
 var origin: Vector3
 var hinge: float
@@ -63,9 +65,13 @@ func _init():
 	fabric.cull_mode = BaseMaterial3D.CULL_DISABLED
 
 
-func begin():
+func begin(woven := false):
+	garment = woven
+	if woven and not cloth:
+		cloth = ShaderMaterial.new()
+		cloth.shader = preload("res://cloth.gdshader")
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	surface.set_material(fabric)
+	surface.set_material(cloth if woven else fabric)
 	surface.set_smooth_group(-1)
 
 
@@ -96,7 +102,11 @@ func triangle(color: Color, a: Vector3, b: Vector3, c: Vector3):
 			# Share vertices across the bend so sleeves and trouser legs stay closed.
 			var weight = smoothstep(hinge - 8., hinge + 8., p.y)
 			surface.set_weights(PackedFloat32Array([weight, 1. - weight, 0., 0.]))
-		surface.add_vertex(origin + p)
+		var point = origin + p
+		if garment:
+			surface.set_uv(Vector2(point.x, point.y))
+			surface.set_uv2(Vector2(point.z, 0.))
+		surface.add_vertex(point)
 
 
 # Bottom to top cross sections [height, half-width, half-depth, optional depth offset].
@@ -276,7 +286,7 @@ func set_appearance(seed_id: int):
 
 
 func dress(style: int):
-	begin()
+	begin(true)
 	attach(hips)
 	var pants = TROUSERS[(style + palette) % TROUSERS.size()]
 	shape(PALETTES[palette][KURTA] if style == KURTA else pants, [[-10, .2, .2], [-7, 15, 10], [-1, 17.5, 12], [8, 16, 11], [9, .2, .2]], 0., .76)
@@ -307,7 +317,7 @@ func dress(style: int):
 		for i in 3:
 			band(CREAM, Vector3(-3, -2 + i, -14 + i * 2), Vector3(3, -2 + i, -14 + i * 2), .73, 1.)
 	finish("Shoes")
-	begin()
+	begin(true)
 	tailor(style)
 	if palette:
 		accessories(style)

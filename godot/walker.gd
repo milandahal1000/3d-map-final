@@ -25,6 +25,7 @@ var avatar = preload("res://pedestrian.gd").new()
 var bike = preload("res://motorbike.gd").new()
 var cockpit: Node3D
 var headlamp = SpotLight3D.new()
+var shadow = MeshInstance3D.new()
 var step_off := 0.
 var first_person := false
 var arm := FOLLOW_DISTANCE
@@ -61,6 +62,9 @@ func _ready():
 	headlamp.light_energy = 0.
 	headlamp.hide()
 	add_child(headlamp)
+	shadow.mesh = preload("res://markets.gd").contact_shadow()
+	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(shadow)
 	hide()
 
 
@@ -327,6 +331,12 @@ func move(direction, camera, city, delta):
 	else:
 		grace_ticks = roundi(COYOTE_TIME * Engine.physics_ticks_per_second) if was_grounded else maxi(0, grace_ticks - 1)
 		buffered_ticks = maxi(0, buffered_ticks - 1)
+	shadow.visible = grounded and not fall
+	if shadow.visible:
+		var up = get_floor_normal() if is_on_floor() else Vector3.UP
+		var forward = avatar.basis.z.slide(up).normalized()
+		var size = Vector3(1., 1., 1.) if bike.visible else Vector3(.8, 1., .36)
+		shadow.transform = Transform3D(Basis(up.cross(forward), up, forward).scaled_local(size), up * .055)
 	var travel = Vector2(position.x - old.x, position.z - old.z)
 	var pace = travel.length() / delta
 	if fall:
