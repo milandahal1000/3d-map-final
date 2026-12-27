@@ -46,6 +46,19 @@ class StreetDetails(unittest.TestCase):
             tree = geo.STRtree(geo.linestrings(segments))
             self.assertFalse(tree.query(poles, predicate="dwithin", distance=radius).size)
 
+    def test_verges(self):
+        rows = self.records("verges").astype(float)
+        self.assertEqual(set(rows[:, 3]), {0, 1, 2})
+        self.assertTrue(np.all((rows[:, 4] >= .8) & (rows[:, 4] <= 1)))
+        # Check the long axis, including the bin at the end of each bench.
+        yaw = rows[:, 2]
+        span = 1.18 * np.column_stack((np.cos(yaw), -np.sin(yaw)))
+        axes = geo.linestrings(np.stack((rows[:, :2]-span, rows[:, :2]+span), axis=1))
+        paths = np.fromfile(MAP / "footpaths.bin", "<f4").reshape(-1, 4)
+        steps = np.stack((paths[:-1, :2], paths[1:, :2]), axis=1)
+        walks = geo.STRtree(geo.linestrings(steps[paths[:-1, 2] < paths[:-1, 3]]))
+        self.assertFalse(walks.query(axes, predicate="dwithin", distance=1.11).size)
+
     def test_shop_displays(self):
         rows = self.records("fronts").astype(float)
         self.assertEqual(set(map(tuple, rows[:, 4:])), {(a, b) for a in range(3) for b in range(3)})

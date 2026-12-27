@@ -188,6 +188,55 @@ def fronts(city, layers, roads, lines, walls, paths, poles):
     return groups
 
 
+def verges(city, layers, roads, lines, walls, paths, poles, shops):
+    # Place the long axis parallel to the street beyond the raised footpath.
+    # Keep gaps around entrances, side streets, trees and public transport.
+    reserved = [*np.asarray(city["trees"])[:, :2], *np.vstack(city["poles"])]
+    reserved.extend((x, -z) for rows in poles.values() for x, z, *_ in rows)
+    reserved.extend((s["point"][0], -s["point"][1]) for s in read("transit_stops"))
+    reserved.extend((a["point"][0], -a["point"][1]) for j in read("junctions") for a in j["arms"])
+    fixtures = STRtree(geo.points(reserved))
+    doors = STRtree(geo.points([(x, -z) for rows in shops.values() for x, z, *_ in rows]))
+    others = [r for layer in layers for r in layer["roads"] if "tunnel" not in r["tags"]]
+    clear = STRtree(geo.buffer([LineString(r["line"]) for r in others],
+                               [r["width_m"]*.5 + .58 for r in others]))
+    groups = defaultdict(list)
+    nearby = defaultdict(list)
+    for road, line in zip(roads, lines):
+        width = road["width_m"]
+        if width < 5. or line.length < 17 or road["tags"].get("bridge", "no") != "no":
+            continue
+        seed = zlib.crc32(road["id"].encode())
+        for side in [-1, 1]:
+            spacing = 17. if width >= 8. else 34.
+            for i, station in enumerate(np.arange(6.+(seed+side*4)%12, line.length-4., spacing)):
+                spot = line.interpolate(station)
+                vector = geo.get_coordinates(line.interpolate([station-1.,station+1.]))
+                direction = vector[1] - vector[0]
+                if np.linalg.norm(direction) < 1.5:
+                    continue
+                along = direction / np.linalg.norm(direction) * side
+                outward = np.array([-along[1], along[0]])
+                p = np.array([spot.x, spot.y]) + outward * (width*.5 + 2.53)
+                area = LineString([p-along*1.18, p+along*1.18])
+                if any(tree.query(area, predicate="dwithin", distance=d).size for tree,d in
+                       [(clear,.5), (paths,1.12), (walls,.62), (fixtures,1.23), (doors,2.7)]):
+                    continue
+                key = floor(p[0]/7), floor(p[1]/7)
+                if any(np.linalg.norm(p-q) < 7. for a in range(key[0]-1,key[0]+2)
+                       for b in range(key[1]-1,key[1]+2) for q in nearby.get((a,b), ())):
+                    continue
+                nearby[key].append(p)
+                choice = (seed + i*7 + side) % 5
+                # Keep benches and built planters close to settlements.
+                if not walls.query(area, predicate="dwithin", distance=17.).size:
+                    choice = 0
+                kind = (0, 1, 0, 2, 1)[choice]
+                groups[cell(*p)].append((p[0], -p[1], atan2(along[1], along[0]), kind,
+                                         .8+.2*((seed+i)%7)/6., (seed+i)%2))
+    return groups
+
+
 def build():
     city = read("city")
     layers = [json.loads((ROOT / f"data/processed/{name}.json").read_text())
@@ -198,7 +247,9 @@ def build():
     paths = walkways()
     poles = utilities(city, roads, lines, walls, paths)
     save("utilities", poles)
-    save("fronts", fronts(city, layers, roads, lines, walls, paths, poles))
+    shops = fronts(city, layers, roads, lines, walls, paths, poles)
+    save("fronts", shops)
+    save("verges", verges(city, layers, roads, lines, walls, paths, poles, shops))
 
 
 if __name__ == "__main__":

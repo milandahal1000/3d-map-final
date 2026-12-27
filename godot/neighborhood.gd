@@ -3,6 +3,7 @@ extends Node3D
 const Kit = preload("res://valley_kit.gd")
 const SHOPS = ["Sanjhya", "Masala", "Indigo", "Jade", "Produce", "Solar", "Cooler"]
 const STORES = ["Chiya", "Kirana", "Dhaka"]
+const VERGES = ["Understory", "Marigolds", "Bench"]
 # Tea and snack shops, provision merchants and fabric sellers in shop_signs.py.
 const SIGNS = [[2, 9, 21], [3, 10, 13], [15, 16, 22]]
 # Illustrative square furniture, independent of the surveyed landmark models.
@@ -19,6 +20,9 @@ const COURTS = {
 var shops = preload("res://tile_store.gd").new("shops")
 var fronts = preload("res://tile_store.gd").new("fronts")
 var utilities = preload("res://tile_store.gd").new("utilities")
+var verges = preload("res://tile_store.gd").new("verges")
+var leaves := ShaderMaterial.new()
+var flowers := ShaderMaterial.new()
 var wire := ShaderMaterial.new()
 var active := {}
 var last := Vector2i.MAX
@@ -29,6 +33,9 @@ var flags := ShaderMaterial.new()
 func _ready():
 	flags.shader = preload("res://flags.gdshader")
 	wire.shader = preload("res://cable.gdshader")
+	leaves.shader = preload("res://verge.gdshader")
+	flowers.shader = leaves.shader
+	flowers.set_shader_parameter("soil_height", .462)
 
 
 func stream(here: Vector2, modern: bool, detail: int):
@@ -62,6 +69,7 @@ func block(key, modern, detail):
 	var items = {}
 	power_lines(key, parent, items, detail)
 	storefronts(key, parent, items, detail)
+	plant_verge(key, parent, items, detail)
 	var rows = shops.read(key).to_float32_array()
 	for i in range(0, rows.size(), 6):
 		var kind = int(rows[i])
@@ -97,8 +105,51 @@ func block(key, modern, detail):
 			batch.visibility_range_end = POLE_RANGE[detail]
 		if id == "Flags":
 			batch.material_override = flags
+		if id in VERGES:
+			batch.visibility_range_end = [45., 68., 90., 120.][detail]
+			batch.layers = city.HIDE_FROM_MIRROR
+			if id != "Bench":
+				batch.material_override = leaves if id == "Understory" else flowers
 		parent.add_child(batch)
 	return parent
+
+
+func plant_verge(key, parent, items, detail):
+	var rows = verges.read(key).to_float32_array()
+	var city = get_parent()
+	var body: StaticBody3D
+	for i in range(0, rows.size(), 6):
+		var x = rows[i]
+		var z = rows[i+1]
+		var yaw = rows[i+2]
+		var kind = int(rows[i+3])
+		var size = rows[i+4]
+		# Reduce soft planting on Low without changing physical obstacles.
+		if kind == 0 and rows[i+5] > .5:
+			if detail == 0:
+				continue
+			yaw += PI
+		var basis = Basis(Vector3.UP, yaw)
+		var pos = Vector3(x, city.terrain_height(x,z), z)
+		if kind != 0:
+			var end = basis.x * 1.12 * size
+			var left = city.terrain_height(x-end.x,z-end.z)
+			var right = city.terrain_height(x+end.x,z+end.z)
+			var low = minf(pos.y, minf(left,right))
+			if maxf(pos.y, maxf(left,right)) - low > .16:
+				continue
+			pos.y = low - .015
+			if not body:
+				body = StaticBody3D.new()
+				parent.add_child(body)
+			var box = BoxShape3D.new()
+			box.size = (Vector3(2.04,.46,.82) if kind == 1 else Vector3(2.26,.96,.62)) * size
+			var col = CollisionShape3D.new()
+			col.shape = box
+			col.transform = Transform3D(basis, pos + Vector3.UP * box.size.y * .5)
+			body.add_child(col)
+		var pose = Transform3D(basis.scaled_local(Vector3.ONE * size), pos)
+		items.get_or_add(VERGES[kind], []).append(pose)
 
 
 func storefronts(key, parent, items, detail):

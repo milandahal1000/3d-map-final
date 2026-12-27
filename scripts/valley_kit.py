@@ -413,6 +413,74 @@ def shopfront(name, dye):
 for name, colour in [("Chiya","217476"), ("Kirana","b64526"), ("Dhaka","79305c")]:
     shopfront(name, colour)
 
+# Folded, tapered leaves with a raised midrib. Leaves and blooms above the
+# bases sway in Godot, so keep all stone and brick below the first blades.
+def rosette(x, y, z, size, seed):
+    for i in range(13):
+        angle = seed + i*2.4
+        radial = Vector((math.cos(angle), 0, math.sin(angle)))
+        up = Vector((0,1,0))
+        foot = Vector((x,y,z)) + radial*.037
+        scale = size * (.87+.14*math.sin(i))
+        span = up.cross(radial) * scale * .081
+        out = radial * scale * (.255-.011*i)
+        arch = up * scale * (.29+.025*i)
+        base = foot + arch*.45 + out*.17
+        crest = foot + arch + out*.66
+        tip = foot + arch*(.64+.06*i) + out*1.36
+        solid([foot,base-span,base+up*.046,base+span,crest-span*.81,
+               crest+up*.043,crest+span*.81,tip],
+              [(0,1,2),(0,2,3),(1,4,5,2),(2,5,6,3),(4,7,5),(5,7,6)],
+              ["395225","65862f","477430","8eaa45","2c6239"][(i+seed)%5])
+
+
+for i in range(7):
+    rosette((i-3)*.285,-.046,.093*math.sin(i*2.),1.15+.39*math.sin(i*5.),i)
+for i in range(9):
+    x = i*.225-.89
+    box(x,.014,.26*math.cos(i*3.),.194,.118,.155,"8c816a",i*1.46,"Y")
+part("Understory")
+
+box(0,.155,0,1.94,.44,.686,"763d2a")
+for s in [-1,1]:
+    for j in range(2):
+        for i in range(7):
+            box((i-3)*.276,.092+j*.173,s*.352,.264,.154,.052,["984d33","b56243","a4522f"][(i+j)%3])
+box(0,.392,0,2.04,.113,.82,"baaa8b")
+box(0,.453,0,1.83,.018,.626,"453327")
+for i in range(6):
+    x = (i-2.5)*.29
+    rosette(x,.44,0,.69,i+3)
+    for j in range(3):
+        y = .864+.119*math.cos(i+2*j)
+        end = (x+.092*(j-1),y,.186*math.sin(i*2+j))
+        rod((x,.45,0),end,.009,"516f27",4)
+        lathe((end[0],y-.066,end[2]),(end[0],y+.068,end[2]),
+              [(0,.023),(.29,.067),(.72,.077),(1,.042)],["e9750d","ffbf1f","ffa21a"][(i+j)%3],6)
+part("Marigolds")
+
+# Slatted street bench on cast iron runners, with a lidded litter bin.
+for side in [-1,1]:
+    for z in [-.224,.224]:
+        box(.279+side*.604,.184,z,.074,.52,.075,iron)
+    box(.279+.604*side,.413,0,.088,.072,.585,iron)
+    box(.279+.604*side,.68,-.256,.063,.565,.072,iron,-.157)
+for i in range(5):
+    box(.279,.479,(i-2)*.116,1.705,.066,.103,teak)
+for i in range(3):
+    box(.279,.632+i*.136,-.202-i*.022,1.705,.113,.044,"a75d32",-.157)
+    for s in [-1,1]:
+        rod((.279+s*.604,.632+i*.136,-.19-i*.022),(.279+s*.604,.632+i*.136,-.167-i*.022),.014,iron,6)
+lathe((-.866,-.067,0),(-.866,.749,0),[(0,.191),(.91,.225),(1,.235)],"275848")
+rod((-.866,.726,0),(-.866,.867,0),.193,"1e2622")
+lathe((-.866,.864,0),(-.866,.963,0),[(0,.253),(.37,.25),(1,.18)],"276957")
+for x in [-1.07,-.662]:
+    box(x,.801,0,.053,.193,.059,iron)
+for i in range(12):
+    a = math.tau*i/12
+    box(-.866+.218*math.sin(a),.419,.218*math.cos(a),.047,.546,.024,"327462",a,"Y")
+part("Bench")
+
 assert bpy.ops.export_scene.gltf(filepath=str(OUT), export_format="GLB", export_yup=True,
                                  export_animations=False, export_vertex_color="ACTIVE") == {"FINISHED"}
 bpy.ops.wm.read_factory_settings(use_empty=True)
