@@ -8,6 +8,7 @@ The start screen opens without creating the world. After you choose a starting p
 - Terrain, core buildings, collision walls, street decorations and district building meshes load in spatial cells. Distant cells leave the scene. The graphics preset sets the detailed terrain radius between 950 and 2,450 metres.
 - Each map mask keeps one small overview and at most nine full-resolution pages. Neighbouring pages share an eight-pixel border on both sides. The shader uses the overview until the requested page is available. The six source layers use at most 60 texture layers in total.
 - The traffic and footpath graphs retain their original row IDs. A small page cache follows links across cells. Spawn records, markings, signals, trees and bridge decks use local spatial indexes. NPC positions and interactions advance in physics time. The game uploads vehicle poses and animates walking skeletons once per rendered frame.
+- Sidewalks use 100 m cells and road markings use 112 m cells. Each keeps a five-by-five window. A jump loads the inner nine cells immediately. During a ride, overlapping cells stay in the scene and workers decompress the newly exposed outer cells. The sidewalk index stores the footpath row, first subdivision and total subdivision count for each strip. Adjacent strips share endpoint positions and texture coordinates.
 - The [modern overlay](modern.md) opens only while Modern is selected. Landmark models load on approach and release when their date changes or they leave the surrounding area.
 
 The game keeps shared materials, a coarse horizon, navigation and place indexes, building and water masks, and some fixed market and utility objects in memory. Opening the map uses a valley overview with street lines for the visible area. These shared resources and nearby collision meshes still take time to initialise.
@@ -38,6 +39,18 @@ python3 -m unittest discover -s tests -p test_material_bakes.py
 .tools/godot --headless --path godot --script ../tests/avatar.gd
 .tools/godot --headless --path godot --script ../tests/asan.gd
 .tools/godot --headless --path godot --script ../tests/terrain.gd
+```
+
+## Street reflections
+
+The [Kalimati capture](../godot/map/street_probe.png) supplies a shared approximation of the skyline for windows, vehicles and puddles. Its transparent sky takes the current weather and daylight. The effect fades at higher elevations. Nearby headlight and brake-light patches move with the actual traffic. The skyline does not include moving objects or change to match each street.
+
+To refresh the capture after changing buildings, run these commands from the repository root on a graphical desktop. Keep the checked-in `street_probe.png.import` settings so Godot reads six horizontal faces in the correct order. The last command compares 18 GPU samples with the source image.
+
+```sh
+.tools/godot --path godot --disable-vsync --script ../scripts/bake_street_probe.gd
+.tools/godot --headless --path godot --import
+.tools/godot --path godot --resolution 320x240 --script ../tests/street_probe.gd
 ```
 
 ## Rebuilding the offline cache

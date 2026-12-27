@@ -196,20 +196,22 @@ Reference photos stay on your computer. The app keeps a preview in memory until 
 
 ### Graphics controls
 
-Choose **Settings → Adjust graphics** to see the frame rate while changing the current view. Select a preset to reset all four options. The start screen defaults to Medium. Start on Low for integrated graphics.
+Choose **Settings → Adjust graphics** to see the frame rate while changing the current view. Select a preset to reset all four options. The start screen defaults to Medium with automatic 3D resolution. Try Low if riding still feels uneven.
 
 | Preset | 3D resolution | Edge smoothing | Shadows | Models and effects |
 |---|---:|---|---|---|
 | Low | 75% | Off | Off | Low |
-| Medium | 100% | Fast | 175 m | Medium |
+| Medium | Auto 75–100% | Fast | 175 m | Medium |
 | High | 100% | 4× MSAA | 310 m | High |
 | Ultra | 100% | 4× MSAA | 425 m | Ultra |
 
-Fast smooths edges before the map and text are drawn. For sharper thin details, try **2×** or **4×**. For a smoother walk, reduce **3D resolution** to 90% or 85%. The interface stays at the window resolution. **Models and effects** controls how quickly distant models simplify. Low skips ambient animals, bloom and sunbeams. High uses more depth samples for the sunbeams. Turn off shadows to disable both cast shadows and sunbeams.
+**Auto** starts at 100% and adjusts the 3D image to target 30 FPS. It lowers resolution when several frames take too long and raises it after sustained faster rendering. The map, controls and text stay at window resolution. Auto returns to 100% for photo mode and split comparisons. Choose any percentage to lock the resolution. See the [motorbike ride tests](docs/VERIFICATION.md#motorbike-frame-times) for measured performance.
+
+Fast smooths edges before the map and text are drawn. For sharper thin details, try **2×** or **4×**. **Models and effects** controls how quickly distant models simplify. Low skips ambient animals, bloom and sunbeams. High uses more depth samples for the sunbeams. Turn off shadows to disable both cast shadows and sunbeams.
 
 ### How the world loads
 
-Terrain, buildings, street markings, bridges, street objects and detailed ground textures follow the player or camera. The game loads nearby collision geometry first, reads surrounding tiles in the background and releases distant areas as you travel. The overview, distant terrain, shared models, coverage masks and navigation indexes stay available. See [streaming and rebuild steps](docs/streaming.md).
+Terrain, buildings, sidewalks, street markings, bridges, street objects and detailed ground textures follow the player or camera. The game loads nearby collision geometry first, reads surrounding tiles in the background and releases distant areas as you travel. The overview, distant terrain, shared models, coverage masks and navigation indexes stay available. See [streaming and rebuild steps](docs/streaming.md).
 
 ## Historical limits
 
