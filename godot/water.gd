@@ -119,7 +119,7 @@ func reflect_view(camera, detail):
 		mirror.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		return
 	var size = camera.get_viewport().get_visible_rect().size
-	var width = [368, 640, 960][detail]
+	var width = [368, 640, 960, 1280][detail]
 	mirror.size = Vector2i(width, roundi(width * size.y / size.x))
 	eye.fov = camera.fov
 	# Reflect all three axes, then invert the up axis to restore a right-handed camera.

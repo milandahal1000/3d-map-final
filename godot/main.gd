@@ -68,6 +68,7 @@ const PRESETS = [
 	{"scale": 0, "aa": 0, "shadows": 0, "detail": 0},
 	{"scale": 3, "aa": 1, "shadows": 1, "detail": 1},
 	{"scale": 3, "aa": 3, "shadows": 2, "detail": 2},
+	{"scale": 3, "aa": 3, "shadows": 3, "detail": 3},
 ]
 var options: Dictionary
 var nepali = false
@@ -223,7 +224,13 @@ func light():
 	env.ambient_light_color = Color("708bb8").lerp(Color("ebf1ff"), day)
 	env.ambient_light_sky_contribution = lerpf(.36, .72, day)
 	env.ambient_light_energy = lerpf(.41, .435 + high * .15, day)
-	env.tonemap_exposure = lerpf(1.33, .98, day)
+	env.tonemap_exposure = lerpf(1.33, 1.04, day)
+	env.adjustment_enabled = true
+	env.adjustment_contrast = lerpf(1.045, 1.09, dusk)
+	env.adjustment_saturation = lerpf(1.065, .88, rain)
+	env.adjustment_brightness = lerpf(1., 1.065, dusk)
+	sun.light_color = sun.light_color.lerp(Color("ffab61"), dusk * .64)
+	sun.light_energy *= 1. + .27 * dusk
 	env.glow_intensity = lerpf(.78, .33, day)
 	env.glow_hdr_threshold = lerpf(.48, .95, day)
 	env.glow_bloom = lerpf(.056, .013, day)
@@ -233,9 +240,9 @@ func light():
 	var haze = Color("f0c29d").lerp(Color("b5bfc5"), minf(high * 1.6, 1.))
 	env.fog_light_color = Color("283756").lerp(haze.lerp(Color("b4bbc5"), rain), day)
 	var sky = env.sky.sky_material
-	sky.sky_top_color = Color("080f29").lerp(Color("638ea7").lerp(Color("4c5e70"), rain), day)
+	sky.sky_top_color = Color("080f29").lerp(Color("5988b5").lerp(Color("4c5e70"), rain), day)
 	var horizon = Color("d7d8d9").lerp(Color("a6b1bc"), rain)
-	sky.sky_cover_modulate = Color(.78, .84, .92, rain * lerpf(.09, .35, day))
+	sky.sky_cover_modulate = Color(.93, .927, .947, lerpf(.12, .37, rain) * day)
 	sky.sun_angle_max = 7.
 	solar_disc.basis = sun.basis
 	solar_disc.light_color = sun.light_color
@@ -288,19 +295,26 @@ func graphics(index):
 
 
 func apply_graphics():
+	if city.detail != options.detail:
+		city.detail = options.detail
+		city.last_floor = Vector2.INF
+		city.forest.last = Vector2i.MAX
+		for layer in [city.districts, city.lalitpur, city.north]:
+			layer.last = Vector2.INF
+		city.stream(map_position())
 	env.ssao_enabled = options.detail > 0
 	env.glow_enabled = options.detail > 0
-	shafts.material_override.set_shader_parameter("samples", 28 if options.detail == 2 else 14)
+	shafts.material_override.set_shader_parameter("samples", [0,14,28,36][options.detail])
 	sun.shadow_enabled = options.shadows > 0
 	var quality = RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM
-	if options.shadows == 2:
+	if options.shadows >= 2:
 		quality = RenderingServer.SHADOW_QUALITY_SOFT_HIGH
 	RenderingServer.directional_soft_shadow_filter_set_quality(quality)
-	sun.directional_shadow_max_distance = 310. if options.shadows == 2 else 175.
+	sun.directional_shadow_max_distance = [175.,175.,310.,425.][options.shadows]
 	smoothing.visible = options.aa == 1
 	var view = get_viewport()
 	view.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][options.aa]
-	view.mesh_lod_threshold = [3., 1.4, .8][options.detail]
+	view.mesh_lod_threshold = [3., 1.4, .8, .53][options.detail]
 	view.scaling_3d_scale = SCALES[options.scale] * .01
 
 
@@ -781,6 +795,8 @@ func capture():
 				graphics(0)
 			"high":
 				graphics(2)
+			"ultra":
+				graphics(3)
 			"night", "dusk", "outage":
 				hour = 18.25 if action == "dusk" else 20.
 				load_shedding = action == "outage"

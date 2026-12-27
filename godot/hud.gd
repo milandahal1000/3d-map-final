@@ -590,7 +590,7 @@ func option_row(y, title, choices, selected, key):
 
 
 func preset_row(y, title):
-	var names = lang(["Low", "Medium", "High"], ["न्यून", "मध्यम", "उच्च"])
+	var names = lang(["Low", "Medium", "High", "Ultra"], ["न्यून", "मध्यम", "उच्च", "अति उच्च"])
 	var selected = game.PRESETS.find(game.options)
 	if selected == -1:
 		title += lang("  ·  Custom", "  ·  आफ्नै")
@@ -620,8 +620,8 @@ func graphics_options():
 	option_row(
 		243, lang("Edge smoothing", "किनारा मिलाउने"), [off, lang("Fast", "छिटो"), "2×", "4×"], opts.aa, "aa"
 	)
-	option_row(335, lang("Shadow distance", "छायाको दूरी"), [off, "175 m", "310 m"], opts.shadows, "shadows")
-	var detail = lang(["Low", "Medium", "High"], ["न्यून", "मध्यम", "उच्च"])
+	option_row(335, lang("Shadow distance", "छायाको दूरी"), [off, "175 m", "310 m", "425 m"], opts.shadows, "shadows")
+	var detail = lang(["Low", "Medium", "High", "Ultra"], ["न्यून", "मध्यम", "उच्च", "अति उच्च"])
 	option_row(427, lang("Models and effects", "नमुना र प्रभावहरू"), detail, opts.detail, "detail")
 	button(
 		frame,

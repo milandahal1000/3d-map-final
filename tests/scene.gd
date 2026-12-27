@@ -540,12 +540,14 @@ func check_graphics(game):
 	click(origin + Vector2(230, 300))
 	check(view.msaa_3d == Viewport.MSAA_2X and not game.smoothing.visible, "smoothing modes are exclusive")
 	click(origin + Vector2(75, 390))
-	click(origin + Vector2(310, 480))
+	click(origin + Vector2(236, 480))
 	check(
 		not game.sun.shadow_enabled and is_equal_approx(view.mesh_lod_threshold, .8), "shadow and model overrides"
 	)
 	check(game.PRESETS.find(game.options) == -1, "custom graphics leave presets unchanged")
 	click(origin + Vector2(310, 114))
+	check(game.city.detail == 3 and game.sun.directional_shadow_max_distance == 425., "ultra preset")
+	click(origin + Vector2(236, 114))
 	check(view.msaa_3d == Viewport.MSAA_4X and game.sun.directional_shadow_max_distance == 310., "high preset")
 	click(origin + Vector2(75, 114))
 	check(not game.sun.shadow_enabled and view.msaa_3d == Viewport.MSAA_DISABLED, "low preset")
