@@ -55,7 +55,6 @@ func _ready():
 	resized.connect(layout)
 	layout()
 	build()
-	ResourceLoader.load_threaded_request(SCENE)
 
 
 func layout():
@@ -152,15 +151,18 @@ func start(ride: bool):
 	notice = caption(content, "नक्सा खोल्दै…" if ne else "Loading the valley…", 0, 253, 542, 51, 26, GOLD)
 	caption(content, "M   नक्सा      V   मोटरसाइकल      Y   समय" if ne else "M   Map       V   Mount or dismount       Y   Switch era",
 		0, 321, 540, 36, 17, PAPER)
-	while ResourceLoader.load_threaded_get_status(SCENE) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-		await get_tree().process_frame
-	if ResourceLoader.load_threaded_get_status(SCENE) != ResourceLoader.THREAD_LOAD_LOADED:
+	# Load script resources on the main thread after the menu paints.
+	# Godot 4.8 leaves orphaned references when this scene's script tree
+	# compiles on a worker. The separate map payload jobs still run there.
+	await RenderingServer.frame_post_draw
+	var scene = load(SCENE)
+	if not scene:
 		notice.text = "नक्सा खुलेन" if ne else "Couldn't open the map"
 		return
 	var place = ROWS[0][int(ne)][picks[0]+1]
 	notice.text = place + " तयार हुँदैछ…" if ne else "Preparing the streets of " + place + "…"
 	await RenderingServer.frame_post_draw
-	var game = ResourceLoader.load_threaded_get(SCENE).instantiate()
+	var game = scene.instantiate()
 	game.nepali = ne
 	game.hour = HOURS[picks[2]]
 	game.start_site = SITES[picks[0]]
