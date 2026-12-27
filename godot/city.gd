@@ -136,6 +136,8 @@ func _ready():
 	for point in data.bridge:
 		bridge.append(Vector2(point[0], -point[1]))
 	facade.shader = FACADE
+	facade.set_shader_parameter("masonry", preload("res://map/masonry.png"))
+	ground.set_shader_parameter("asphalt", preload("res://map/asphalt.png"))
 	facade.set_shader_parameter("shop_signs", preload("res://map/shop_signs.png"))
 	ground.set_shader_parameter("core", Vector4(bounds.position.x, bounds.position.y, bounds.size.x, bounds.size.y))
 	ground.set_shader_parameter("relief", preload("res://map/relief.png"))

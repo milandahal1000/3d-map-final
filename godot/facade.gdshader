@@ -4,14 +4,18 @@ render_mode cull_disabled;
 uniform float electricity = 0.;
 uniform bool contemporary = false;
 uniform float monsoon = 0.;
+uniform sampler2D masonry : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D streetlights : filter_linear_mipmap, repeat_disable;
 uniform sampler2D shop_signs : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 core;
 varying vec3 world;
 varying vec2 roof_uv;
+varying vec2 wall_uv;
 void vertex(){
     world=VERTEX;
     roof_uv=UV;
+    // Metres along each wall. Brick size is independent of the window count.
+    wall_uv=vec2(dot(VERTEX,cross(NORMAL,vec3(0.,1.,0.))),VERTEX.y)/3.2;
     if (UV2.x==5. || UV2.x==-3.) {
         // Project onto the slope so courses stay parallel on tapered tiers.
         vec3 across=normalize(cross(NORMAL,vec3(0.,1.,0.)));
@@ -89,18 +93,19 @@ void fragment(){
         bool gallery=wood && UV.y>=1. && UV.y<3. && layout>.3;
         vec3 dark=wood?vec3(.162,.084,.056):vec3(.146,.158,.163);
         vec3 trim=mix(COLOR.rgb*.54,vec3(.98,.925,.807),step(.38,paint));
+        vec4 surface=texture(masonry,wall_uv+vec2(paint,layout));
+        bool exposed_brick=false;
         if(wood || blank){
-            vec2 brick=UV*vec2(10.,28.);
-            brick.x+=mod(floor(brick.y),2.)*.5;
             // Shared walls remain windowless above a lower neighbour.
             if(blank) c=mix(vec3(.58,.32,.225),c,.23);
-            c*=tile_tint(brick,COLOR.a,1.,.72);
-            c*=1.-.18*tile_detail(brick)*max(step(.89,fract(brick.y)),step(.955,fract(brick.x)));
+            c*=1.+fine*((surface.b-.50)*vec3(.71,.91,1.04)+.4*(surface.a-.5));
             if(blank && (f>.94 || p.x>.47)) c=mix(COLOR.rgb,vec3(.54,.49,.43),.78);
-            if(wood && (f>.94 || f<.036)) c=dark;
-            if(gallery && p.y>.38) c=dark*(1.17+.57*fine*step(abs(p.y-.401),.011));
+            else if(gallery && p.y>.38) c=dark*(1.17+.57*fine*step(abs(p.y-.401),.011));
+            else if(wood && (f>.94 || f<.036)) c=dark;
+            else exposed_brick=true;
         }else{
             c*=tile_tint(UV,COLOR.a,0.,palace?.23:.44);
+            c*=1.+(surface.a-.5)*fine*(palace?.34:.68);
             if(modern){
                 c*=mix(vec3(.82,1.,1.03),vec3(1.03,.90,.80),paint);
                 if(balcony && !projecting) c*=.50+.34*(1.-f);
@@ -112,6 +117,7 @@ void fragment(){
         if(!blank && UV.y>=0.){
             bool shop=UV.y<1. && UV2.y>.5;
             if(shop && p.x<.448 && f<.875){
+                exposed_brick=false;
                 c=dark;
                 if(f>.72){
                     float index=floor(bay*23.98);
@@ -144,6 +150,7 @@ void fragment(){
                 float top=palace?.62+sqrt(max(0.,.0625-p.x*p.x)):.794;
                 float panes=wood?(gallery?5.:3.):(half_w>.30?3.:2.);
                 if(p.x<half_w+.042 && f>bottom-.038 && f<top+.041){
+                    exposed_brick=false;
                     c=modern && paint>.68?trim:dark;
                     if(p.x<half_w && f>bottom && f<top) {
                         float pane=(v.x-.5)/(2.*half_w)+.5;
@@ -165,8 +172,10 @@ void fragment(){
                         }
                     }
                 }
-                if(p.x<half_w+.081 && (abs(f-top-.054)<.022 || abs(f-bottom+.045)<.02))
+                if(p.x<half_w+.081 && (abs(f-top-.054)<.022 || abs(f-bottom+.045)<.02)){
+                    exposed_brick=false;
                     c=wood?dark:trim;
+                }
                 if(balcony && !projecting && f<.388){
                     if(f<.12) c=trim*.84;
                     else if(f>.36 || abs(f-.234)<.008 || fract(v.x*9.)<.115*fine) c=dark;
@@ -176,9 +185,12 @@ void fragment(){
             }
         }
         if(fine>0.){
-            vec2 q=vec2(world.x+world.z,world.y);
-            float streak=hash(floor(q*vec2(8.,.38)));
-            float aging=.075*(streak-.5)-.18*(1.-smoothstep(.0,.39,UV.y));
+            if(exposed_brick){
+                vec3 up=mat3(VIEW_MATRIX)[1];
+                vec2 slope=(surface.rg-.5)*.86*fine;
+                NORMAL=normalize(NORMAL+cross(NORMAL,up)*slope.x+up*slope.y);
+            }
+            float aging=-.18*(1.-smoothstep(.0,.39,UV.y));
             c*=1.+aging*fine*(contemporary?.63:1.);
             if(wood && !blank && f>.84 && f<.9){
                 c*=.79+.18*step(.39,fract(v.x*21.));

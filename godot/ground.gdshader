@@ -18,6 +18,7 @@ uniform vec4 sites[4];
 uniform float monsoon = 0.0;
 uniform float rain_time = 0.;
 uniform vec4 wet_sky : source_color;
+uniform sampler2D asphalt : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D relief : filter_linear_mipmap_anisotropic, repeat_enable;
 instance uniform float wave_scale = 0.;
 varying vec3 world;
@@ -143,19 +144,16 @@ void fragment() {
         vec3 sandstone=mix(vec3(.68,.465,.328),vec3(.562,.483,.413),hash(floor(slab)));
         sandstone*=1.+.74*stain+.34*grit-.26*joint;
         base=mix(base,sandstone,paving*.74*fade);
-        // Warp the edge of an older asphalt patch, with exposed aggregate.
-        if(road>.05 && square<.1) {
-            vec2 broken=p*.49+vec2(noise(p*1.37),noise(p*.83))*.24;
-            float wear=noise(broken*.66)+.085*noise(p*8.);
-            float repair=smoothstep(.652,.682,wear);
-            float crack=1.-smoothstep(.0,.017+fwidth(wear),abs(wear-.654));
-            float chips=hash(floor(p*53.))-.5;
-            base+=road*fade*(.062*chips-.044*repair-.092*crack);
-            base*=1.-fade*road*.10*smoothstep(.765,.82,wear);
-        }
     }
+    // World-aligned data remains continuous across streamed patches. The second,
+    // coarser sample breaks up the eight metre repeat and varies the tar colour.
+    float tarmac=road*(1.-square)*(1.-roads.g)*fade;
+    vec4 tar=texture(asphalt,p*.125);
+    float repair=texture(asphalt,p.yx*vec2(-.041,.041)).a-.5;
+    base+=tarmac*(.32*(tar.b-.51)-.16*repair-.037-.10*grit);
     base=mix(base,grass,roads.g);
     vec2 bump=paving_axis*(surface.rg-.5)*fade*paving*(1.-road)*(1.-roads.g);
+    bump+=(tar.rg-.5)*tarmac*.76;
     NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*vec3(bump.x,0.,bump.y));
     if(wave_scale>0.){
         roads=vec3(0.,0.,1.);
@@ -182,7 +180,7 @@ void fragment() {
         EMISSION=base*vec3(1.25,.75,.32)*texture(streetlights,UV).r*electricity;
     }
     ALBEDO=base*(1.-monsoon*.12);
-    ROUGHNESS=mix(.98,.29,roads.b)-monsoon*.13;
+    ROUGHNESS=mix(.98-tarmac*(.12+.31*tar.a),.29,roads.b)-monsoon*.13;
     SPECULAR=.12+roads.b*.29;
     if(roads.b>.01){
         vec2 slope=waves(p).yz*(wave_scale>0. ? wave_scale : 1.);
@@ -232,8 +230,8 @@ void fragment() {
     }
     if(monsoon>0. && fade>0.){
         float wettable=max(square,smoothstep(.06,.17,roads.r))*(1.-roads.g)*(1.-roads.b)*(1.-river);
-        float rough=noise(p*vec2(8.,14.))-.5;
-        float low=noise(p*.64)-2.*stain+.16*rough+monsoon*.14;
+        float rough=tar.b-.5;
+        float low=tar.a+repair*.62-1.65*stain+.16*rough+monsoon*.14;
         float puddle=wettable*monsoon*fade*(.12+.88*smoothstep(.64,.78,low));
         float grazing=1.-max(dot(NORMAL,VIEW),0.);
         float sheen=puddle*(.09+.35*grazing*grazing+rough*.09);
