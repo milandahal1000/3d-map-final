@@ -27,6 +27,10 @@ def package(system, extension):
         "godot/map/walks.json",
         "godot/map/districts.json",
         "godot/map/bhaktapur_walks.json",
+        "godot/map/modern.json",
+        "godot/map/modern_blocks.bin",
+        "docs/modern.md",
+        "docs/streaming.md",
         "data/landmarks/landmarks.json",
         "docs/osm.md",
         "docs/extension.md",
@@ -48,9 +52,7 @@ def package(system, extension):
             shutil.copyfile(ROOT / file, target)
         paths.append(target)
     intro = (ROOT / "README.md").read_text().split("## Start the app")[1].split("## Historical limits")[0]
-    intro = intro.replace(
-        "From the project root on this laptop, run `./build/linux/Kathmandu2071.x86_64`. ", ""
-    )
+    intro = intro.replace("docs/streaming.md", "streaming.md")
     guide = folder / "START.md"
     guide.write_text(
         "# Kathmandu 2071\n" + intro + "\nSee ACCURACY_LOG.md and SOURCES.md for limitations and credits.\n"

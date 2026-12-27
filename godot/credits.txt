@@ -2,6 +2,9 @@
 [url=https://www.openstreetmap.org/copyright]© OpenStreetMap contributors[/url]
 Map database under [url=https://opendatacommons.org/licenses/odbl/1-0/]ODbL 1.0[/url]. The release includes osm.json, extension.json, boundary.json and valley.json with matching documentation. District blocks, tree placement and channel widths are estimates. The April map has gaps.
 
+[b]Modern view[/b]
+Selected building footprints from [url=https://download.geofabrik.de/asia/nepal.html]Geofabrik Nepal, 26 December 2026[/url]. © OpenStreetMap contributors, ODbL 1.0. The 2015 streets and underlying buildings remain. Heights, architecture, markets, flags, pedestrians and animals are illustrative.
+
 [b]Elevation[/b]
 [url=https://registry.opendata.aws/copernicus-dem/]Copernicus DEM GLO-30[/url], N27 E085
 Terrain produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
@@ -14,7 +17,7 @@ Select a landmark for the photograph, photographer, license, date and historical
 Only Kasthamandap and Dharahara change on the April 2015 map. The tower spacing uses [url=https://www.openstreetmap.org/node/3498367331/history/5]the old site[/url] and [url=https://www.openstreetmap.org/node/11622074774/history/4]the new site[/url] from © OpenStreetMap contributors, ODbL 1.0. The memorial canopy is approximate. Select either site in Rebuilt for the photograph and sources.
 
 [b]Valley heritage[/b]
-The 60.48 km² map combines Kathmandu municipality and the Ring Road interior. Patan, Swayambhunath and Boudhanath connect to the surrounding streets. Bhaktapur is a separate 480 m square. The model uses 92 mapped parts on 19 structures, including [url=https://www.openstreetmap.org/way/263452419/history]Pashupatinath[/url]. Roof shapes, screens and heights are estimates. In Bhaktapur, the temple site follows the [url=https://danam.cats.uni-heidelberg.de/report/75171568-d049-4c63-9fce-ddf40dc4e157]Vatsala plan[/url]. The 2015 map gives this footprint a different name.
+The 60.48 km² map combines Kathmandu municipality and the Ring Road interior. Patan, Swayambhunath and Boudhanath connect to the surrounding streets. The 480 m Bhaktapur heritage area sits within the continuous three-district map. The model uses 92 mapped parts on 19 structures, including [url=https://www.openstreetmap.org/way/263452419/history]Pashupatinath[/url]. Roof shapes, screens and heights are estimates. In Bhaktapur, the temple site follows the [url=https://danam.cats.uni-heidelberg.de/report/75171568-d049-4c63-9fce-ddf40dc4e157]Vatsala plan[/url]. The 2015 map gives this footprint a different name.
 
 [b]Old city walks[/b]
 Shop names and signs are fictional. Market stalls, parked motorbikes, street shrines, the rickshaw and Ghantaghar are estimates. The clock hands are fixed. The April map shows Ratna Park while it was [url=https://kathmandupost.com/editorial/2015/08/11/space-and-the-city]closed for renovation[/url]. Walking access is illustrative. Sundhara's spout positions and the water level at Rani Pokhari are estimates. The island temple's dome is visible in [url=https://commons.wikimedia.org/wiki/File:Ranipokhari1.jpg]a photograph from 29 April[/url].
