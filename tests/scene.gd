@@ -1169,11 +1169,16 @@ func run():
 		check(pair[0].visible, id + " restore")
 	wheel(MOUSE_BUTTON_WHEEL_DOWN)
 	# Cross the old edge of the Boudha visit on a continuous street from Tusal.
+	# Start each long walk with repeatable traffic, independent of the previous tour.
+	game.city.traffic.rng.seed = 2071
+	game.city.traffic.signals.clock = 0.
 	game.visit("tusal")
 	await walk_route(game, [
 		[5073.945, -1738.357], [5173.621, -1747.545], [5195.06, -1751.27],
-		[5301.249, -1769.736], [5387.449, -1785.322], [5414.956, -1792.203],
-		[5464.304, -1790.028], [5474.381, -1817.399],
+		[5300., -1776.7], [5385.9, -1792.2], [5394.6, -1794.4], [5413., -1794.1],
+		# Take the north footpath before the junction instead of turning across a live lane.
+		[5422., -1798.6], [5446.2, -1797.3], [5464.4, -1797.1],
+		[5466.7, -1796.5], [5474.381, -1817.399],
 	])
 	game.visit("pashupatinath")
 	await walk_route(game, [[4177.043, -630.016], [4190.428, -621.292]])
@@ -1211,7 +1216,9 @@ func run():
 	check(absf(game.walker.position.y - game.city.pins.rani_pokhari.y - .15) < .02, "walk onto raised bridge from bank")
 	game.home()
 	game.switch_mode("walk")
-	# Follow the historic Yogbir Singh Marg from the square, keeping left through narrow bends.
+	game.city.traffic.rng.seed = 2071
+	game.city.traffic.signals.clock = 0.
+	# Follow Yogbir Singh Marg from the square, using the pavement around the bend.
 	await walk_route(
 		game,
 		[
@@ -1222,18 +1229,25 @@ func run():
 			[2.7, -43.1],
 			[39.7, -95.45],
 			[64.7, -121.2],
-			[100.2, -147.5],
-			[114, -149.8],
-			[164, -146.3],
+			[75.5, -126.7],
+			[96.3, -141.6],
+			[101.6, -144.8],
+			[107.3, -147.0],
+			[124.4, -146.4],
+			[164, -143.3],
 			[178, -153.2],
 			[253, -201.6],
 			[282.4, -220.5],
 			[296, -231],
 			[317, -241.5],
 			[401.8, -291.2],
-			[424.2, -306.2],
-			[507.6, -358.7],
-			[546.7, -383.4],
+			[425.3, -302.3],
+			[427.4, -303.6],
+			[509.7, -355.4],
+			[550., -380.9],
+			[549.9, -385.15],
+			[557.5, -385.7],
+			[561.25, -388.3],
 			[561.25, -392.1]
 		]
 	)
