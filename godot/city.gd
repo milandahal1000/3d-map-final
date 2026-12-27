@@ -87,6 +87,7 @@ var tower: Vector3
 var water = {}
 var rani_cut: Rect2
 var pond_level: float
+var pond_surface: MeshInstance3D
 var basin: Vector3
 var bridge = PackedVector2Array()
 var bridges = preload("res://bridges.gd").new()
@@ -425,6 +426,7 @@ func stream(pos: Vector3):
 		return
 	last_floor = here
 	var ahead = here + view_ahead.limit_length(240.)
+	update_pond(here)
 	cover.stream(here)
 	stones.stream(self, here)
 	bridges.stream(here)
@@ -617,8 +619,7 @@ func terrain():
 		openings.append(rect)
 		if cut.site == "rani_pokhari":
 			rani_cut = rect
-	var far = Vector2i(-1, -1)
-	install_patch(far, land_store.read(far))
+	install_horizon(land_store.read(Vector2i(-1, -1)))
 	var tool = SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var offset = 0
@@ -634,19 +635,26 @@ func terrain():
 			# The recessed water can move independently of the bridge collision floor.
 			pond_level = level - 2.65
 			var center = rani_cut.get_center()
-			var surface = PlaneMesh.new()
-			surface.size = rani_cut.size
-			surface.subdivide_width = 319
-			surface.subdivide_depth = 239
-			var node = MeshInstance3D.new()
-			node.position = Vector3(center.x, pond_level, center.y)
-			node.set_instance_shader_parameter("wave_scale", 1.)
-			node.mesh = surface
-			node.material_override = ground
-			node.layers = HIDE_FROM_MIRROR
-			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(node)
+			pond_surface = add_ground(null)
+			pond_surface.position = Vector3(center.x, pond_level, center.y)
+			pond_surface.set_instance_shader_parameter("wave_scale", 1.)
 	ground_surface(tool)
+
+
+# Only the waves close to the observer need a sub-metre vertex grid. The water
+# shader, mirror height, bridge and walkable collision surface remain unchanged.
+func update_pond(here: Vector2):
+	if not pond_surface:
+		return
+	var distance = here.distance_to(here.clamp(rani_cut.position, rani_cut.end))
+	var cells = 320 if distance < 160. else (80 if distance < 430. else 20)
+	if pond_surface.mesh and pond_surface.mesh.subdivide_width == cells - 1:
+		return
+	var surface = PlaneMesh.new()
+	surface.size = rani_cut.size
+	surface.subdivide_width = cells - 1
+	surface.subdivide_depth = cells * 3 / 4 - 1
+	pond_surface.mesh = surface
 
 
 func update_floor(node, distance):
@@ -660,16 +668,7 @@ func update_floor(node, distance):
 		node.get_child(0).free()
 
 
-func install_patch(key: Vector2i, data: PackedByteArray):
-	var far = key.x < 0
-	var width = data.decode_u32(0) if far else mini(65, grid.east.size() - key.x)
-	var depth = data.decode_u32(4) if far else mini(65, grid.south.size() - key.y)
-	var offset = 8 if far else 0
-	var mid_offset = offset + width * depth * 12
-	var vertices = data.slice(offset, mid_offset).to_vector3_array()
-	var normals = data.slice(mid_offset).to_vector3_array()
-	var area = Rect2(Vector2(vertices[0].x, vertices[0].z), Vector2.ZERO)
-	area = area.expand(Vector2(vertices[-1].x, vertices[-1].z))
+func grid_faces(width: int, depth: int) -> PackedInt32Array:
 	var dims := Vector2i(width, depth)
 	if not indices.has(dims):
 		var faces := PackedInt32Array()
@@ -678,9 +677,61 @@ func install_patch(key: Vector2i, data: PackedByteArray):
 				var a = j * width + i
 				faces.append_array([a - width - 1, a - width, a - 1, a - 1, a - width, a])
 		indices[dims] = faces
-	var visible_faces: PackedInt32Array = indices[dims]
+	return indices[dims]
+
+
+func draw_patch(vertices, normals, faces, layer: float):
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = faces
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var node = add_ground(mesh)
+	node.set_instance_shader_parameter("terrain_patch", layer)
+	return node
+
+
+# Keep the original coarse skyline samples, but give the renderer independent
+# bounds for culling sectors outside the camera frustum. Shared border vertices
+# and normals come from the same row of the elevation cache on both sides.
+func install_horizon(data: PackedByteArray):
+	const CELLS = 48
+	var width = data.decode_u32(0)
+	var depth = data.decode_u32(4)
+	var mid = 8 + width * depth * 12
+	var points = data.slice(8, mid).to_vector3_array()
+	var slopes = data.slice(mid).to_vector3_array()
+	for z in range(0, depth - 1, CELLS):
+		for x in range(0, width - 1, CELLS):
+			var w = mini(CELLS + 1, width - x)
+			var h = mini(CELLS + 1, depth - z)
+			var vertices := PackedVector3Array()
+			var normals := PackedVector3Array()
+			for j in h:
+				var start = (z + j) * width + x
+				vertices.append_array(points.slice(start, start + w))
+				normals.append_array(slopes.slice(start, start + w))
+			var node = draw_patch(vertices, normals, grid_faces(w, h), 2.)
+			# The vertex shader lowers the nearby part behind the fine terrain.
+			var bounds3d = node.mesh.get_aabb()
+			bounds3d.position.y -= 151.
+			bounds3d.size.y += 151.
+			node.custom_aabb = bounds3d
+
+
+func install_patch(key: Vector2i, data: PackedByteArray):
+	var width = mini(65, grid.east.size() - key.x)
+	var depth = mini(65, grid.south.size() - key.y)
+	var mid_offset = width * depth * 12
+	var vertices = data.slice(0, mid_offset).to_vector3_array()
+	var normals = data.slice(mid_offset).to_vector3_array()
+	var area = Rect2(Vector2(vertices[0].x, vertices[0].z), Vector2.ZERO)
+	area = area.expand(Vector2(vertices[-1].x, vertices[-1].z))
+	var visible_faces: PackedInt32Array = grid_faces(width, depth)
 	var cut_body
-	if not far and openings.any(func(rect): return rect.intersects(area)):
+	if openings.any(func(rect): return rect.intersects(area)):
 		# The collision floor continues under the Rani Pokhari footbridge.
 		var floor_faces := PackedVector3Array()
 		var trimmed := PackedInt32Array()
@@ -694,19 +745,11 @@ func install_patch(key: Vector2i, data: PackedByteArray):
 		cut_body = collider(floor_faces)
 		cut_body.set_meta("terrain", true)
 		visible_faces = trimmed
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_INDEX] = visible_faces
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	var node = add_ground(mesh)
-	node.set_instance_shader_parameter("terrain_patch", 2. if far else 1.)
+	var node = draw_patch(vertices, normals, visible_faces, 1.)
 	if cut_body:
 		node.set_meta("cut", true)
 		node.add_child(cut_body)
-	elif not far:
+	else:
 		update_floor(node, last_floor.distance_to(last_floor.clamp(area.position, area.end)))
 	return node
 
