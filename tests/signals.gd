@@ -22,12 +22,17 @@ func run():
 	city.add_child(traffic)
 	var lights = preload("res://signals.gd").new()
 	traffic.add_child(lights)
-	lights.setup(FileAccess.get_file_as_bytes("res://map/traffic.bin").to_vector4_array())
+	lights.setup()
 	var camera = Camera3D.new()
 	root.add_child(camera)
 	var line = Vector2(12765.8573, 4315.0934)
 	var tile = Vector2i((line / lights.TILE).floor())
-	var matches = lights.tiles[tile].filter(func(arm): return arm[0].distance_to(line) < .01)
+	var matches = []
+	var rows = lights.tiles.read(tile).to_float32_array()
+	for i in range(0, rows.size(), 6):
+		var point = Vector2(rows[i], rows[i + 1])
+		if point.distance_to(line) < .01:
+			matches.append([point, Vector2(rows[i + 2], rows[i + 3]).normalized(), rows[i + 4], rows[i + 5]])
 	if matches.size() != 1:
 		push_error("Missing Jagati east approach")
 		quit(1)
