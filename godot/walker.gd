@@ -313,7 +313,8 @@ func move(direction, camera, city, delta):
 	elif not fall and "traffic" in city:
 		for index in get_slide_collision_count():
 			var collision = get_slide_collision(index)
-			if collision.get_collider().is_in_group("parked_bikes") and Vector3(planar.x, 0., planar.y).dot(collision.get_normal()) < -.2:
+			if bike.visible and collision.get_collider().is_in_group("parked_bikes") \
+					and Vector3(planar.x, 0., planar.y).dot(collision.get_normal()) < -.2:
 				crash(null, planar)
 				break
 		if not fall:
