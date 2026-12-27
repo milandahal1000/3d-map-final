@@ -65,13 +65,28 @@ func _init():
 	fabric.cull_mode = BaseMaterial3D.CULL_DISABLED
 
 
-func begin(woven := false):
-	garment = woven
-	if woven and not cloth:
+static func cloth_material():
+	if not cloth:
 		cloth = ShaderMaterial.new()
 		cloth.shader = preload("res://cloth.gdshader")
+	return cloth
+
+
+func wear_baked(mesh: Mesh):
+	var part = MeshInstance3D.new()
+	part.name = "Outfit"
+	part.skin = binding
+	part.skeleton = NodePath("..")
+	part.mesh = mesh
+	part.set_surface_override_material(0, fabric)
+	part.set_surface_override_material(1, cloth_material())
+	add_child(part)
+
+
+func begin(woven := false):
+	garment = woven
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	surface.set_material(cloth if woven else fabric)
+	surface.set_material(cloth_material() if woven else fabric)
 	surface.set_smooth_group(-1)
 
 

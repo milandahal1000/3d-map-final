@@ -3,6 +3,7 @@ extends Node3D
 const LIMIT := 22
 const RANGE := 100.
 const PERSON = preload("res://pedestrian.gd")
+const OUTFITS = preload("res://models/crowd.res")
 
 # Consecutive rows hold east, south, metres along a footpath and its total length.
 const Store = preload("res://tile_store.gd")
@@ -48,10 +49,11 @@ func _ready():
 	rng.seed = 2071
 	# Keep spare identities offstage, so respawning a neighbour does not
 	# repeat the same person or regenerate skinned meshes during movement.
-	for i in preload("res://pedestrian_model.gd").PALETTES.size() * 4:
+	for i in OUTFITS.get_item_list():
 		var person = Walker.new()
 		person.actor = PERSON.new()
 		person.actor.appearance = i
+		person.actor.outfit = OUTFITS.get_item_mesh(i)
 		person.actor.phase = rng.randf()
 		person.actor.breath = rng.randf() * TAU
 		var height = rng.randf_range(.9, 1.07)

@@ -12,6 +12,7 @@ var state := State.IDLE
 var state_time := 0.
 var rig = preload("res://pedestrian_model.gd").new()
 var appearance := -1
+var outfit: Mesh
 var phase := 0.
 var breath := 0.
 var motion := 0.
@@ -30,7 +31,10 @@ func _ready():
 		for arg in OS.get_cmdline_user_args():
 			if arg.begins_with("--outfit=") and arg.trim_prefix("--outfit=").is_valid_int():
 				appearance = int(arg.trim_prefix("--outfit="))
-	rig.set_appearance(appearance)
+	if outfit:
+		rig.wear_baked(outfit)
+	else:
+		rig.set_appearance(appearance)
 	animate(0., 0., true, 0.)
 
 
