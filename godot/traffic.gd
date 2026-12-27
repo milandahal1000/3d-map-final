@@ -156,6 +156,8 @@ func bus_corridor(lane: int, pos: Vector2) -> bool:
 
 
 func spawn(here: Vector2, reset: bool):
+	if vehicles.size() >= LIMIT:
+		return
 	var tile = Vector2i((here / RANGE).floor())
 	drivers.window(tile, 1, sources, false)
 	var candidates := []
@@ -240,7 +242,9 @@ func look_ahead(car: Driver):
 	var lane = car.lane
 	var distance = 0.
 	while distance < 24.:
-		var end = destination(lane)
+		var next_lane = int(lanes.row(lane).w)
+		var next = lanes.row(next_lane)
+		var end = Vector2(next.x, next.y)
 		distance += start.distance_to(end)
 		if car.kind in TRANSIT and stops.has(lane) and car.served != lane and car.pickup == -1:
 			var gap = distance - stops[lane]
@@ -250,7 +254,7 @@ func look_ahead(car: Driver):
 		if signals.stops.has(lane):
 			var bar = signals.stops[lane]
 			car.bars.append(Vector2(distance - bar.x - HALF_LENGTH[car.kind], bar.y))
-		lane = int(lanes.row(lane).w)
+		lane = next_lane
 		if car.approach.has(lane):
 			break
 		car.approach[lane] = distance
@@ -266,7 +270,7 @@ func signal_room(car: Driver) -> float:
 	return INF
 
 
-func cruise(car: Driver) -> float:
+func cruise(car: Driver, walkers: PackedVector3Array) -> float:
 	var speed = lanes.row(car.lane).z * car.pace
 	car.clearance = INF
 	# Look along the next bend as well as the current straight, including merging traffic.
@@ -278,19 +282,22 @@ func cruise(car: Driver) -> float:
 					road_height(car, car.point) - road_height(other, other.point)) < 3.:
 				nearby.append(other)
 	var pedestrians: Array[Vector2] = []
-	for person in get_parent().crowd.walkers:
-		if person.active:
-			var feet = person.actor.position
-			var p = Vector2(feet.x, feet.z)
-			if p.distance_squared_to(car.point) < 400. and absf(feet.y - road_height(car, car.point)) < 3.:
+	var height = INF
+	for feet in walkers:
+		var p = Vector2(feet.x, feet.z)
+		if p.distance_squared_to(car.point) < 400.:
+			if height == INF:
+				height = road_height(car, car.point)
+			if absf(feet.y - height) < 3.:
 				pedestrians.append(p)
 	var distance = 0.
 	for lane in car.approach:
-		var end = Vector2(lanes.row(lane).x, lanes.row(lane).y)
+		var row = lanes.row(lane)
+		var end = Vector2(row.x, row.y)
 		var dir = start.direction_to(end)
 		var length = start.distance_to(end)
 		# Slow down before entering a lower-speed road.
-		var next_speed = lanes.row(lane).z * car.pace
+		var next_speed = row.z * car.pace
 		speed = minf(speed, sqrt(next_speed * next_speed + 10. * car.approach[lane]))
 		if dir.dot(car.forward) < .8:
 			speed = minf(speed, sqrt(10. + 8. * distance))
@@ -344,17 +351,22 @@ func advance(delta: float, focus: Vector3, walk: bool):
 	think -= delta
 	if reset or think <= 0.:
 		think = .10
+		var walkers = PackedVector3Array()
+		for person in get_parent().crowd.walkers:
+			if person.active:
+				walkers.append(person.actor.position)
 		for car in vehicles:
 			look_ahead(car)
 		for car in vehicles:
-			car.target = 0. if car.stopped > 0. else cruise(car)
+			car.target = 0. if car.stopped > 0. else cruise(car, walkers)
 	for i in range(vehicles.size() - 1, -1, -1):
 		var car = vehicles[i]
 		var offset = here - car.point
 		if offset.length_squared() > (RANGE + 25.) ** 2:
 			vehicles.remove_at(i)
 			continue
-		var target = minf(car.target, lanes.row(car.lane).z)
+		var row = lanes.row(car.lane)
+		var target = minf(car.target, row.z)
 		if car.stopped > 0.:
 			car.stopped = maxf(0., car.stopped - delta)
 			target = 0.
@@ -385,17 +397,20 @@ func advance(delta: float, focus: Vector3, walk: bool):
 			room = minf(room, gap)
 			target = minf(target, sqrt(9. * maxf(0., gap)))
 		car.speed = move_toward(car.speed, target, (6. if target < car.speed else 2.3) * delta)
-		car.speed = minf(minf(car.speed, lanes.row(car.lane).z), maxf(0., room) / delta)
+		car.speed = minf(minf(car.speed, row.z), maxf(0., room) / delta)
 		var travel = car.speed * delta
 		car.clearance -= travel
 		car.travelled += travel
-		var goal = destination(car.lane)
+		var next = lanes.row(int(row.w))
+		var goal = Vector2(next.x, next.y)
 		while travel >= car.point.distance_to(goal):
 			travel -= car.point.distance_to(goal)
 			car.point = goal
-			car.lane = int(lanes.row(car.lane).w)
-			car.speed = minf(car.speed, lanes.row(car.lane).z)
-			goal = destination(car.lane)
+			car.lane = int(row.w)
+			row = next
+			car.speed = minf(car.speed, row.z)
+			next = lanes.row(int(row.w))
+			goal = Vector2(next.x, next.y)
 		car.point = car.point.move_toward(goal, travel)
 		car.forward = car.forward.slerp(car.point.direction_to(goal), 1. - exp(-13. * delta))
 		car.paint.a = 1. if target < car.speed - .2 or car.speed < .3 else 0.

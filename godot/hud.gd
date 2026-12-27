@@ -858,7 +858,15 @@ func _process(_delta):
 		bounds.append(Rect2(20, 95, 282, 98))
 	else:
 		bounds.append(Rect2(20, 95, 175, 46))
-	var order = labels.keys()
+	# Height offsets can change with the era. Discard distant pins in XZ only.
+	var order = []
+	var eye = game.camera.position
+	for key in labels:
+		var pin = game.city.location(key)
+		if Vector2(pin.x - eye.x, pin.z - eye.z).length_squared() <= 245. * 245.:
+			order.append(key)
+		else:
+			labels[key].visible = false
 	order.sort_custom(
 		func(a, b):
 			return (

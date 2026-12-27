@@ -63,13 +63,6 @@ func _ready():
 		walkers.append(person)
 
 
-func sample_path(i: int, progress: float) -> Vector2:
-	var a = paths.row(i)
-	var b = paths.row(i + 1)
-	var t = inverse_lerp(a.z, b.z, progress)
-	return Vector2(lerpf(a.x, b.x, t), lerpf(a.y, b.y, t))
-
-
 func curb_point(p: Vector2) -> Vector3:
 	return Vector3(p.x, get_parent().terrain_height(p.x, p.y) + .036, p.y)
 
@@ -353,7 +346,8 @@ func advance(delta: float, focus: Vector3, walking: bool):
 				person.waiting = -1
 			elif person.look <= 0. and boarding(person, city.traffic):
 				continue
-		var total = paths.row(person.segment).w
+		var a = paths.row(person.segment)
+		var total = a.w
 		var speed = person.pace
 		if person.pause > 0.:
 			person.pause -= delta
@@ -376,13 +370,17 @@ func advance(delta: float, focus: Vector3, walking: bool):
 		if speed and (person.progress == total or person.progress == 0.):
 			person.pace *= -1.
 			person.pause = rng.randf_range(.65, 1.9)
-		while paths.row(person.segment + 1).z < person.progress:
-			person.segment += 1
-		while paths.row(person.segment).z > person.progress:
-			person.segment -= 1
-		var p = sample_path(person.segment, person.progress)
-		var a = paths.row(person.segment)
 		var b = paths.row(person.segment + 1)
+		while b.z < person.progress:
+			person.segment += 1
+			a = b
+			b = paths.row(person.segment + 1)
+		while a.z > person.progress:
+			person.segment -= 1
+			b = a
+			a = paths.row(person.segment)
+		var t = inverse_lerp(a.z, b.z, person.progress)
+		var p = Vector2(lerpf(a.x, b.x, t), lerpf(a.y, b.y, t))
 		var dir = Vector2(b.x - a.x, b.y - a.y).normalized() * signf(person.pace)
 		var angle = atan2(-dir.x, -dir.y)
 		if person.waiting >= 0:
