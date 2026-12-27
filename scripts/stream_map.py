@@ -51,6 +51,27 @@ def groups(name, points, step):
     tiles.finish()
 
 
+def pavement():
+    """Assign each strip to one 100 m tile, even on long uninterrupted paths."""
+    paths = np.fromfile(MAP / "footpaths.bin", "<f4").reshape(-1, 4).tolist()
+    buckets = defaultdict(list)
+    for i, (x, z, start, length) in enumerate(paths[:-1]):
+        if start >= length:
+            continue
+        a, b = paths[i + 1][:2]
+        count = max(1, math.ceil(math.hypot(a - x, b - z) / 1.8))
+        # Keep the exact subdivision and UV phase on both sides of a cut.
+        for first in range(0, count, 16):
+            end = min(first + 16, count)
+            t = (first + end) / (2 * count)
+            key = math.floor((x + (a-x)*t) / 100), math.floor((z + (b-z)*t) / 100)
+            buckets[key].append((i, first, count))
+    tiles = Tiles("pavement")
+    for key, rows in buckets.items():
+        tiles.put(key, np.asarray(rows, dtype="<i4").tobytes())
+    tiles.finish()
+
+
 def streets():
     groups("paint", np.fromfile(MAP / "markings.bin", "<f4").reshape(-1, 5), 112)
     lanes = np.fromfile(MAP / "traffic.bin", "<f4").reshape(-1, 4).tolist()
@@ -92,6 +113,7 @@ def streets():
                 d += 18
 
     groups("people", people(), 100)
+    pavement()
 
 
 def heights():

@@ -38,12 +38,14 @@ func read(key: Vector2i) -> PackedByteArray:
 func window(center: Vector2i, radius: int, active: Dictionary, people: bool):
 	if active.get("center") == center:
 		return
-	active.clear()
+	for key in active.keys():
+		if key is Vector2i and (absi(key.x - center.x) > radius or absi(key.y - center.y) > radius):
+			active.erase(key)
 	active.center = center
 	for y in range(center.y - radius, center.y + radius + 1):
 		for x in range(center.x - radius, center.x + radius + 1):
 			var key = Vector2i(x, y)
-			if index.has(key):
+			if index.has(key) and not active.has(key):
 				var data = read(key)
 				active[key] = data.to_vector4_array() if people else data.to_vector3_array()
 

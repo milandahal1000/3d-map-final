@@ -10,7 +10,9 @@ const Store = preload("res://tile_store.gd")
 var paths = Store.Graph.new("footpaths")
 var people = Store.new("people")
 var starts := {}
-var sidewalk := MeshInstance3D.new()
+var pavement = Store.new("pavement")
+var pavement_window = preload("res://stream_window.gd").new()
+var paving = ShaderMaterial.new()
 var pavement_tile := Vector2i.MAX
 var walkers: Array[Walker] = []
 var last := Vector2.INF
@@ -41,11 +43,8 @@ class Walker:
 
 
 func _ready():
-	var paving = ShaderMaterial.new()
 	paving.shader = preload("res://sidewalk.gdshader")
-	sidewalk.material_override = paving
-	sidewalk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(sidewalk)
+	pavement_window.install = draw_pavement
 	rng.seed = 2071
 	# Keep spare identities offstage, so respawning a neighbour does not
 	# repeat the same person or regenerate skinned meshes during movement.
@@ -75,48 +74,45 @@ func curb_point(p: Vector2) -> Vector3:
 	return Vector3(p.x, get_parent().terrain_height(p.x, p.y) + .036, p.y)
 
 
-func draw_pavement(tile: Vector2i):
-	# Draw the same paths the NPCs follow. Use the spawn index to find long
-	# segments crossing a tile even when both endpoints lie outside it.
-	if tile == pavement_tile:
-		return
-	pavement_tile = tile
-	var segments = {}
-	for x in range(-2, 3):
-		for z in range(-2, 3):
-			for sample in starts.get(tile + Vector2i(x, z), []):
-				var index = int(sample.z)
-				while index > 0 and paths.row(index).z > 0. and paths.row(index).z > sample.w - 18.:
-					index -= 1
-				while index < paths.size - 1 and paths.row(index).z < sample.w + 18.:
-					if paths.row(index).z == paths.row(index).w:
-						break
-					segments[index] = true
-					index += 1
+func _process(_delta):
+	pavement_window.pump(Time.get_ticks_usec() + 850)
+
+
+func _exit_tree():
+	pavement_window.close()
+
+
+func draw_pavement(_tile, data: PackedByteArray):
+	var strips = data.to_int32_array()
 	var vertices := PackedVector3Array()
 	var uv := PackedVector2Array()
 	var city = get_parent()
-	for i in segments:
-		var a = Vector2(paths.row(i).x, paths.row(i).y)
-		var b = Vector2(paths.row(i + 1).x, paths.row(i + 1).y)
+	for k in range(0, strips.size(), 3):
+		var i = strips[k]
+		var first = strips[k + 1]
+		var steps = strips[k + 2]
+		var start = paths.row(i)
+		var end = paths.row(i + 1)
+		var a = Vector2(start.x, start.y)
+		var b = Vector2(end.x, end.y)
 		var side = a.direction_to(b).orthogonal() * .65
-		var steps = ceili(a.distance_to(b) / 1.8)
-		var left = curb_point(a + side)
-		var right = curb_point(a - side)
-		for j in steps:
+		var segment = a.distance_to(b) / steps
+		var point = a.lerp(b, float(first) / steps)
+		var left = curb_point(point + side)
+		var right = curb_point(point - side)
+		for j in range(first, mini(first + 16, steps)):
 			var p = a.lerp(b, float(j + 1) / steps)
 			var end_left = curb_point(p + side)
 			var end_right = curb_point(p - side)
 			if not city.rani_cut.has_point(p) and city.bridges.deck_height(p) == -INF:
 				vertices.append_array([left, right, end_left, end_left, right, end_right])
-				var u = float(j) * a.distance_to(b) / steps
-				var v = float(j + 1) * a.distance_to(b) / steps
+				var u = j * segment
+				var v = (j + 1) * segment
 				uv.append_array([Vector2(0,u), Vector2(1,u), Vector2(0,v), Vector2(0,v), Vector2(1,u), Vector2(1,v)])
 			left = end_left
 			right = end_right
-	sidewalk.mesh = null
 	if vertices.is_empty():
-		return
+		return null
 	var arrays = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
@@ -125,14 +121,21 @@ func draw_pavement(tile: Vector2i):
 	normals.resize(vertices.size())
 	normals.fill(Vector3.UP)
 	arrays[Mesh.ARRAY_NORMAL] = normals
+	var sidewalk := MeshInstance3D.new()
+	sidewalk.material_override = paving
+	sidewalk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	sidewalk.mesh = ArrayMesh.new()
 	sidewalk.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	add_child(sidewalk)
+	return sidewalk
 
 
 func populate(here: Vector2):
 	var tile = Vector2i((here / RANGE).floor())
-	people.window(tile, 2, starts, true)
-	draw_pavement(tile)
+	people.window(tile, 1, starts, true)
+	if tile != pavement_tile:
+		pavement_tile = tile
+		pavement_window.street_tiles(tile, pavement)
 	var candidates = []
 	var occupied = []
 	var empty = []

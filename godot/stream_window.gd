@@ -34,6 +34,18 @@ func request(key, store, distance: float, urgent: bool):
 		pending.append([distance, key, store])
 
 
+# Keep the inner ring ready for a teleport. During an ordinary ride it is
+# already resident, so only the newly exposed outer strip needs any work.
+func street_tiles(center: Vector2i, store):
+	begin()
+	for y in range(-2, 3):
+		for x in range(-2, 3):
+			var key = center + Vector2i(x, y)
+			if store.index.has(key):
+				request(key, store, x*x + y*y, absi(x) <= 1 and absi(y) <= 1)
+	commit()
+
+
 func begin():
 	wanted.clear()
 	pending.clear()

@@ -1,5 +1,6 @@
 """Offline map caches are little-endian. Validate offsets and shared tile edges."""
 from pathlib import Path
+import math
 import struct
 import unittest
 import zlib
@@ -17,6 +18,27 @@ def directory(file):
 
 
 class OfflineTiles(unittest.TestCase):
+    def test_pavement_strips(self):
+        # Each subdivision on a walkable segment belongs to exactly one strip.
+        paths = memoryview((MAP / 'footpaths.bin').read_bytes())
+        expected = set()
+        for i, (x, z, start, length) in enumerate(struct.iter_unpack('<4f', paths)):
+            if start < length:
+                a, b = struct.unpack_from('<2f', paths, (i + 1) * 16)
+                steps = max(1, math.ceil(math.hypot(a - x, b - z) / 1.8))
+                expected.update((i, j, steps) for j in range(0, steps, 16))
+        with (MAP / 'stream_pavement.bin').open('rb') as file:
+            for tile, (offset, size, _) in directory(file).items():
+                file.seek(offset)
+                for strip in struct.iter_unpack('<3i', zlib.decompress(file.read(size))):
+                    expected.remove(strip)
+                    i, first, steps = strip
+                    x, z, _, _, a, b = struct.unpack_from('<6f', paths, i * 16)
+                    t = (first + min(first + 16, steps)) / (2 * steps)
+                    self.assertEqual(tile, (math.floor((x + (a-x)*t) / 100),
+                                            math.floor((z + (b-z)*t) / 100)))
+        self.assertEqual(len(expected), 0)
+
     def test_tile_bounds(self):
         for path in MAP.glob("stream_*.bin"):
             if path.name == "stream_stops.bin":

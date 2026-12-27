@@ -2,12 +2,14 @@ extends Node3D
 
 const TILE := 112.
 var tiles = preload("res://tile_store.gd").new("paint")
-var active := {}
+var window = preload("res://stream_window.gd").new()
+var active = window.active
 var last := Vector2i.MAX
 var paint := ShaderMaterial.new()
 
 
 func _ready():
+	window.install = draw_tile
 	paint.shader = preload("res://paint.gdshader")
 
 
@@ -15,9 +17,9 @@ func corner(p: Vector2) -> Vector3:
 	return Vector3(p.x, get_parent().height_at(p.x, p.y, true) + .024, p.y)
 
 
-func draw_tile(tile):
+func draw_tile(_tile, data: PackedByteArray):
 	var vertices := PackedVector3Array()
-	var stripes = tiles.read(tile).to_float32_array()
+	var stripes = data.to_float32_array()
 	for i in range(0, stripes.size(), 5):
 		var a = Vector2(stripes[i], stripes[i + 1])
 		var b = Vector2(stripes[i + 2], stripes[i + 3])
@@ -51,16 +53,11 @@ func stream(p: Vector2):
 	if tile == last:
 		return
 	last = tile
-	var near = Rect2i(tile - Vector2i(2, 2), Vector2i(5, 5))
-	for key in active.keys():
-		if not near.has_point(key):
-			active[key].queue_free()
-			active.erase(key)
-	for y in range(near.position.y, near.end.y):
-		for x in range(near.position.x, near.end.x):
-			var key = Vector2i(x, y)
-			if tiles.index.has(key) and not active.has(key):
-				active[key] = draw_tile(key)
+	window.street_tiles(tile, tiles)
+
+
+func _exit_tree():
+	window.close()
 
 
 func _process(_delta):
@@ -68,3 +65,4 @@ func _process(_delta):
 	if camera:
 		var p = camera.global_position
 		stream(Vector2(p.x, p.z))
+	window.pump(Time.get_ticks_usec() + 650)
