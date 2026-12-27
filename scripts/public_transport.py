@@ -52,8 +52,7 @@ def bus():
             yield box((s * .807, .83, end * 4.19), (.305, .155, .025), lamp)
             yield box((s * .988, .83, end * 4.19), (.054, .155, .025), AMBER)
             yield box((s * .81, 2.73, end * 4.107), (.139, .074, .07), AMBER)
-        yield rod((s * .87, 1.44, -4.17), (s * .62, 2.03, -4.09), .016, BLACK)
-        yield rod((s * .73, 1.79, -4.14), (s * .45, 2.29, -4.09), .016, BLACK)
+        # The traffic shader moves both blades over the windscreen in rain.
     # Kerb-side folding doors, entry steps and vertical grab rails.
     for z in (-3.49, 3.5):
         yield box((-1.139, 1.49, z), (.065, 2.21, .93), BLACK)
