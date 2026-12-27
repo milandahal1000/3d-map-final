@@ -9,8 +9,15 @@ var index := {}
 func _init(kind: String):
 	path = "res://map/stream_%s.bin" % kind
 	source = FileAccess.open(path, FileAccess.READ)
-	assert(source and source.get_buffer(4).get_string_from_ascii() == "KTM1", path)
-	source.seek(source.get_32())
+	# Export templates strip assertions, including any reads inside them.
+	if not source or source.get_buffer(4).get_string_from_ascii() != "KTM1":
+		push_error("Missing or invalid map tile file: " + path)
+		return
+	var directory = source.get_32()
+	if directory < 8 or directory > source.get_length() or (source.get_length() - directory) % 20 != 0:
+		push_error("Invalid map tile directory: " + path)
+		return
+	source.seek(directory)
 	var rows = source.get_buffer(source.get_length() - source.get_position()).to_int32_array()
 	for i in range(0, rows.size(), 5):
 		index[Vector2i(rows[i], rows[i + 1])] = Vector3i(rows[i + 2], rows[i + 3], rows[i + 4])
