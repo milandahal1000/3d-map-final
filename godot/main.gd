@@ -73,9 +73,13 @@ const PRESETS = [
 ]
 var options: Dictionary
 var nepali = false
+var start_site := ""
+var start_preset := 1
+var start_modern := false
 
 
 func _ready():
+	city.detail = start_preset
 	add_child(city)
 	add_child(camera)
 	add_child(water)
@@ -145,6 +149,10 @@ func _ready():
 			var z = item.target[1]
 			city.pins[item.id] = Vector3(x, city.height_at(x, z), z)
 	stops.merge(city.entries)
+	if start_site in stops:
+		selected = start_site
+		var point = stops[selected]
+		camera.position = Vector3(point[0], 0., point[1])
 	city.stream(camera.position)
 	get_window().focus_exited.connect(sync_mouse.bind(false))
 	get_window().focus_entered.connect(sync_mouse)
@@ -161,7 +169,11 @@ func _ready():
 	add_child(photo)
 	hud.setup(self)
 	light()
-	graphics(1)
+	graphics(start_preset)
+	if start_modern:
+		set_period(City.Period.MODERN)
+	if start_site in stops:
+		switch_mode("walk")
 	print(
 		"Indexed ", city.count, " buildings and ", city.models.size(), " landmarks in ", Time.get_ticks_msec(), " ms"
 	)
