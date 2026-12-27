@@ -32,6 +32,23 @@ float noise(vec2 p) {
     vec2 i=floor(p), t=smoothstep(vec2(0.),vec2(1.),fract(p));
     return mix(mix(hash(i),hash(i+vec2(1,0)),t.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1)),t.x),t.y);
 }
+// Saw cuts follow two local street grids. Anchor them in world metres so
+// a change of terrain tile or detail level never moves a repair.
+vec2 resurfacing(vec2 p, vec4 tar, float grain, float weight) {
+    vec2 metres = mat2(vec2(.9487,.3162),vec2(-.3162,.9487)) * p;
+    vec2 cell = floor(metres / 7.);
+    float seed = hash(cell);
+    if(seed > .56) return vec2(0.);
+    vec2 offset = vec2(fract(19.*seed), fract(43.*seed)) - .5;
+    vec2 q = metres - (cell+.5)*7. - offset*2.1;
+    if (seed < .28) q = q.yx;
+    vec2 size = vec2(.34 + .71 * fract(seed*23.), .88 + 1.34 * fract(seed*7.));
+    vec2 cut = abs(q) - size;
+    float edge = max(cut.x,cut.y) + .13*(tar.b-.5) + .077*grain;
+    float seal = 1.-smoothstep(.012,.057,abs(edge));
+    float fill = 1.-smoothstep(-.025,.015,edge);
+    return vec2(fill,seal)*weight;
+}
 // Keep each expanding ripple within its cell. Move the impact on each cycle.
 float ripple(vec2 p) {
     vec2 cell=floor(p);
@@ -172,9 +189,18 @@ void fragment() {
     vec4 tar=texture(asphalt,p*.125);
     float repair=texture(asphalt,p.yx*vec2(-.041,.041)).a-.5;
     base+=tarmac*(.32*(tar.b-.51)-.16*repair-.037-.10*grit);
+    vec2 patching=vec2(0.);
+    if(tarmac>.01 && wave_scale==0. && roads.b<.1 && river==0.) {
+        patching=resurfacing(p,tar,grit,tarmac);
+        vec3 fresh=vec3(.245,.241,.237)+.26*(tar.b-.5)+.48*stain-.12*repair;
+        base=mix(base,fresh,.77*patching.x)*(1.-.37*patching.y);
+        // Silt gathers in the worn shoulder, just inside the paved edge.
+        float shoulder=(1.-smoothstep(.66,1.,roads.r))*tarmac;
+        base+=vec3(.155,.114,.075)*shoulder*(1.+grit);
+    }
     base=mix(base,grass,roads.g);
     vec2 bump=paving_axis*(surface.rg-.5)*fade*paving*(1.-road)*(1.-roads.g);
-    bump+=(tar.rg-.5)*tarmac*.76;
+    bump+=(tar.rg-.5)*tarmac*(.76-.28*patching.x);
     NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*vec3(bump.x,0.,bump.y));
     if(wave_scale>0.){
         roads=vec3(0.,0.,1.);
@@ -201,7 +227,7 @@ void fragment() {
         EMISSION=base*vec3(1.25,.75,.32)*texture(streetlights,UV).r*electricity;
     }
     ALBEDO=base*(1.-monsoon*.12);
-    ROUGHNESS=mix(.98-tarmac*(.12+.31*tar.a),.29,roads.b)-monsoon*.13;
+    ROUGHNESS=mix(.98-tarmac*(.12+.31*tar.a),.29,roads.b)-monsoon*.13-.11*patching.x-.087*patching.y;
     SPECULAR=.12+roads.b*.29;
     if(roads.b>.01){
         vec2 slope=waves(p).yz*(wave_scale>0. ? wave_scale : 1.);
@@ -252,7 +278,7 @@ void fragment() {
     if(monsoon>0. && fade>0.){
         float wettable=max(square,smoothstep(.06,.17,roads.r))*(1.-roads.g)*(1.-roads.b)*(1.-river);
         float rough=tar.b-.5;
-        float low=tar.a+repair*.62-1.65*stain+.16*rough+monsoon*.14;
+        float low=tar.a+repair*.62-1.65*stain+.16*rough+monsoon*.14+.17*patching.y-.071*patching.x;
         float puddle=wettable*monsoon*fade*(.12+.88*smoothstep(.64,.78,low));
         float grazing=1.-max(dot(NORMAL,VIEW),0.);
         float sheen=puddle*(.09+.35*grazing*grazing+rough*.09);
