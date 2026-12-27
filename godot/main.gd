@@ -300,6 +300,8 @@ func apply_graphics():
 		city.detail = options.detail
 		city.last_floor = Vector2.INF
 		city.forest.last = Vector2i.MAX
+		if city.infill:
+			city.infill.last = Vector2.INF
 		for layer in [city.districts, city.lalitpur, city.north]:
 			layer.last = Vector2.INF
 		city.stream(map_position())
@@ -528,6 +530,18 @@ func set_period(value):
 	if not city.rebuilt:
 		previous_period = city.period
 	city.change_time(value)
+	if city.modern and mode == "walk" and not walker.fall:
+		# The player can be on a formerly empty parcel when changing dates.
+		var p = Vector2(walker.position.x, walker.position.z)
+		var ray = PhysicsRayQueryParameters3D.create(walker.position + Vector3.UP * 95.,
+			walker.position + Vector3.UP * 1.6, 1)
+		var hit = get_world_3d().direct_space_state.intersect_ray(ray)
+		if hit and city.infill.is_ancestor_of(hit.collider):
+			var safe = landing_point(p)
+			if safe.is_finite():
+				walker.place(safe.x, safe.y, city, camera)
+			else:
+				fly_to(p, true)
 	# A 2015 footpath runs through the newer podium. Keep the walker outside it.
 	if city.rebuilt and mode == "walk" and city.on_podium(Vector2(walker.position.x, walker.position.z)):
 		var offset = walker.position - city.tower
@@ -544,8 +558,12 @@ func compare():
 	set_period(City.Period.BEFORE if city.after else City.Period.AFTER)
 
 
+func toggle_modern():
+	set_period(previous_period if city.modern else City.Period.MODERN)
+
+
 func toggle_rebuilt():
-	set_period(previous_period if city.rebuilt else City.Period.REBUILT)
+	set_period(previous_period if city.period == City.Period.REBUILT else City.Period.REBUILT)
 
 
 func split_view():
@@ -632,6 +650,8 @@ func _unhandled_input(event):
 				switch_mode("tour")
 			KEY_B:
 				compare()
+			KEY_Y:
+				toggle_modern()
 			KEY_R:
 				toggle_rebuilt()
 			KEY_C:
@@ -784,6 +804,8 @@ func capture():
 				hud.refresh()
 			"after":
 				set_period(City.Period.AFTER)
+			"modern":
+				set_period(City.Period.MODERN)
 			"rebuilt":
 				set_period(City.Period.REBUILT)
 			"photo":

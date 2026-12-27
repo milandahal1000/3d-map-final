@@ -189,7 +189,7 @@ func refresh():
 		if game.city.rebuilt and not game.photo.active:
 			if game.previous_period == game.City.Period.AFTER:
 				left_title = lang("After quake", "भूकम्पपछि")
-			right_title = lang("Rebuilt · 2 sites", "पुनर्निर्मित · २ स्थल")
+			right_title = lang("Modern", "आधुनिक") if game.city.modern else lang("Rebuilt · 2 sites", "पुनर्निर्मित · २ स्थल")
 		var left = rect(self, 25, 25, 168, 46, INK)
 		label(left, 0, 0, 168, 46, left_title, 18).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		if game.photo.active:
@@ -228,6 +228,8 @@ func refresh():
 	var period = lang("01 APR 2015   /   NEPAL", "१८ चैत २०७१   /   नेपाल")
 	if city.after:
 		period = lang("APR – MAY 2015", "वैशाख – जेठ २०७२")
+	elif city.modern:
+		period = lang("MODERN   /   2026 + 2015", "आधुनिक   /   २०२६ + २०१५")
 	elif city.rebuilt:
 		period = lang("2 REBUILT   /   2015 MAP", "२ पुनर्निर्मित  /  २०७१ को नक्सा")
 	label(brand, 69, 36, 201, 24, period, 13, GOLD)
@@ -248,8 +250,11 @@ func refresh():
 			)
 		left += width + 3
 	button(switch, left, 5, 95, 38, lang("Split  C", "तुलना  C"), game.split_view)
+	if not page:
+		var era = button(self, 24, 101, 166, 35, lang("Modern    Y", "आधुनिक    Y"), game.toggle_modern, city.modern, PANEL)
+		era.tooltip_text = lang("2026 buildings and rebuilt sites on 2015 streets", "२०७१ का सडकमा नयाँ भवन र पुनर्निर्मित सम्पदा")
 	if city.rebuilt and not page:
-		var jumps = rect(self, 24, 99, 274, 44, PANEL, 9, LINE)
+		var jumps = rect(self, 24, 143, 274, 44, PANEL, 9, LINE)
 		for i in 2:
 			var id = ["kasthamandap", "dharahara"][i]
 			button(
@@ -678,7 +683,10 @@ func information():
 	var record = current_record()
 	var updated = game.city.rebuilt and "rebuilt" in site
 	var detail = description() + "\n\n"
-	if game.city.rebuilt and not updated:
+	if game.city.modern:
+		detail = lang("Modern buildings on the 2015 street map. The record below describes the heritage site.",
+			"२०७१ का सडकमा आधुनिक भवनहरू। तल सम्पदाको विवरण छ।") + "\n\n" + detail
+	elif game.city.rebuilt and not updated:
 		detail = lang("This stop shows April 2015.", "यो ठाउँमा २०७१ चैतको दृश्य छ।") + "\n\n" + detail
 	if "target" in site:
 		if game.selected in ["thamel", "asan", "indra_chowk"]:
@@ -805,7 +813,9 @@ func _process(_delta):
 	queue_redraw()
 	var bounds = []
 	if game.city.rebuilt:
-		bounds.append(Rect2(20, 95, 282, 52))
+		bounds.append(Rect2(20, 95, 282, 98))
+	else:
+		bounds.append(Rect2(20, 95, 175, 46))
 	var order = labels.keys()
 	order.sort_custom(
 		func(a, b):

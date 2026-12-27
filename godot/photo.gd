@@ -64,7 +64,8 @@ func location():
 
 
 func view_data():
-	var dates = ["2015-04-01", "April-May 2015", "Rebuilt Dharahara and Kasthamandap / 2015-04-01 map"]
+	var dates = ["2015-04-01", "April-May 2015", "Rebuilt Dharahara and Kasthamandap / 2015-04-01 map",
+		"Modern infill (2026-12) / 2015-04-01 streets"]
 	var p = camera.position
 	var ll = Geo.lat_lon(p.x, p.z)
 	return {
@@ -220,6 +221,8 @@ func handle(event):
 				hud.visible = not hud.visible
 			KEY_B:
 				game.compare()
+			KEY_Y:
+				game.toggle_modern()
 			KEY_R:
 				game.toggle_rebuilt()
 			KEY_C:
@@ -403,7 +406,7 @@ func draw_panel():
 		else hud.lang("Before quake", "भूकम्पअघि")
 	)
 	if game.city.rebuilt:
-		date_text = hud.lang("2015 map", "२०७१ को नक्सा")
+		date_text = hud.lang("Modern", "आधुनिक") if game.city.modern else hud.lang("2015 map", "२०७१ को नक्सा")
 	hud.button(hud, 24, 24, 183, 42, date_text + "    B", game.compare, false, hud.INK)
 	hud.button(
 		hud,

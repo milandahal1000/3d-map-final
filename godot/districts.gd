@@ -26,9 +26,13 @@ func setup(data, prefix := ""):
 	mask = FileAccess.get_file_as_bytes("res://map/" + prefix + "blocked.bin").decompress(
 		stride * size.y, FileAccess.COMPRESSION_DEFLATE
 	)
+	setup_blocks(data.tiles, prefix)
+
+
+func setup_blocks(records, prefix):
 	path = "res://map/" + prefix + "blocks.bin"
 	window.install = load_tile
-	tiles = data.tiles
+	tiles = records
 	for id in tiles.size():
 		var tile = tiles[id]
 		index[id] = Vector3i(tile[4], tile[5], tile[6])

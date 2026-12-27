@@ -1,6 +1,6 @@
 extends Node3D
 
-enum Period { BEFORE, AFTER, REBUILT }
+enum Period { BEFORE, AFTER, REBUILT, MODERN }
 
 # One unit is one metre. UTM north is -Z. Roof indices reference unclosed rings.
 const Markets = preload("res://markets.gd")
@@ -76,7 +76,11 @@ var after: bool:
 		return period == Period.AFTER
 var rebuilt: bool:
 	get:
-		return period == Period.REBUILT
+		return period in [Period.REBUILT, Period.MODERN]
+var modern: bool:
+	get:
+		return period == Period.MODERN
+var infill: Node3D
 var tower: Vector3
 var water = {}
 var rani_cut: Rect2
@@ -285,7 +289,7 @@ func load_site(key, index):
 func stream_sites(here: Vector2):
 	for key in models:
 		var distance = here.distance_to(Vector2(pins[key].x, pins[key].z))
-		var index = period if period < models[key].size() else 0
+		var index = variant(key)
 		if live_sites.has(key):
 			var old = live_sites[key]
 			if distance < 1350. and index == old[0]:
@@ -298,17 +302,31 @@ func stream_sites(here: Vector2):
 			load_site(key, index)
 
 
+func variant(key):
+	var requested = Period.REBUILT if modern else period
+	return requested if requested < models[key].size() else Period.BEFORE
+
+
 func change_time(value: Period):
 	period = value
+	facade.set_shader_parameter("contemporary", modern)
+	if modern and not infill:
+		infill = preload("res://districts.gd").new()
+		add_child(infill)
+		infill.setup_blocks(JSON.parse_string(FileAccess.get_file_as_string("res://map/modern.json")), "modern_")
+		infill.stream(Vector3(last_floor.x, 0., last_floor.y))
+	elif not modern and infill:
+		infill.free()
+		infill = null
 	for key in models:
 		var variants = models[key]
 		# The rebuilt view changes two sites against the pre-quake map.
-		var active = period if period < variants.size() else Period.BEFORE
+		var active = variant(key)
 		for i in variants.size():
 			variants[i].visible = i == active
 			picks[key][i].collision_layer = 2 if i == active else 0
 	stream_sites(last_floor)
-	neighborhood.stream(last_floor, rebuilt, detail)
+	neighborhood.stream(last_floor, modern, detail)
 
 
 func location(key):
@@ -440,10 +458,12 @@ func stream(pos: Vector3):
 	districts.stream(pos)
 	lalitpur.stream(pos)
 	north.stream(pos)
+	if infill:
+		infill.stream(pos)
 	forest.stream(self, here)
 	northern_forest.stream(self, here)
 	stream_tanks(here)
-	neighborhood.stream(here, rebuilt, detail)
+	neighborhood.stream(here, modern, detail)
 	var tile = Vector2i((here / streets.step).floor())
 	if tile == street_key:
 		return

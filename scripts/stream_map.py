@@ -94,7 +94,7 @@ def streets():
     groups("people", people(), 100)
 
 
-def landscape():
+def heights():
     south = read("lalitpur")["grid"]
     north = read("north")["grid"]
     x, z = [np.asarray(north[k], "<f4") for k in ("east", "south")]
@@ -108,6 +108,11 @@ def landscape():
     y[top:, :left] = band[:, :left]
     y[top:, left:left + width] = base[rim:rim + len(band), rim:rim + width]
     y[top:, left + width:] = band[:, left:]
+    return x, z, y
+
+
+def landscape():
+    x, z, y = heights()
     # Preserve central differences at shared boundaries, even where spacing changes.
     dz, dx = [g / np.gradient(axis).reshape(shape) for g, axis, shape in
               zip(np.gradient(y), (z, x), ((-1, 1), (1, -1)))]
