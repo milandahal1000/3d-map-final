@@ -547,6 +547,30 @@ func check_graphics(game):
 	check(hud.page == "graphics" and game.smoothing.visible, "open graphics options with fast smoothing")
 	click(origin + Vector2(140, 200))
 	check(is_equal_approx(view.scaling_3d_scale, .85), "custom resolution")
+	click(origin + Vector2(256, 200))
+	check(game.options.scale == game.FrameBudget.NATIVE and view.scaling_3d_scale == 1., "manual native scale")
+	click(origin + Vector2(321, 200))
+	check(game.options.scale == game.FrameBudget.AUTO, "select auto scale")
+	var budget = game.budget
+	for i in 24:
+		budget.sample(800. if i == 0 else 24.)
+	budget.sample(24.)
+	check(budget.level == game.FrameBudget.NATIVE, "ignore a single loading delay")
+	for i in 24:
+		budget.sample(37. if i % 6 == 0 else 23.)
+	check(budget.level == 2, "auto responds to repeated late frames")
+	for i in 96:
+		budget.sample(45.)
+	budget.update(view, false)
+	check(is_equal_approx(view.scaling_3d_scale, .75), "auto has a lower bound")
+	for i in 119:
+		budget.sample(17.)
+	check(budget.level == 0, "brief improvements do not cause resolution changes")
+	budget.sample(17.)
+	check(budget.level == 1, "recover one step after sustained fast frames")
+	budget.update(view, true)
+	check(view.scaling_3d_scale == 1., "auto returns to native for photo framing")
+	click(origin + Vector2(140, 200))
 	click(origin + Vector2(230, 300))
 	check(view.msaa_3d == Viewport.MSAA_2X and not game.smoothing.visible, "smoothing modes are exclusive")
 	click(origin + Vector2(75, 390))

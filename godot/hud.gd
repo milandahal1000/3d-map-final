@@ -649,9 +649,13 @@ func graphics_options():
 	preset_row(59, lang("Preset", "पूर्वनिर्धारित"))
 	var opts = game.options
 	var scales = []
-	for scale in game.SCALES:
+	for scale in game.FrameBudget.SCALES:
 		scales.append(str(scale) + "%")
-	option_row(151, lang("3D resolution", "३डी रिजोल्युसन"), scales, opts.scale, "scale")
+	scales.append(lang("Auto", "स्वतः"))
+	var title = lang("3D resolution", "३डी रिजोल्युसन")
+	if opts.scale == game.FrameBudget.AUTO:
+		title += "   ·   75–100%"
+	option_row(151, title, scales, opts.scale, "scale")
 	var off = lang("Off", "बन्द")
 	option_row(
 		243, lang("Edge smoothing", "किनारा मिलाउने"), [off, lang("Fast", "छिटो"), "2×", "4×"], opts.aa, "aa"

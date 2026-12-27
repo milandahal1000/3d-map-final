@@ -65,10 +65,11 @@ var rain_time := 0.
 var rainfall = MultiMeshInstance3D.new()
 var load_shedding := false
 var butter_lamps = preload("res://butter_lamps.gd").new()
-const SCALES = [75, 85, 90, 100]
+const FrameBudget = preload("res://frame_budget.gd")
+var budget = FrameBudget.new()
 const PRESETS = [
 	{"scale": 0, "aa": 0, "shadows": 0, "detail": 0},
-	{"scale": 3, "aa": 1, "shadows": 1, "detail": 1},
+	{"scale": FrameBudget.AUTO, "aa": 1, "shadows": 1, "detail": 1},
 	{"scale": 3, "aa": 3, "shadows": 2, "detail": 2},
 	{"scale": 3, "aa": 3, "shadows": 3, "detail": 3},
 ]
@@ -289,6 +290,8 @@ func light():
 
 func _process(delta):
 	var paused = photo.active or hud.page == "split"
+	if options.scale == FrameBudget.AUTO:
+		budget.update(get_viewport(), paused or not city.visible)
 	if street_time > 0.:
 		city.traffic.present(map_position())
 		city.crowd.present(map_position(), street_time)
@@ -341,7 +344,9 @@ func apply_graphics():
 	var view = get_viewport()
 	view.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][options.aa]
 	view.mesh_lod_threshold = [3., 1.4, .8, .53][options.detail]
-	view.scaling_3d_scale = SCALES[options.scale] * .01
+	budget.reset()
+	var index = FrameBudget.NATIVE if options.scale == FrameBudget.AUTO else options.scale
+	view.scaling_3d_scale = FrameBudget.SCALES[index] * .01
 
 
 func home():

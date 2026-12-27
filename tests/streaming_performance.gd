@@ -15,6 +15,9 @@ func run():
 	game.set_process_unhandled_input(false)
 	print("Ready ms ", Time.get_ticks_msec(), " static bytes ", OS.get_static_memory_usage())
 	game.graphics(1)
+	# Keep historical screenshot and geometry comparisons at native resolution.
+	game.options.scale = game.FrameBudget.NATIVE
+	game.apply_graphics()
 	var weather = "--weather" in OS.get_cmdline_user_args()
 	var warmup = 25 if weather else 30
 	var frames = 32 if weather else 60
