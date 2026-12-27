@@ -129,13 +129,14 @@ func plant(i: int, down: float, z: float, pitch: float):
 	rotate_joint(rig.legs[i][2], Vector3.RIGHT * (2. * bend - angle + pitch))
 
 
-func ride(delta: float, speed: float):
+func ride(delta: float, speed: float, mount := 0., lift := 0.):
 	state = State.RIDE
 	breath += delta * 2.1
 	# Match the saddle, grips and foot pegs in scripts/motorbike.py, in centimetres.
-	var hips = Vector3(0, 90, 20)
+	var swing = sin(mount * PI)
+	var hips = Vector3(-18. * mount, 90 + 9. * swing, 20 - mount * 14.)
 	rig.set_bone_pose_position(rig.hips, hips)
-	var lean = -.32 - .055 * smoothstep(2., 12., absf(speed)) + .008 * sin(breath)
+	var lean = -.32 - lift * .33 - .055 * smoothstep(2., 12., absf(speed)) + .008 * sin(breath)
 	var spine = Quaternion(Vector3.RIGHT, lean)
 	rig.set_bone_pose_rotation(rig.chest, spine)
 	rotate_joint(rig.head, Vector3(-lean * .85, .025 * sin(breath), 0))
@@ -150,6 +151,9 @@ func ride(delta: float, speed: float):
 			var down = 1. - smoothstep(.1, 2., absf(speed))
 			ankle = ankle.lerp(Vector3(-28.5, 9., 15.), down)
 			ankle.x -= 14. * down * (1. - down)
+		if i == 1 and mount > 0.:
+			ankle = ankle.lerp(Vector3(-32, 9, 17), mount)
+			ankle += Vector3(0, 70, 42) * swing
 		var leg = ankle - hips - Vector3(side * 9., 0, 0)
 		reach(rig.legs[i], leg, Vector3(side * .38, 0., -1.), rig.SEGMENT, rig.SEGMENT)
 

@@ -44,6 +44,7 @@ var split := .5
 var frame
 var rate: Label
 var tips: Label
+var dial: Label
 
 
 func setup(node):
@@ -170,6 +171,7 @@ func refresh():
 		remove_child(child)
 		child.queue_free()
 	rate = null
+	dial = null
 	labels.clear()
 	atlas = null
 	var w = size.x
@@ -312,8 +314,8 @@ func refresh():
 			)
 			if game.walker.bike.visible:
 				hint = lang(
-					"W accelerate  ·  A/D steer  ·  S reverse  ·  Space brake  ·  Shift faster  ·  V dismount",
-					"W अगाडि  ·  A/D मोड्नुहोस्  ·  S पछाडि  ·  Space ब्रेक  ·  Shift छिटो  ·  V ओर्लनुहोस्"
+					"W throttle  ·  A/D steer  ·  S reverse  ·  Space brake  ·  Q wheelie  ·  V dismount",
+					"W अगाडि  ·  A/D मोड्नुहोस्  ·  S पछाडि  ·  Space ब्रेक  ·  Q ह्विली  ·  V ओर्लनुहोस्"
 				)
 		if game.mode == "orbit":
 			hint = lang(
@@ -329,6 +331,13 @@ func refresh():
 			tips.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			tips.add_theme_constant_override("outline_size", 5)
 			tips.add_theme_color_override("font_outline_color", Color("172222c9"))
+		if game.mode == "walk" and game.walker.bike.visible:
+			dock.hide()
+			tips.hide()
+			var speed = rect(self, w - 254, h - 173, 230, 70, PANEL, 11, LINE)
+			dial = label(speed, 13, 3, 204, 35, "", 23, GOLD, true)
+			dial.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			label(speed, 13, 39, 204, 23, lang("Q  wheelie    ·    V  dismount", "Q  ह्विली    ·    V  ओर्लनुहोस्"), 14).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		if show_names and game.mode == "fly":
 			for key in game.sites:
 				var title = site_name(key)
@@ -784,6 +793,12 @@ func credits():
 func _process(_delta):
 	if not game or not visible:
 		return
+	if dial:
+		var bike = game.walker.bike
+		var record = "%.1f m   ·   " % bike.wheelie if bike.wheelie > 0. else ""
+		if bike.best > 0. and not record:
+			record = lang("Best ", "उत्कृष्ट ") + "%.0f m   ·   " % bike.best
+		dial.text = record + "%d km/h" % roundi(absf(bike.speed) * 3.6)
 	if rate:
 		rate.text = "%d FPS" % Engine.get_frames_per_second()
 		return

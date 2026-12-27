@@ -226,6 +226,11 @@ func check_motorbike(game):
 		await physics_frame
 	check(body.position.distance_to(start) > 11. and bike.speed > bike.CRUISE, "Shift accelerates past cruising speed")
 	check(bike.spin != 0., "wheels turn")
+	key(KEY_Q, true)
+	for tick in 42:
+		await physics_frame
+	key(KEY_Q, false)
+	check(bike.lift > .9 and bike.best > 2., "lift at speed and track wheelie distance")
 	key(KEY_W, false)
 	key(KEY_SHIFT, false)
 	key(KEY_A, true)
@@ -247,6 +252,7 @@ func check_motorbike(game):
 	check((body.position - stopped).dot(body.avatar.basis.z) > 1., "S reverses")
 	wheel(MOUSE_BUTTON_WHEEL_UP)
 	check(body.first_person and not bike.is_visible_in_tree(), "first person hides rider and bike")
+	check(body.cockpit.visible and body.cockpit.needle != null, "live instruments in first person")
 	wheel(MOUSE_BUTTON_WHEEL_DOWN)
 	key(KEY_V, true)
 	key(KEY_V, false)

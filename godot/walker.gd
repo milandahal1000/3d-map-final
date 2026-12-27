@@ -23,6 +23,9 @@ var jump_held := false
 var can_cut := false
 var avatar = preload("res://pedestrian.gd").new()
 var bike = preload("res://motorbike.gd").new()
+var cockpit: Node3D
+var headlamp = SpotLight3D.new()
+var step_off := 0.
 var first_person := false
 var arm := FOLLOW_DISTANCE
 var floor_y := 0.
@@ -51,6 +54,13 @@ func _ready():
 	probe.shape.radius = .18
 	add_child(avatar)
 	avatar.add_child(bike)
+	headlamp.spot_range = 32.
+	headlamp.spot_angle = 26.
+	headlamp.spot_angle_attenuation = 1.85
+	headlamp.light_color = Color("ffe3ad")
+	headlamp.light_energy = 0.
+	headlamp.hide()
+	add_child(headlamp)
 	hide()
 
 
@@ -65,6 +75,11 @@ func end_fall():
 
 
 func dismount():
+	step_off = 0.
+	if cockpit:
+		cockpit.hide()
+	headlamp.hide()
+	bike.reset_pose()
 	if fall:
 		end_fall()
 	last_vehicle = null
@@ -86,6 +101,7 @@ func toggle_bike(city, camera) -> bool:
 		return false
 	if bike.visible:
 		dismount()
+		step_off = .35
 	elif grounded and bike.fits(city, position, camera.rotation.y):
 		buffered_ticks = 0
 		jump_held = false
@@ -93,6 +109,7 @@ func toggle_bike(city, camera) -> bool:
 		velocity = Vector3.ZERO
 		avatar.rotation.y = camera.rotation.y
 		bike.show()
+		bike.mounting = 1.
 		avatar.rig.helmet(true)
 		bike.update_pose(city, Vector2.ZERO, 0.)
 	else:
@@ -148,6 +165,20 @@ func supported(city) -> bool:
 
 func follow(camera, delta := 0.):
 	var eye = position + Vector3.UP * (1.54 if bike.visible else 1.65)
+	if bike.visible:
+		eye.y += avatar.position.y * .52
+		eye -= avatar.basis.x * avatar.rotation.z * .24
+		headlamp.position = avatar.position - avatar.basis.z * .78 + Vector3.UP * .91
+		headlamp.rotation = Vector3(-.108 + bike.lift * .36, avatar.rotation.y + bike.steer*.12, 0)
+	headlamp.visible = bike.visible and headlamp.light_energy > .02
+	if bike.visible and first_person:
+		if not cockpit:
+			cockpit = preload("res://cockpit.gd").new()
+			camera.add_child(cockpit)
+		cockpit.show()
+		cockpit.ride(camera, bike, avatar.rotation.z)
+	elif cockpit:
+		cockpit.hide()
 	if fall:
 		eye.y -= .97 * (1. - fall.rise) * smoothstep(0., .4, fall.time)
 	if first_person:
@@ -156,9 +187,12 @@ func follow(camera, delta := 0.):
 		return
 	# Let the character rise in the frame during a jump.
 	var pivot = position + Vector3.UP * (1.18 - .45 * maxf(position.y - floor_y, 0.))
+	if bike.visible:
+		pivot -= avatar.basis.x * avatar.rotation.z * .87
+		pivot.y += .185 * bike.lift + .08 * smoothstep(5., 15., bike.speed)
 	probe.transform.origin = pivot
-	probe.motion = camera.basis.z * FOLLOW_DISTANCE
-	var safe = FOLLOW_DISTANCE * get_world_3d().direct_space_state.cast_motion(probe)[0]
+	probe.motion = camera.basis.z * (FOLLOW_DISTANCE + .76 * smoothstep(4., 16., bike.speed))
+	var safe = probe.motion.length() * get_world_3d().direct_space_state.cast_motion(probe)[0]
 	# Pull in immediately at walls and ease back out into the street.
 	arm = minf(safe, arm + 7. * delta) if delta else safe
 	avatar.visible = arm >= 1.8
@@ -177,6 +211,7 @@ func crash(car, motion: Vector2):
 		fallen_bike.top_level = true
 		fallen_bike.global_transform = Transform3D(Basis(Vector3.UP, avatar.rotation.y), position)
 		bike.hide()
+		bike.reset_pose()
 		bike.speed = 0.
 		bike.steer = 0.
 		avatar.rotation = Vector3.UP * avatar.rotation.y
@@ -302,4 +337,11 @@ func move(direction, camera, city, delta):
 		if pace > .1:
 			avatar.rotation.y = lerp_angle(avatar.rotation.y, atan2(-travel.x, -travel.y), 1. - exp(-15. * delta))
 		avatar.animate(delta, pace, grounded, velocity.y)
+		if step_off > 0. and grounded and pace < .2:
+			step_off = maxf(0., step_off - delta)
+			var t = step_off / .35
+			avatar.rotate_joint(avatar.rig.legs[1][0], Vector3(.55, .15, .96) * sin(PI * t))
+			avatar.rotate_joint(avatar.rig.chest, Vector3(-.21, 0., .26) * t)
+		else:
+			step_off = 0.
 	follow(camera, delta)

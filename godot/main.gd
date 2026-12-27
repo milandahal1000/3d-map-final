@@ -268,6 +268,7 @@ func light():
 	city.electricity(0. if load_shedding else night)
 	butter_lamps.set_brightness(night)
 	city.traffic.surface.set_shader_parameter("night", night)
+	walker.headlamp.light_energy = maxf(night * 6.4, rain * 2.1)
 
 
 func _process(delta):
