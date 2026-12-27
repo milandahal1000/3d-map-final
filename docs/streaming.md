@@ -22,7 +22,7 @@ The tested runtime used a Tesla T4 with Python 3.13, PyTorch 2.14.1, Blender 5.2
 - The street data stores two slopes, brightness and a fourth channel for rainwater retention or plaster. The shader maps brickwork in metres and masks out the doors and window frames. Keep these textures linear and preserve their alpha channels.
 - The sky stores opacity and three lighting directions from a simulated cloud layer. The sun position and weather control the blend. The cloud shapes are fixed.
 - The two Asan shrines use illustrative timber brackets, bell rows, carved doors and finials. Small fixtures load with the neighbourhood around the player. The original footprint supplies the collision boundary.
-- The crowd uses one skinned mesh with two materials per outfit. Godot selects lighter index buffers for distant people. The player still uses editable geometry, including the separate motorcycle helmet.
+- The crowd uses one skinned mesh with two materials per outfit. The Phase 17 bake has 32 outfits and 230 additional index buffers for distance rendering. Curved surfaces share normals within each garment panel. The player still uses editable geometry, including the separate motorcycle helmet.
 - The coarse skyline stays in memory as 35 sectors. Godot can skip drawing the ones outside the camera view. The Rani Pokhari surface switches between 320 × 240, 80 × 60 and 20 × 15 cells by distance.
 
 Download the ZIP before ending the runtime. It contains five generated files under `godot/map` and `godot/models`. To use a new bake, extract it into a matching checkout, keeping the existing import settings, then run `godot --headless --path godot --import`. The notebook does not push changes.
@@ -43,7 +43,9 @@ python3 -m unittest discover -s tests -p test_material_bakes.py
 
 ## Street reflections
 
-The [Kalimati capture](../godot/map/street_probe.png) supplies a shared approximation of the skyline for windows, vehicles and puddles. Its transparent sky takes the current weather and daylight. The effect fades at higher elevations. Nearby headlight and brake-light patches move with the actual traffic. The skyline does not include moving objects or change to match each street.
+The [Kalimati capture](../godot/map/street_probe.png) supplies a shared approximation of the skyline for windows, the rider’s helmet, vehicles and puddles. Its transparent sky takes the current weather and daylight. The effect fades at higher elevations. The skyline stays fixed and excludes moving objects.
+
+The vehicle lights use a separate batch of camera-facing quads. They follow the lenses on the nine vehicle models and the rider’s bike. The same distance fade as the road contact shadows removes NPC lights between 40 and 60 metres. The batch has room for four lamps per NPC vehicle and two for the rider.
 
 To refresh the capture after changing buildings, run these commands from the repository root on a graphical desktop. Keep the checked-in `street_probe.png.import` settings so Godot reads six horizontal faces in the correct order. The last command compares 18 GPU samples with the source image.
 

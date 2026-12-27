@@ -2,15 +2,15 @@
 
 ## Motorbike frame times
 
-Two local passes at 1280 × 720 used Godot 4.8, OpenGL compatibility mode, Mesa 26.3.2 and Intel Iris Xe graphics. Each ride starts from rest and uses the regular acceleration and boost controls for 6.5 seconds. The HUD, traffic, collisions and map streaming stay active. All six rides covered 78–80 metres. The test excludes startup, teleporting and the warm-up before each ride.
+Two local Phase 17 passes at 1280 × 720 used Godot 4.8, OpenGL compatibility mode, Mesa 26.3.2 and Intel Iris Xe graphics. Each ride starts from rest and uses the regular acceleration and boost controls for 6.5 seconds. The HUD, traffic, collisions and map streaming stay active. The rides covered 72–79 metres. The test excludes startup, teleporting and the warm-up before each ride.
 
 | Ride | Native FPS | Auto FPS | Auto 3D scale | Auto p95 | Auto worst frame | Auto frames over 33.3 ms |
 |---|---:|---:|---:|---:|---:|---:|
-| Kalimati in rain | 41.9 | 42.4 | 100% | 28.0 ms | 37.6 ms | 2 / 276 |
-| Tundikhel at midday | 42.1 | 42.4 | 90–100% | 28.1 ms | 34.1 ms | 1 / 276 |
-| New Baneshwor in late afternoon | 45.9 | 46.5 | 75–90% | 30.8 ms | 50.1 ms | 12 / 303 |
+| Kalimati in rain | 42.4 | 42.8 | 100% | 26.6 ms | 33.9 ms | 1 / 278 |
+| Tundikhel at midday | 44.1 | 42.4 | 100% | 28.2 ms | 33.9 ms | 3 / 276 |
+| New Baneshwor in late afternoon | 51.7 | 48.0 | 90–100% | 27.5 ms | 47.4 ms | 1 / 313 |
 
-At 30 FPS each frame has 33.3 ms. For each route, 95% of frames finished within the time shown in the p95 column. The native pass exceeded that budget on 14 of 846 frames, and Auto exceeded it on 15 of 855. New Baneshwor accounted for 12 of the 15 late frames in Auto. These short runs measure three streets on one laptop. They do not establish a minimum frame rate across the valley.
+At 30 FPS each frame has 33.3 ms. For each route, 95% of frames finished within the time shown in the p95 column. The native pass exceeded that budget on 3 of 899 frames, and Auto exceeded it on 5 of 867. A baseline Auto run immediately before Phase 17 averaged 42.4, 42.1 and 48.5 FPS respectively, with 2 of 866 frames over budget. These short runs measure three streets on one laptop. They do not establish a minimum frame rate across the valley.
 
 An [earlier ride test](https://github.com/milandahal1000/3d-map-final/commit/2996c54adb427015da12bd71b09753b99ad03293) at 100% scale averaged 33.6, 38.5 and 39.8 FPS, with 80 of 729 frames taking over 33.3 ms. Use those numbers as context only. That test warmed up by rendered frame count, so traffic could reach different positions before each ride. The [updated test](https://github.com/milandahal1000/3d-map-final/commit/91333fdaedde9ffd8404b60b0b51a0cd0decaece) fixes the starting traffic seed, signal clock and number of warm-up physics ticks. Laptop clock speeds also varied between runs.
 
@@ -19,6 +19,20 @@ Run each command separately on a graphical desktop. Keep the game visible at the
 ```sh
 .tools/godot --path godot --disable-vsync --resolution 1280x720 --script ../tests/ride_performance.gd -- --native
 .tools/godot --path godot --disable-vsync --resolution 1280x720 --script ../tests/ride_performance.gd
+```
+
+## Phase 17 visual checks
+
+The [rider close-up](../screenshots/rider-visor.png), [Kalimati windows](../screenshots/kalimati-windows.png) and Safa tempo close-up use a repositioned game camera. The visor samples the existing Kalimati skyline and the current sky. It omits moving traffic. The room effect fades between 26 and 48 metres. Driver and front-seat details fade between 18 and 34 metres. The scene still streams nearby map blocks.
+
+In the fixed 960 × 540 window view at dusk, the warm lights disappeared during load shedding and returned when power resumed. Sampling alternate rows and columns gave 2,892 warm pixels before the outage, zero during it and 2,892 afterward. The check counted pixels with red above 0.7 and more than 1.8 times the blue channel.
+
+The avatar test compares the normals on each of the 32 baked outfits with the source model. The vehicle light test checks all nine vehicle types, fills the batch with 64 buses and a rider and samples the rendered lamps from the front, behind and through an opaque barrier. Run the light and reflection checks on a graphical desktop.
+
+```sh
+.tools/godot --headless --path godot --script ../tests/avatar.gd
+.tools/godot --path godot --script ../tests/vehicle_lights.gd
+.tools/godot --path godot --script ../tests/street_probe.gd
 ```
 
 ![Motorbike and oncoming headlight on a wet road in Kalimati](../screenshots/kalimati-ride.png)
