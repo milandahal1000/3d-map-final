@@ -1,6 +1,8 @@
 # Kathmandu 2071
 
-Explore a 3D reconstruction of Kathmandu on **1 April 2015**, before the earthquakes. Walk from Durbar Square to Asan, cross the bridge at Rani Pokhari or fly south to Patan. The app runs offline and offers **18 landmarks and 24 street walks** in English and Nepali.
+Walk or ride across **Kathmandu, Lalitpur and Bhaktapur** in one offline Godot world. Choose Asan, Patan or Bhaktapur, a time of day and a graphics preset. Choose April 2015 for the historical reconstruction or [Modern](docs/modern.md) for the rebuilt sites and 24,322 additional mapped buildings on the original street network.
+
+![The start screen over Kathmandu Durbar Square](docs/start.png)
 
 [Start the app](#start-the-app) · [Map coverage](#map-coverage) · [Screenshots](#screenshots) · [Run from source](#run-from-source)
 
@@ -26,13 +28,17 @@ The connected city total includes the [2.97 km² old city](docs/osm.md) with 4,2
 
 Use the mouse wheel or **+** and **−** to zoom. Drag to pan and choose **Fit map** to see all three districts again. The teal dot marks your location. Select a red pin or a gold search result to visit a tour stop. The search also covers 938 named places, with Nepali names where available.
 
+Right-click a pin or a point on land to mark a destination. Close the map with **M**. The minimap indicates its bearing and straight-line distance. You choose the streets. Right-click the marker again or press **X** while travelling to clear it. It also clears within eight metres.
+
 Click land inside any district or select a place name to fly there. Press **G** to land on nearby open ground. Try **Sundarijal** in Kathmandu, **Nagarkot** in Bhaktapur or **Gimdi** in southern Lalitpur.
 
 ## Start the app
 
 Extract the entire ZIP. Keep the executable beside Kathmandu2071.pck. Open **Kathmandu2071.exe** on Windows x64 or **Kathmandu2071.x86_64** on Linux x64. On Linux, use `chmod +x Kathmandu2071.x86_64` if your archive manager removed the executable bit. The Windows executable is unsigned. Exploring the map works offline. Selecting a source link opens a browser.
 
-From the project root on this laptop, run `./build/linux/Kathmandu2071.x86_64`. For the guided visit press **T**. For a quick comparison press **C** and drag the divider. Start a walk at Kasthamandap with **Home**, then **G**.
+Choose a starting place, era, light and graphics preset, then **Start riding** or **Explore on foot**. Press **Alt** to see all the controls while riding.
+
+For the guided visit press **T**. For a quick comparison press **C** and drag the divider. Start a walk at Kasthamandap with **Home**, then **G**.
 
 | Action | Controls |
 |---|---|
@@ -41,6 +47,10 @@ From the project root on this laptop, run `./build/linux/Kathmandu2071.x86_64`. 
 | Jump on foot | Space |
 | Mount or dismount a motorbike in Walk mode | V |
 | Accelerate / steer / brake / reverse | W / A and D / Space / hold S |
+| Lift the front wheel once moving above 4 m/s | Hold Q, release to lower the wheel |
+| Greet a nearby pedestrian on foot or apologise after an impact | E |
+| Switch between historical and Modern views | Y |
+| Set a waypoint / clear it | Right-click on the M map / X in the world |
 | Mute or restore vehicle sounds | N |
 | Look around | Move the mouse in Walk mode. With the cursor visible, drag with either button. Arrow keys also turn the view. |
 | Show or hide the cursor while walking | Tap Alt |
@@ -53,7 +63,7 @@ From the project root on this laptop, run `./build/linux/Kathmandu2071.x86_64`. 
 | Switch between Before and After | B |
 | Show rebuilt landmarks / return to the previous 2015 view | R |
 | Compare side by side | C, then drag or use the arrow keys |
-| Photo mode / save a photo while in it | P / F12 |
+| Photo mode / framing grid / save a photo | P / J / F12 |
 | Hide interface / fullscreen | H / F11 |
 | Close a panel / return to the square | Esc / Home |
 
@@ -83,11 +93,11 @@ Listen for the different engine pitches as cars, taxis, microbuses and bikes acc
 
 At **Jagati**, turn around to see the [junction behind the starting point](screenshots/jagati-signal.png). Watch vehicles stop behind the white bar on red. Zebra crossings appear on selected wider approaches with pavement on both sides. On amber, drivers stop if they have enough braking distance. Both directions briefly show red before the next green. Only NPC drivers obey the signals automatically. You control your bike’s speed and braking, including at red lights. At **New Baneshwor**, follow the dashed lane markings to the next set of lights. The signals also cycle at night.
 
-Open **Settings** and choose **Night** to see headlights and brake lights. **Photo** and the side-by-side comparison hold the vehicles still. Traffic is illustrative in all three periods.
+Open **Settings** and choose **Night** to see headlights and brake lights. **Photo** and the side-by-side comparison hold the vehicles still. Traffic is illustrative in every period.
 
 ### Public transport
 
-Try **Kalimati** and look for the blue bus-stop sign. Green city buses, white three-wheeled Safa tempos and striped microbuses pause at 48 mapped stops when their lanes pass them. City buses wait four seconds and smaller public vehicles wait two and a half. A queue or red light keeps them stopped longer. Vehicles pick up at the kerb side of their lane. Passenger boarding and timetabled routes are outside this simulation.
+Try **Kalimati** and look for the blue bus-stop sign. Green city buses, white three-wheeled Safa tempos and striped microbuses pause at 48 mapped stops when their lanes pass them. City buses wait four seconds and smaller public vehicles wait two and a half. A queue or red light keeps them stopped longer. Vehicles pick up at the kerb side of their lane. People near the stop can wait on the pavement. The simulation removes a waiting passenger when a vehicle serves their stop. Routes have no fixed timetable.
 
 Vehicle shapes and colours draw on [Clean Energy Nepal’s Kathmandu Valley public transport fact sheet](https://www.cen.org.np/uploads/doc/public-transportation-in-kv-maya-factsheet-4-60b9e4406ee31.pdf). Stop locations use the 1 April 2015 OpenStreetMap snapshot. The game moves each stop to a nearby through lane with room for the vehicle. Signs, fleet mix and route numbers are illustrative.
 
@@ -113,7 +123,7 @@ Each building keeps its palette when you leave and return. Individual tile colou
 - Follow the **Bagmati** at **Pashupatinath**. A flow map steers foam and ripples around bends and slows the current at the riverbank. The stones use height displacement and triplanar texturing. Temple masonry uses the same texture projections while keeping its original shape.
 - Choose **Asan** and **Night**. Emissive windows, streetlights and butter lamps glow against the brickwork. Switch on **Load shedding** to see which lights stay on. Rain particles fade as they meet the paving and walls.
 
-The sky provides image-based lighting and reflections. Filmic tone mapping balances bright roofs and shaded alleys. Height fog gathers on lower ground. Medium and High add ambient occlusion, soft shadows, sunbeams and bloom.
+The sky provides image-based lighting and reflections. Filmic tone mapping balances bright roofs and shaded alleys. Height fog gathers on lower ground. Medium, High and Ultra add soft shadows, sunbeams and bloom.
 
 ### Phase 13 walking and jumping
 
@@ -186,15 +196,20 @@ Reference photos stay on your computer. The app keeps a preview in memory until 
 
 ### Graphics controls
 
-Choose **Settings → Adjust graphics** to see the frame rate while changing the current view. Select a preset to reset all four options. The app starts each session on Medium.
+Choose **Settings → Adjust graphics** to see the frame rate while changing the current view. Select a preset to reset all four options. The start screen defaults to Medium. Start on Low for integrated graphics.
 
 | Preset | 3D resolution | Edge smoothing | Shadows | Models and effects |
 |---|---:|---|---|---|
 | Low | 75% | Off | Off | Low |
 | Medium | 100% | Fast | 175 m | Medium |
 | High | 100% | 4× MSAA | 310 m | High |
+| Ultra | 100% | 4× MSAA | 425 m | Ultra |
 
-Fast smooths edges before the map and text are drawn. For sharper thin details, try **2×** or **4×**. For a smoother walk, reduce **3D resolution** to 90% or 85%. The interface stays at the window resolution. **Models and effects** controls how quickly distant models simplify. Low also skips ambient occlusion, bloom and sunbeams. High uses more depth samples for the sunbeams. Turn off shadows to disable both cast shadows and sunbeams.
+Fast smooths edges before the map and text are drawn. For sharper thin details, try **2×** or **4×**. For a smoother walk, reduce **3D resolution** to 90% or 85%. The interface stays at the window resolution. **Models and effects** controls how quickly distant models simplify. Low skips ambient animals, bloom and sunbeams. High uses more depth samples for the sunbeams. Turn off shadows to disable both cast shadows and sunbeams.
+
+### How the world loads
+
+Terrain, buildings, street markings, bridges, street objects and detailed ground textures follow the player or camera. The game loads nearby collision geometry first, reads surrounding tiles in the background and releases distant areas as you travel. The overview, distant terrain, shared models, coverage masks and navigation indexes stay available. See [streaming and rebuild steps](docs/streaming.md).
 
 ## Historical limits
 
@@ -203,6 +218,14 @@ The old city has the most detail. Most surrounding districts use simple blocks. 
 Sixteen landmarks show reported damage through May 2015. Kal Bhairav and Sundhara retain their original appearance because their condition is unverified. Compare the model with the dated photographs in each site panel. See the [accuracy notes](docs/ACCURACY_LOG.md) and [sources](docs/SOURCES.md).
 
 ## Screenshots
+
+See the [measured startup, memory and frame rates](docs/VERIFICATION.md#streaming-build).
+
+![Sunset ride with a destination marker](docs/rider.png)
+
+![First-person riding in Asan](docs/cockpit.png)
+
+![Walking through the market in Asan](docs/market.png)
 
 ![Day and night traffic in Kathmandu and Bhaktapur.](docs/traffic.jpg)
 
@@ -250,14 +273,15 @@ Sixteen landmarks show reported damage through May 2015. Kal Bhairav and Sundhar
 
 ## Run from source
 
-Open the godot folder with Godot 4.8 Standard. The project includes the processed map, models and photographs. No account or online service is required.
+From the project root on this laptop, run `.tools/godot --path godot`. On a fresh checkout, import first with `.tools/godot --headless --path godot --import`. You can also open the godot folder with Godot 4.8 Standard. The project includes the processed map, models and photographs. No account or online service is required.
 
 ```sh
 godot --headless --path godot --import
 godot --path godot
 godot --headless --path godot --script ../tests/avatar.gd
 godot --headless --path godot --script ../tests/engines.gd
-godot --headless --fixed-fps 60 --path godot --script ../tests/scene.gd -- --streets
+godot --headless --fixed-fps 60 --path godot --script ../tests/eras.gd
+godot --headless --fixed-fps 60 --path godot --script ../tests/scene.gd -- --lalitpur --streets
 godot --headless --fixed-fps 60 --path godot --script ../tests/impacts.gd
 godot --headless --fixed-fps 60 --path godot --script ../tests/transit.gd
 godot --path godot --script ../tests/signals.gd
