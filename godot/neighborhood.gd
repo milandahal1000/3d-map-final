@@ -14,6 +14,8 @@ const COURTS = {
 		[12637,3536,82,4.92,1.17],[293,-234,3,4.95,1.11],[4168,-672,40,4.85,1.08]],
 }
 var shops = preload("res://tile_store.gd").new("shops")
+var utilities = preload("res://tile_store.gd").new("utilities")
+var wire := ShaderMaterial.new()
 var active := {}
 var last := Vector2i.MAX
 var previous := -1
@@ -22,6 +24,7 @@ var flags := ShaderMaterial.new()
 
 func _ready():
 	flags.shader = preload("res://flags.gdshader")
+	wire.shader = preload("res://cable.gdshader")
 
 
 func stream(here: Vector2, modern: bool, detail: int):
@@ -53,6 +56,7 @@ func block(key, modern, detail):
 	add_child(parent)
 	var city = get_parent()
 	var items = {}
+	power_lines(key, parent, items, detail)
 	var rows = shops.read(key).to_float32_array()
 	for i in range(0, rows.size(), 6):
 		var kind = int(rows[i])
@@ -84,7 +88,89 @@ func block(key, modern, detail):
 		var batch = MultiMeshInstance3D.new()
 		batch.multimesh = mm
 		batch.visibility_range_end = [55., 92., 130., 178.][detail]
+		if id == "PowerPole":
+			batch.visibility_range_end = POLE_RANGE[detail]
 		if id == "Flags":
 			batch.material_override = flags
 		parent.add_child(batch)
 	return parent
+
+
+# Keep an extra span of poles beyond the last visible wires. Each crossing
+# belongs to its first pole's tile, even when the far end is in another tile.
+const POLE_RANGE = [76., 154., 174., 232.]
+# Crossarm offset, attachment height, sag at midspan and cable diameter.
+const LINES = [
+	Vector4(-.7, 7.57, .49, .034), Vector4(0., 7.57, .52, .034), Vector4(.7, 7.57, .46, .034),
+	Vector4(.085, 6.34, .65, .045), Vector4(.085, 5.96, .79, .069)
+]
+
+
+func power_lines(key, parent, items, detail):
+	var rows = utilities.read(key).to_float32_array()
+	if rows.is_empty():
+		return
+	var city = get_parent()
+	var vertices := PackedVector3Array()
+	var tangents := PackedVector3Array()
+	var widths := PackedVector2Array()
+	var poles = items.get_or_add("PowerPole", [])
+	var body = StaticBody3D.new()
+	parent.add_child(body)
+	var concrete = CylinderShape3D.new()
+	concrete.height = 7.68
+	concrete.radius = .14
+	for i in range(0, rows.size(), 6):
+		var x = rows[i]
+		var z = rows[i+1]
+		var a = Vector3(x, city.terrain_height(x,z), z)
+		var basis = Basis(Vector3.UP, rows[i+2])
+		poles.append(Transform3D(basis, a))
+		var col = CollisionShape3D.new()
+		col.shape = concrete
+		col.position = a + Vector3.UP * concrete.height * .5
+		body.add_child(col)
+		if x == rows[i+3] and z == rows[i+4]:
+			continue
+		var b = Vector3(rows[i+3], city.terrain_height(rows[i+3],rows[i+4]), rows[i+4])
+		var axis = Basis(Vector3.UP, rows[i+5]).x
+		var sag = minf(.95, a.distance_to(b) / 24.)
+		# A steep convex ridge or raised deck can rise above the chord.
+		for step in range(1, 8):
+			var p = a.lerp(b, step / 8.)
+			if city.height_at(p.x, p.z) > p.y + .45:
+				sag = 0.
+				break
+		if sag == 0.:
+			continue
+		for line in LINES:
+			if detail == 0 and line.x == 0.:
+				continue
+			var start = a + basis.x * line.x + Vector3.UP * line.y
+			var end = b + axis * line.x + Vector3.UP * line.y
+			var lo = Vector2(-.5, line.w)
+			var hi = Vector2(.5, line.w)
+			var tangent = start.direction_to(end)
+			var left = start
+			for step in range(1, 9):
+				var t = step / 8.
+				var right = start.lerp(end,t) - Vector3.UP * (4. * t * (1. - t) * line.z * sag)
+				vertices.append_array([left, left, right, right, left, right])
+				widths.append_array([lo, hi, lo, lo, hi, hi])
+				tangents.append_array([tangent, tangent, tangent, tangent, tangent, tangent])
+				left = right
+	if vertices.is_empty():
+		return
+	var arrays = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = tangents
+	arrays[Mesh.ARRAY_TEX_UV] = widths
+	var cables = MeshInstance3D.new()
+	cables.mesh = ArrayMesh.new()
+	cables.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	cables.material_override = wire
+	cables.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cables.layers = city.HIDE_FROM_MIRROR
+	cables.visibility_range_end = POLE_RANGE[detail] - 26.
+	parent.add_child(cables)

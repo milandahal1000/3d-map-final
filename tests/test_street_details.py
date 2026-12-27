@@ -1,0 +1,47 @@
+"""Check delivered street furniture in Godot coordinates, including tile edges."""
+from pathlib import Path
+import struct
+import unittest
+import zlib
+
+import numpy as np
+import shapely as geo
+
+MAP = Path(__file__).resolve().parents[1] / "godot/map"
+
+
+class StreetDetails(unittest.TestCase):
+    def records(self, name):
+        raw = (MAP / f"stream_{name}.bin").read_bytes()
+        magic, index = struct.unpack_from("<4sI", raw)
+        self.assertEqual(magic, b"KTM1")
+        data = []
+        for x, y, offset, length, size in struct.iter_unpack("<5i", raw[index:]):
+            blob = zlib.decompress(raw[offset:offset+length])
+            self.assertEqual(len(blob), size)
+            rows = np.frombuffer(blob, "<f4").reshape(-1, 6)
+            self.assertTrue(np.all(np.floor(rows[:, :2].astype(float) / 80) == (x, y)))
+            data.append(rows)
+        return np.vstack(data)
+
+    def test_wires_connect_poles(self):
+        rows = self.records("utilities")
+        poles = set(map(tuple, rows[:, :3]))
+        self.assertEqual(len(rows), len(poles))
+        self.assertTrue(set(map(tuple, rows[:, 3:])) <= poles)
+        spans = np.linalg.norm(rows[:, :2] - rows[:, 3:5], axis=1)
+        self.assertTrue(np.all((spans == 0) | ((spans >= 11.99) & (spans < 37.01))))
+        self.assertGreater(np.count_nonzero(spans), 1000)
+        for stop in [(-840, 637), (2758, 1749), (12761, 4315)]:
+            self.assertTrue(np.any(np.linalg.norm(rows[:, :2]-stop, axis=1) < 90))
+
+    def test_clearance(self):
+        poles = geo.points(self.records("utilities")[:, :2].astype(float))
+        paths = np.fromfile(MAP / "footpaths.bin", "<f4").reshape(-1, 4)
+        lanes = np.fromfile(MAP / "traffic.bin", "<f4").reshape(-1, 4)
+        steps = np.stack((paths[:-1, :2], paths[1:, :2]), axis=1)
+        walks = steps[paths[:-1, 2] < paths[:-1, 3]]
+        drives = np.stack((lanes[:, :2], lanes[lanes[:, 3].astype(int), :2]), axis=1)
+        for segments, radius in [(walks, .73), (drives, 1.64)]:
+            tree = geo.STRtree(geo.linestrings(segments))
+            self.assertFalse(tree.query(poles, predicate="dwithin", distance=radius).size)

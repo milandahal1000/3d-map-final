@@ -319,6 +319,30 @@ for i in range(12):
     roundel(.237*math.sin(angle),.504,.237*math.cos(angle),.072,.135,.072,gold,6)
 part("Gajura")
 
+# Tapered concrete utility pole. The insulator grooves and the two lower
+# cable straps are attachment points for the spans in neighborhood.gd.
+lathe((0,-.24,0), (0,7.68,0), [(0,.145),(.22,.12),(1,.079)], "958e80", 10)
+for y, r, h, dye in [(.05,.161,.32,"655d52"),(.51,.145,.56,"d4cbbc"),
+                       (.96,.141,.34,"973f30"),(1.48,.133,.7,"e3dbbf"),
+                       (5.96,.109,.12,iron),(6.34,.107,.095,iron),(7.25,.102,.16,iron)]:
+    rod((0,y-h/2,0), (0,y+h/2,0), r, dye, 10)
+box(0,7.25,0,1.72,.092,.115,"55565a")
+for side in [-1,1]:
+    rod((0,6.82,0),(side*.56,7.24,0),.029,iron,5)
+for x in [-.7, 0., .7]:
+    lathe((x,7.28,0),(x,7.62,0),[(0,.036),(.3,.05),(.42,.091),(.58,.048),
+          (.7,.089),(.8,.052),(.93,.047),(1,.063)],"49423c",8)
+# Junction box, descending conduit and a coil of spare cable.
+rod((.113,1.2,0),(.113,5.96,0),.022,"444142",6)
+box(.17,3.59,0,.22,.48,.32,"66686b")
+box(.287,3.59,0,.032,.43,.29,"89867b")
+box(.306,3.65,0,.012,.127,.16,yellow)
+for i in range(14):
+    def coil(t):
+        return (.14, 5.58+.31*math.cos(t), .31*math.sin(t))
+    rod(coil(i*math.tau/14), coil((i+1)*math.tau/14), .038, "2c2824", 5)
+part("PowerPole")
+
 assert bpy.ops.export_scene.gltf(filepath=str(OUT), export_format="GLB", export_yup=True,
                                  export_animations=False, export_vertex_color="ACTIVE") == {"FINISHED"}
 bpy.ops.wm.read_factory_settings(use_empty=True)
