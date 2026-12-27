@@ -37,7 +37,21 @@ var northern_forest = preload("res://forest.gd").new()
 var streets: Dictionary
 var street_file: FileAccess
 var street_key := Vector2i.MAX
-var floors := {}
+const Store = preload("res://tile_store.gd")
+const StreamWindow = preload("res://stream_window.gd")
+@onready var land_store = Store.new("terrain")
+@onready var block_store = Store.new("blocks")
+var land = StreamWindow.new()
+var streetscape = StreamWindow.new()
+var openings := []
+var indices := {}
+var height_rows := {}
+var original: FileAccess
+var border: FileAccess
+var detail := 1
+var masonry := {}
+var live_sites := {}
+var view_ahead := Vector2.ZERO
 var forest = preload("res://forest.gd").new()
 var last_floor := Vector2.INF
 @onready var traffic = preload("res://traffic.gd").new()
@@ -75,12 +89,15 @@ var picks := {}
 var blocks := {}
 var wall_faces := PackedVector3Array()
 var tanks := PackedVector3Array()
+var tank_groups := {}
+var tank_nodes := {}
+@onready var tank_mesh = preload("res://tanks.gd").tank_mesh()
 var batch: SurfaceTool
 var count := 0
 
 
 func _ready():
-	var data = JSON.parse_string(FileAccess.get_file_as_string("res://map/city.json"))
+	var data = JSON.parse_string(FileAccess.get_file_as_string("res://map/stream_city.json"))
 	grid = data.grid
 	bounds = Rect2(grid.bounds[0], grid.bounds[1], grid.bounds[2], grid.bounds[3])
 	var limits = grid.extent
@@ -96,7 +113,7 @@ func _ready():
 	ground.set_shader_parameter("bhaktapur", Vector4(frame[0], frame[1], frame[2], frame[3]))
 	ground.set_shader_parameter("bhaktapur_cover", preload("res://map/bhaktapur_cover.png"))
 	var regions = PackedVector4Array()
-	data.buildings.append_array(data.district_details)
+	ground.shader = GROUND
 	for key in data.valley:
 		var patch = data.valley[key]
 		landmarks[key] = patch.pin
@@ -105,7 +122,6 @@ func _ready():
 		regions.append(Vector4(r[0], r[1], r[2], r[3]))
 		neighborhoods[key] = Rect2(r[0], r[1], r[2], r[3])
 		extent = extent.merge(neighborhoods[key])
-		data.buildings.append_array(patch.buildings)
 	for id in data.water:
 		var ring = PackedVector2Array()
 		for point in data.water[id]:
@@ -115,7 +131,7 @@ func _ready():
 		bridge.append(Vector2(point[0], -point[1]))
 	facade.shader = FACADE
 	facade.set_shader_parameter("shop_signs", preload("res://map/shop_signs.png"))
-	ground.shader = GROUND
+	ground.set_shader_parameter("core", Vector4(bounds.position.x, bounds.position.y, bounds.size.x, bounds.size.y))
 	ground.set_shader_parameter("relief", preload("res://map/relief.png"))
 	ground.set_shader_parameter("site_cover", preload("res://map/sites_cover.png"))
 	ground.set_shader_parameter("sites", regions)
@@ -141,6 +157,7 @@ func _ready():
 	ground.set_shader_parameter("lalitpur_cover", preload("res://map/lalitpur_cover.png"))
 	add_child(bridges)
 	bridges.build(self)
+	bridges.stream(Vector2.ZERO)
 	add_child(traffic)
 	add_child(markings)
 	add_child(crowd)
@@ -156,78 +173,40 @@ func _ready():
 	)
 	count = districts.building_count + lalitpur.building_count + north.building_count
 	terrain()
-	var finishes = {"lm_stone": 0, "lm_tile": 1, "lm_brick": 2, "lm_lime": 3}
-	var masonry = {}
-	var replaced = {"way/194744621": true}
+	count += data.detailed_count
+	land.install = install_patch
+	streetscape.install = install_block
 	for key in landmarks:
 		var p = landmarks[key]
 		pins[key] = Vector3(p[0], height_at(p[0], -p[1]), -p[1])
-		var variants = []
+		models[key] = []
 		picks[key] = []
 		for suffix in ["", "_after", "_today"]:
 			var path = "res://models/" + key + suffix + ".glb"
-			if ResourceLoader.exists(path):
-				var model = load(path).instantiate()
-				add_child(model)
-				model.visible = suffix.is_empty()
-				model.position = pins[key]
-				model.rotation.y = deg_to_rad(p[2])
-				if key == "dharahara" and suffix == "_today":
-					# Preserve the separation between OSM markers in the April 2015 frame.
-					tower = pins[key] + Vector3(29.53, 0., 7.56)
-					tower.y = height_at(tower.x, tower.z)
-					model.position = tower
-					var memorial = preload("res://models/dharahara_memorial.glb").instantiate()
-					model.add_child(memorial)
-					memorial.global_position = pins[key]
-				variants.append(model)
-				# Layer two is for mouse picking only.
-				var body = StaticBody3D.new()
-				body.collision_layer = 2 if model.visible else 0
-				body.collision_mask = 0
-				body.set_meta("landmark", key)
-				model.add_child(body)
-				for mesh in model.find_children("*", "MeshInstance3D", true, false):
-					mesh.visibility_range_end = districts.VIEW_DISTANCE
-					var source = mesh.get_active_material(0)
-					var finish = source.resource_name
-					if key == "sundhara" and finish == "lm_lime":
-						# The model's shallow pool surrounds the slightly raised inner paving.
-						basin = pins.sundhara + Vector3.DOWN * 4.45
-						mesh.material_override = ground
-						mesh.set_instance_shader_parameter("wave_scale", .16)
-						mesh.layers = HIDE_FROM_MIRROR
-					elif finish in finishes:
-						# All landmark variants embed the same grain for each finish.
-						if not masonry.has(finish):
-							var mat = ShaderMaterial.new()
-							mat.shader = preload("res://masonry.gdshader")
-							mat.set_shader_parameter("finish", finishes[finish])
-							if finish == "lm_stone":
-								mat.set_shader_parameter("relief", preload("res://map/relief.png"))
-							else:
-								mat.set_shader_parameter("grain", source.albedo_texture)
-							masonry[finish] = mat
-						mesh.material_override = masonry[finish]
-						mesh.set_instance_shader_parameter("tile_seed", (key.hash() % 255) / 255.)
-					var shape = CollisionShape3D.new()
-					shape.shape = mesh.mesh.create_trimesh_shape()
-					shape.transform = model.global_transform.affine_inverse() * mesh.global_transform
-					body.add_child(shape)
-				picks[key].append(body)
-		if not variants.is_empty():
-			models[key] = variants
-			if key != "hanuman_dhoka":
-				replaced[p[4]] = true
-				if key == "dharahara":
-					replaced["way/257438046"] = true
-	for b in data.buildings:
-		building(b, replaced.has(b.id))
-		count += 1
-	tanks.append_array(FileAccess.get_file_as_bytes("res://map/tanks.bin").to_vector3_array())
-	tanks.append_array(FileAccess.get_file_as_bytes("res://map/north_tanks.bin").to_vector3_array())
-	tanks.append_array(FileAccess.get_file_as_bytes("res://map/lalitpur_tanks.bin").to_vector3_array())
-	preload("res://tanks.gd").build(self, tanks)
+			if not ResourceLoader.exists(path):
+				continue
+			# Keep tiny transform anchors for map labels and offering lights.
+			var model = Node3D.new()
+			model.set_meta("path", path)
+			model.position = pins[key]
+			model.rotation.y = deg_to_rad(p[2])
+			model.visible = suffix.is_empty()
+			if key == "dharahara" and suffix == "_today":
+				tower = pins[key] + Vector3(29.53, 0., 7.56)
+				tower.y = height_at(tower.x, tower.z)
+				model.position = tower
+			add_child(model)
+			models[key].append(model)
+			var body = StaticBody3D.new()
+			body.collision_layer = 2 if model.visible else 0
+			body.collision_mask = 0
+			body.set_meta("landmark", key)
+			model.add_child(body)
+			picks[key].append(body)
+	basin = pins.sundhara + Vector3.DOWN * 4.45
+	for prefix in ["", "north_", "lalitpur_"]:
+		tanks.append_array(FileAccess.get_file_as_bytes("res://map/" + prefix + "tanks.bin").to_vector3_array())
+	tank_groups = preload("res://tanks.gd").group(tanks)
 	tanks.clear()
 	utilities(data.poles)
 	Markets.build(self)
@@ -255,12 +234,66 @@ func _ready():
 		Vector3(1.4, 7, 1.4),
 		landmarks.patan[2]
 	)
-	add_child(collider(wall_faces))
-	wall_faces.clear()
-	forest.plant(self, data.trees)
+	forest.plant(self)
 	northern_forest.use_mask(north.bounds, "north", forest)
 	add_child(preload("res://grass.gd").new())
 	preload("res://stones.gd").build(self)
+
+
+func load_site(key, index):
+	var model = models[key][index]
+	var body = picks[key][index]
+	var scene = load(model.get_meta("path")).instantiate()
+	model.add_child(scene)
+	if key == "dharahara" and index == Period.REBUILT:
+		var memorial = load("res://models/dharahara_memorial.glb").instantiate()
+		scene.add_child(memorial)
+		memorial.global_position = pins[key]
+	var finishes = {"lm_stone": 0, "lm_tile": 1, "lm_brick": 2, "lm_lime": 3}
+	for mesh in scene.find_children("*", "MeshInstance3D", true, false):
+		mesh.visibility_range_end = districts.VIEW_DISTANCE
+		var source = mesh.get_active_material(0)
+		var finish = source.resource_name
+		if key == "sundhara" and finish == "lm_lime":
+			# The model's shallow pool surrounds the slightly raised inner paving.
+			basin = pins.sundhara + Vector3.DOWN * 4.45
+			mesh.material_override = ground
+			mesh.set_instance_shader_parameter("wave_scale", .16)
+			mesh.layers = HIDE_FROM_MIRROR
+		elif finish in finishes:
+			# All landmark variants embed the same grain for each finish.
+			if not masonry.has(finish):
+				var mat = ShaderMaterial.new()
+				mat.shader = preload("res://masonry.gdshader")
+				mat.set_shader_parameter("finish", finishes[finish])
+				if finish == "lm_stone":
+					mat.set_shader_parameter("relief", preload("res://map/relief.png"))
+				else:
+					mat.set_shader_parameter("grain", source.albedo_texture)
+				masonry[finish] = mat
+			mesh.material_override = masonry[finish]
+			mesh.set_instance_shader_parameter("tile_seed", (key.hash() % 255) / 255.)
+		var shape = CollisionShape3D.new()
+		shape.shape = mesh.mesh.create_trimesh_shape()
+		shape.transform = model.global_transform.affine_inverse() * mesh.global_transform
+		body.add_child(shape)
+	live_sites[key] = [index, scene]
+
+
+func stream_sites(here: Vector2):
+	for key in models:
+		var distance = here.distance_to(Vector2(pins[key].x, pins[key].z))
+		var index = period if period < models[key].size() else 0
+		if live_sites.has(key):
+			var old = live_sites[key]
+			if distance < 1350. and index == old[0]:
+				continue
+			old[1].free()
+			for shape in picks[key][old[0]].get_children():
+				shape.free()
+			live_sites.erase(key)
+		if distance < 1150.:
+			load_site(key, index)
 
 
 func change_time(value: Period):
@@ -272,6 +305,7 @@ func change_time(value: Period):
 		for i in variants.size():
 			variants[i].visible = i == active
 			picks[key][i].collision_layer = 2 if i == active else 0
+	stream_sites(last_floor)
 
 
 func location(key):
@@ -310,24 +344,102 @@ func blocked(pos):
 	return districts.blocked(pos) and lalitpur.blocked(pos) and north.blocked(pos)
 
 
+func _exit_tree():
+	land.close()
+	streetscape.close()
+
+
+func _process(_delta):
+	var deadline = Time.get_ticks_usec() + 2400
+	land.pump(deadline)
+	streetscape.pump(deadline)
+
+
+func install_block(key, bytes):
+	var content = bytes_to_var(bytes)
+	var parent = Node3D.new()
+	add_child(parent)
+	for surface in content[0]:
+		var mesh = ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surface)
+		var node = MeshInstance3D.new()
+		node.mesh = mesh
+		node.material_override = facade
+		parent.add_child(node)
+	parent.set_meta("walls", content[1])
+	update_walls(key, parent)
+	if not content[2].is_empty():
+		preload("res://tanks.gd").place(parent, content[2], tank_mesh)
+	return parent
+
+
+func update_walls(key, parent):
+	var distance = (Vector2(key) * 104. + Vector2(52, 52)).distance_to(last_floor)
+	var body = parent.get_node_or_null("Walls")
+	if distance < 240. and not body:
+		body = collider(parent.get_meta("walls"))
+		body.name = "Walls"
+		parent.add_child(body)
+	elif distance > 310. and body:
+		body.free()
+
+
+func stream_tanks(here):
+	var center = Vector2i((here / 128.).floor())
+	var rect = Rect2i(center - Vector2i(2, 2), Vector2i(5, 5))
+	for key in tank_nodes.keys():
+		if not rect.has_point(key):
+			tank_nodes[key].queue_free()
+			tank_nodes.erase(key)
+	for x in range(rect.position.x, rect.end.x):
+		for z in range(rect.position.y, rect.end.y):
+			var key = Vector2i(x, z)
+			if tank_groups.has(key) and not tank_nodes.has(key):
+				tank_nodes[key] = preload("res://tanks.gd").place(self, tank_groups[key], tank_mesh)
+
+
 func stream(pos: Vector3):
+	var here = Vector2(pos.x, pos.z)
+	if here.distance_squared_to(last_floor) < 42. * 42.:
+		return
+	last_floor = here
+	var ahead = here + view_ahead.limit_length(240.)
+	bridges.stream(here)
+	stream_sites(here)
+	land.begin()
+	var radius = [950., 1350., 1900., 2450.][detail]
+	var x0 = maxi(0, grid.east.bsearch(here.x - radius - 300.) - 1) / 64 * 64
+	var z0 = maxi(0, grid.south.bsearch(here.y - radius - 300.) - 1) / 64 * 64
+	var x1 = mini(grid.east.size() - 1, grid.east.bsearch(here.x + radius + 300.))
+	var z1 = mini(grid.south.size() - 1, grid.south.bsearch(here.y + radius + 300.))
+	for z in range(z0, z1, 64):
+		for x in range(x0, x1, 64):
+			var key = Vector2i(x, z)
+			var lo = Vector2(grid.east[x], grid.south[z])
+			var hi = Vector2(grid.east[mini(x + 64, grid.east.size() - 1)], grid.south[mini(z + 64, grid.south.size() - 1)])
+			var dist = here.distance_to(here.clamp(lo, hi))
+			var priority = minf(dist, ahead.distance_to(ahead.clamp(lo, hi)))
+			if priority < radius or (dist < radius + 170. and key in land.active):
+				land.request(key, land_store, priority, dist < 240.)
+				if key in land.active:
+					update_floor(land.active[key], dist)
+	land.commit()
+	streetscape.begin()
+	for key in block_store.index:
+		var center = Vector2(key) * 104. + Vector2(52, 52)
+		var d = here.distance_to(center)
+		var priority = minf(d, ahead.distance_to(center))
+		if priority < radius or (d < radius + 160. and key in streetscape.active):
+			streetscape.request(key, block_store, priority, d < 260.)
+			if key in streetscape.active:
+				update_walls(key, streetscape.active[key])
+	streetscape.commit()
 	districts.stream(pos)
 	lalitpur.stream(pos)
 	north.stream(pos)
-	var here = Vector2(pos.x, pos.z)
 	forest.stream(self, here)
 	northern_forest.stream(self, here)
-	if here.distance_squared_to(last_floor) >= 80. * 80.:
-		last_floor = here
-		for rect in floors:
-			var node = floors[rect]
-			var distance = here.distance_to(here.clamp(rect.position, rect.end))
-			if distance < 180. and not node.get_child_count():
-				var body = collider(node.mesh.get_faces())
-				body.set_meta("terrain", true)
-				node.add_child(body)
-			elif distance > 360. and node.get_child_count():
-				node.get_child(0).queue_free()
+	stream_tanks(here)
 	var tile = Vector2i((here / streets.step).floor())
 	if tile == street_key:
 		return
@@ -403,23 +515,37 @@ func nearby_height(p: Vector3) -> float:
 func load_grid(inner, outer):
 	grid.east = PackedFloat32Array(outer.east)
 	grid.south = PackedFloat32Array(outer.south)
-	grid.y = []
-	var original = FileAccess.open("res://map/lalitpur_heights.bin", FileAccess.READ)
-	var border = FileAccess.open("res://map/north_heights.bin", FileAccess.READ)
-	var left = int(outer.insert[0])
-	var top = int(outer.insert[1])
-	var rim = int(outer.insert[2])
-	var width = inner.east.size() - 2 * rim
-	for j in grid.south.size():
-		if j < top:
-			grid.y.append(border.get_buffer(grid.east.size() * 4).to_float32_array())
-			continue
-		var row = border.get_buffer(left * 4).to_float32_array()
-		original.seek(((j - top + rim) * inner.east.size() + rim) * 4)
+	grid.erase("y")
+	grid.insert_at = outer.insert
+	grid.inner_width = inner.east.size()
+	original = FileAccess.open("res://map/lalitpur_heights.bin", FileAccess.READ)
+	border = FileAccess.open("res://map/north_heights.bin", FileAccess.READ)
+
+
+func height_row(j: int):
+	if height_rows.has(j):
+		return height_rows[j]
+	if not original:
+		return grid.y[j]
+	var left = int(grid.insert_at[0])
+	var top = int(grid.insert_at[1])
+	var rim = int(grid.insert_at[2])
+	var width = grid.inner_width - 2 * rim
+	var cols = grid.east.size()
+	var row: PackedFloat32Array
+	if j < top:
+		border.seek(j * cols * 4)
+		row = border.get_buffer(cols * 4).to_float32_array()
+	else:
+		border.seek((top * cols + (j - top) * (cols - width)) * 4)
+		row = border.get_buffer(left * 4).to_float32_array()
+		original.seek(((j - top + rim) * grid.inner_width + rim) * 4)
 		row.append_array(original.get_buffer(width * 4).to_float32_array())
-		row.append_array(border.get_buffer((grid.east.size() - left - width) * 4).to_float32_array())
-		grid.y.append(row)
-	assert(border.get_position() == border.get_length())
+		row.append_array(border.get_buffer((cols - left - width) * 4).to_float32_array())
+	if height_rows.size() >= 160:
+		height_rows.erase(height_rows.keys()[0])
+	height_rows[j] = row
+	return row
 
 
 func terrain_height(x: float, z: float) -> float:
@@ -427,8 +553,8 @@ func terrain_height(x: float, z: float) -> float:
 	var j = clampi(grid.south.bsearch(z, false) - 1, 0, grid.south.size() - 2)
 	var u: float = i + (x - grid.east[i]) / (grid.east[i + 1] - grid.east[i])
 	var v: float = j + (z - grid.south[j]) / (grid.south[j + 1] - grid.south[j])
-	var a = grid.y[j]
-	var b = grid.y[j + 1]
+	var a = height_row(j)
+	var b = height_row(j + 1)
 	# Same diagonal as the rendered triangles.
 	if (u - i) + (v - j) <= 1.:
 		return a[i] + (a[i + 1] - a[i]) * (u - i) + (b[i] - a[i]) * (v - j)
@@ -458,7 +584,6 @@ func collider(faces: PackedVector3Array):
 
 
 func terrain():
-	var openings = []
 	for cut in grid.cuts:
 		var first = cut.rim[0]
 		var last = cut.rim[2]
@@ -466,11 +591,8 @@ func terrain():
 		openings.append(rect)
 		if cut.site == "rani_pokhari":
 			rani_cut = rect
-	# Most patches share a single index buffer. Only the recessed sites omit cells.
-	var indices := {}
-	for z in range(0, grid.south.size() - 1, 64):
-		for x in range(0, grid.east.size() - 1, 64):
-			terrain_patch(x, z, openings, indices)
+	var far = Vector2i(-1, -1)
+	install_patch(far, land_store.read(far))
 	var tool = SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var offset = 0
@@ -501,64 +623,66 @@ func terrain():
 	ground_surface(tool)
 
 
-func terrain_patch(x0: int, z0: int, openings: Array, indices: Dictionary):
-	var east: PackedFloat32Array = grid.east
-	var south: PackedFloat32Array = grid.south
-	var width := mini(65, east.size() - x0)
-	var depth := mini(65, south.size() - z0)
-	var area := Rect2(east[x0], south[z0], east[x0 + width - 1] - east[x0], south[z0 + depth - 1] - south[z0])
+func update_floor(node, distance):
+	if node.has_meta("cut"):
+		return
+	if distance < 180. and not node.get_child_count():
+		var body = collider(node.mesh.get_faces())
+		body.set_meta("terrain", true)
+		node.add_child(body)
+	elif distance > 320. and node.get_child_count():
+		node.get_child(0).free()
+
+
+func install_patch(key: Vector2i, data: PackedByteArray):
+	var far = key.x < 0
+	var width = data.decode_u32(0) if far else mini(65, grid.east.size() - key.x)
+	var depth = data.decode_u32(4) if far else mini(65, grid.south.size() - key.y)
+	var offset = 8 if far else 0
+	var mid_offset = offset + width * depth * 12
+	var vertices = data.slice(offset, mid_offset).to_vector3_array()
+	var normals = data.slice(mid_offset).to_vector3_array()
+	var area = Rect2(Vector2(vertices[0].x, vertices[0].z), Vector2.ZERO)
+	area = area.expand(Vector2(vertices[-1].x, vertices[-1].z))
 	var dims := Vector2i(width, depth)
 	if not indices.has(dims):
 		var faces := PackedInt32Array()
 		for j in range(1, depth):
 			for i in range(1, width):
-				var a := j * width + i
+				var a = j * width + i
 				faces.append_array([a - width - 1, a - width, a - 1, a - 1, a - width, a])
 		indices[dims] = faces
-	var vertices := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var uv := PackedVector2Array()
-	for j in range(z0, z0 + depth):
-		var row: PackedFloat32Array = grid.y[j]
-		var up := maxi(0, j - 1)
-		var down := mini(south.size() - 1, j + 1)
-		var above: PackedFloat32Array = grid.y[up]
-		var below: PackedFloat32Array = grid.y[down]
-		for i in range(x0, x0 + width):
-			vertices.append(Vector3(east[i], row[i], south[j]))
-			uv.append((Vector2(east[i], south[j]) - bounds.position) / bounds.size)
-			var left := maxi(0, i - 1)
-			var right := mini(east.size() - 1, i + 1)
-			var dx := (row[left] - row[right]) / (east[right] - east[left])
-			var dz := (above[i] - below[i]) / (south[down] - south[up])
-			normals.append(Vector3(dx, 1., dz).normalized())
 	var visible_faces: PackedInt32Array = indices[dims]
-	if openings.any(func(rect): return rect.intersects(area)):
+	var cut_body
+	if not far and openings.any(func(rect): return rect.intersects(area)):
 		# The collision floor continues under the Rani Pokhari footbridge.
 		var floor_faces := PackedVector3Array()
 		var trimmed := PackedInt32Array()
 		for i in range(0, visible_faces.size(), 6):
-			var mid := (vertices[visible_faces[i]] + vertices[visible_faces[i + 5]]) * .5
+			var mid = (vertices[visible_faces[i]] + vertices[visible_faces[i + 5]]) * .5
 			var cut := openings.any(func(rect): return rect.has_point(Vector2(mid.x, mid.z)))
 			for k in range(i, i + 6):
 				floor_faces.append(vertices[visible_faces[k]])
 				if not cut:
 					trimmed.append(visible_faces[k])
-		var body = collider(floor_faces)
-		body.set_meta("terrain", true)
-		add_child(body)
+		cut_body = collider(floor_faces)
+		cut_body.set_meta("terrain", true)
 		visible_faces = trimmed
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_TEX_UV] = uv
 	arrays[Mesh.ARRAY_INDEX] = visible_faces
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var node = add_ground(mesh)
-	if visible_faces.size() == indices[dims].size() and area.intersects(extent.grow(40.)):
-		floors[area] = node
+	node.set_instance_shader_parameter("terrain_patch", 2. if far else 1.)
+	if cut_body:
+		node.set_meta("cut", true)
+		node.add_child(cut_body)
+	elif not far:
+		update_floor(node, last_floor.distance_to(last_floor.clamp(area.position, area.end)))
+	return node
 
 
 func ground_surface(tool):

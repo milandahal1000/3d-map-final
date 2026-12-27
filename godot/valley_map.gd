@@ -1,6 +1,6 @@
 extends Control
 
-const PLAN = preload("res://map/valley_plan.png")
+var plan = load("res://map/valley_plan.png")
 const WATER = Color("417f89")
 const INK = Color("183936")
 const PAPER = Color("fff5de")
@@ -18,7 +18,8 @@ var dragging := false
 var highlight := Vector2.INF
 var hovered := ""
 var tiles := []
-var lines: PackedVector2Array
+var lines: FileAccess
+var cached := {}
 
 
 func setup(owner_hud, data):
@@ -37,7 +38,7 @@ func setup(owner_hud, data):
 	for id in hud.game.stops:
 		var p = hud.game.city.location(id)
 		pins[id] = Vector2(p.x, p.z)
-	lines = FileAccess.get_file_as_bytes("res://map/valley_lines.bin").to_vector2_array()
+	lines = FileAccess.open("res://map/valley_lines.bin", FileAccess.READ)
 	for tile in data.tiles:
 		var area = Rect2(Vector2(tile[0], tile[1]), Vector2(tile[2] - tile[0], tile[3] - tile[1]))
 		tiles.append([area.grow(1.), int(tile[4]), int(tile[5]), int(tile[6])])
@@ -131,7 +132,12 @@ func draw_streets():
 	var batches = [PackedVector2Array(), PackedVector2Array(), PackedVector2Array(), PackedVector2Array()]
 	for tile in tiles:
 		if tile[0].intersects(visible_area):
-			batches[tile[1]].append_array(lines.slice(tile[2], tile[2] + tile[3]))
+			if not cached.has(tile[2]):
+				lines.seek(tile[2] * 8)
+				cached[tile[2]] = lines.get_buffer(tile[3] * 8).to_vector2_array()
+			batches[tile[1]].append_array(cached[tile[2]])
+		else:
+			cached.erase(tile[2])
 	draw_set_transform(screen(Vector2.ZERO), 0., Vector2.ONE * ratio())
 	for i in batches.size():
 		if batches[i].is_empty():
@@ -152,7 +158,7 @@ func caption(p: Vector2, title: String, font, px: int):
 
 func _draw():
 	draw_rect(Rect2(Vector2.ZERO, size), Color("c5c6af"))
-	draw_texture_rect(PLAN, Rect2(screen(bounds.position), bounds.size * ratio()), false)
+	draw_texture_rect(plan, Rect2(screen(bounds.position), bounds.size * ratio()), false)
 	if ratio() > .19:
 		draw_streets()
 	var occupied = []

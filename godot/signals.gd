@@ -11,32 +11,17 @@ var stops := {}
 var clock := 0.
 var finish := ShaderMaterial.new()
 var model: ArrayMesh
-var tiles := {}
+var tiles = preload("res://tile_store.gd").new("lights")
 var active := {}
 var last := Vector2i.MAX
 
 
-func setup(lanes: PackedVector4Array):
+func setup():
 	finish.shader = preload("res://signals.gdshader")
 	finish.set_shader_parameter("timing", Vector3(GREEN, GREEN + AMBER, HALF))
 	model = signal_mesh()
-	for junction in JSON.parse_string(FileAccess.get_file_as_string("res://map/junctions.json")):
-		var center = Vector2(junction.center[0], junction.center[1])
-		var stagger = fposmod(center.x + center.y, HALF * 2.)
-		for arm in junction.arms:
-			var offset = fposmod(stagger + HALF * arm.phase, HALF * 2.)
-			var point = Vector2(arm.point[0], arm.point[1])
-			var dir = Vector2(arm.direction[0], arm.direction[1]).normalized()
-			var tile = Vector2i((point / TILE).floor())
-			if not tiles.has(tile):
-				tiles[tile] = []
-			tiles[tile].append([point, dir, arm.width * .5, offset])
-			for hit in arm.lanes:
-				var lane = int(hit[0])
-				var start = lanes[lane]
-				var end = lanes[int(start.w)]
-				var length = Vector2(end.x - start.x, end.y - start.y).length()
-				stops[lane] = Vector2(length - hit[1], offset)
+	for row in FileAccess.get_file_as_bytes("res://map/stream_stops.bin").to_vector3_array():
+		stops[int(row.x)] = Vector2(row.y, row.z)
 
 
 func draw_tile(tile: Vector2i):
@@ -46,16 +31,17 @@ func draw_tile(tile: Vector2i):
 	batch.use_colors = true
 	batch.use_custom_data = true
 	batch.mesh = model
-	batch.instance_count = tiles[tile].size()
+	var rows = tiles.read(tile).to_float32_array()
+	batch.instance_count = rows.size() / 6
 	for i in batch.instance_count:
-		var arm = tiles[tile][i]
-		var dir = arm[1]
-		var p = arm[0] + dir.orthogonal() * (arm[2] + .3)
+		var j = i * 6
+		var dir = Vector2(rows[j + 2], rows[j + 3]).normalized()
+		var p = Vector2(rows[j], rows[j + 1]) + dir.orthogonal() * (rows[j + 4] + .3)
 		var base = Vector3(p.x, city.height_at(p.x, p.y, true), p.y)
 		batch.set_instance_transform(i, Transform3D(Basis(Vector3.UP, atan2(-dir.x, -dir.y)), base))
 		# Compatibility multiplies the lamp vertex colour by the per-instance tint.
 		batch.set_instance_color(i, Color.WHITE)
-		batch.set_instance_custom_data(i, Color(arm[3], 0., 0.))
+		batch.set_instance_custom_data(i, Color(rows[j + 5], 0., 0.))
 	var node = MultiMeshInstance3D.new()
 	node.multimesh = batch
 	node.material_override = finish
@@ -80,7 +66,7 @@ func _process(_delta):
 	for y in range(near.position.y, near.end.y):
 		for x in range(near.position.x, near.end.x):
 			var key = Vector2i(x, y)
-			if tiles.has(key) and not active.has(key):
+			if tiles.index.has(key) and not active.has(key):
 				active[key] = draw_tile(key)
 
 

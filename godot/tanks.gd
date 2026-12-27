@@ -39,24 +39,27 @@ static func tank_mesh():
 	return tool.commit()
 
 
-static func build(city, positions: PackedVector3Array):
+static func group(positions: PackedVector3Array):
 	var cells = {}
 	for p in positions:
 		var key = Vector2i((Vector2(p.x, p.z) / 128.).floor())
 		cells.get_or_add(key, []).append(p)
-	var mesh = tank_mesh()
-	for sites in cells.values():
-		var tanks = MultiMesh.new()
-		tanks.transform_format = MultiMesh.TRANSFORM_3D
-		tanks.use_colors = true
-		tanks.mesh = mesh
-		tanks.instance_count = sites.size()
-		for i in sites.size():
-			var seed = hash(sites[i])
-			var size = .88 + .02 * (seed % 11)
-			tanks.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * size), sites[i]))
-			tanks.set_instance_color(i, PLASTIC[seed % PLASTIC.size()])
-		var node = MultiMeshInstance3D.new()
-		node.multimesh = tanks
-		node.visibility_range_end = 240.
-		city.add_child(node)
+	return cells
+
+
+static func place(city, sites, mesh):
+	var tanks = MultiMesh.new()
+	tanks.transform_format = MultiMesh.TRANSFORM_3D
+	tanks.use_colors = true
+	tanks.mesh = mesh
+	tanks.instance_count = sites.size()
+	for i in sites.size():
+		var seed = hash(sites[i])
+		var size = .88 + .02 * (seed % 11)
+		tanks.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * size), sites[i]))
+		tanks.set_instance_color(i, PLASTIC[seed % PLASTIC.size()])
+	var node = MultiMeshInstance3D.new()
+	node.multimesh = tanks
+	node.visibility_range_end = 240.
+	city.add_child(node)
+	return node

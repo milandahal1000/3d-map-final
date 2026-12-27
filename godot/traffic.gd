@@ -24,7 +24,9 @@ const LIMIT := 64
 const RANGE := 235.
 
 # Each row of traffic.bin is (east, south, speed in m/s, next row).
-var lanes: PackedVector4Array
+const Store = preload("res://tile_store.gd")
+var lanes = Store.Graph.new("traffic")
+var drivers = Store.new("drivers")
 var on_bridge = FileAccess.get_file_as_bytes("res://map/traffic_decks.bin")
 var sources := {}
 var stops := {}
@@ -85,25 +87,11 @@ func _ready():
 		add_child(batch)
 		batches.append(mesh)
 	rng.seed = 2071
-	lanes = FileAccess.get_file_as_bytes("res://map/traffic.bin").to_vector4_array()
 	add_child(signals)
-	signals.setup(lanes)
+	signals.setup()
 	for stop in JSON.parse_string(FileAccess.get_file_as_string("res://map/transit_stops.json")):
 		stops[int(stop.lane)] = stop.back
 	add_stop_markers()
-	for i in lanes.size():
-		var row = lanes[i]
-		var start = Vector2(row.x, row.y)
-		var line = destination(i) - start
-		var spacing = 155. if row.z == 4. else 33. if row.z < 9. else 19.
-		var d = rng.randf() * spacing
-		while d < line.length():
-			var p = start + line.normalized() * d
-			var tile = Vector2i((p / RANGE).floor())
-			if not tile in sources:
-				sources[tile] = []
-			sources[tile].append(Vector3(p.x, p.y, i))
-			d += spacing
 
 
 func add_stop_markers():
@@ -129,7 +117,7 @@ func add_stop_markers():
 	sign.set_material(material)
 	var mesh = sign.commit()
 	for lane in stops:
-		var row = lanes[lane]
+		var row = lanes.row(lane)
 		var end = destination(lane)
 		var dir = Vector2(row.x, row.y).direction_to(end)
 		var setback = 4.1 if row.z >= 10. else 2.45 if row.z >= 8. else 1.94
@@ -143,7 +131,7 @@ func add_stop_markers():
 
 
 func destination(lane: int) -> Vector2:
-	var row = lanes[int(lanes[lane].w)]
+	var row = lanes.row(int(lanes.row(lane).w))
 	return Vector2(row.x, row.y)
 
 
@@ -152,7 +140,7 @@ func bus_corridor(lane: int, pos: Vector2) -> bool:
 	var distance := 0.
 	var previous = pos.direction_to(destination(lane))
 	while distance < 100.:
-		if lanes[lane].z < 8.:
+		if lanes.row(lane).z < 8.:
 			return false
 		var end = destination(lane)
 		var direction = pos.direction_to(end)
@@ -161,12 +149,13 @@ func bus_corridor(lane: int, pos: Vector2) -> bool:
 		distance += pos.distance_to(end)
 		previous = direction
 		pos = end
-		lane = int(lanes[lane].w)
+		lane = int(lanes.row(lane).w)
 	return true
 
 
 func spawn(here: Vector2, reset: bool):
 	var tile = Vector2i((here / RANGE).floor())
+	drivers.window(tile, 1, sources, false)
 	var candidates := []
 	for z in range(-1, 2):
 		for x in range(-1, 2):
@@ -183,7 +172,7 @@ func spawn(here: Vector2, reset: bool):
 			break
 		var pos = Vector2(spot.x, spot.y)
 		var lane = int(spot.z)
-		var speed = lanes[lane].z
+		var speed = lanes.row(lane).z
 		var dir = pos.direction_to(destination(lane))
 		if not reset and here.distance_to(last) < 5. and dir.dot(here - pos) <= 0.:
 			continue
@@ -259,7 +248,7 @@ func look_ahead(car: Driver):
 		if signals.stops.has(lane):
 			var bar = signals.stops[lane]
 			car.bars.append(Vector2(distance - bar.x - HALF_LENGTH[car.kind], bar.y))
-		lane = int(lanes[lane].w)
+		lane = int(lanes.row(lane).w)
 		if car.approach.has(lane):
 			break
 		car.approach[lane] = distance
@@ -276,7 +265,7 @@ func signal_room(car: Driver) -> float:
 
 
 func cruise(car: Driver) -> float:
-	var speed = lanes[car.lane].z * car.pace
+	var speed = lanes.row(car.lane).z * car.pace
 	car.clearance = INF
 	# Look along the next bend as well as the current straight, including merging traffic.
 	var start = car.point
@@ -295,11 +284,11 @@ func cruise(car: Driver) -> float:
 				pedestrians.append(p)
 	var distance = 0.
 	for lane in car.approach:
-		var end = Vector2(lanes[lane].x, lanes[lane].y)
+		var end = Vector2(lanes.row(lane).x, lanes.row(lane).y)
 		var dir = start.direction_to(end)
 		var length = start.distance_to(end)
 		# Slow down before entering a lower-speed road.
-		var next_speed = lanes[lane].z * car.pace
+		var next_speed = lanes.row(lane).z * car.pace
 		speed = minf(speed, sqrt(next_speed * next_speed + 10. * car.approach[lane]))
 		if dir.dot(car.forward) < .8:
 			speed = minf(speed, sqrt(10. + 8. * distance))
@@ -366,7 +355,7 @@ func advance(delta: float, focus: Vector3, walk: bool):
 		if offset.length_squared() > (RANGE + 25.) ** 2:
 			vehicles.remove_at(i)
 			continue
-		var target = minf(car.target, lanes[car.lane].z)
+		var target = minf(car.target, lanes.row(car.lane).z)
 		if car.stopped > 0.:
 			car.stopped = maxf(0., car.stopped - delta)
 			target = 0.
@@ -397,7 +386,7 @@ func advance(delta: float, focus: Vector3, walk: bool):
 			room = minf(room, gap)
 			target = minf(target, sqrt(9. * maxf(0., gap)))
 		car.speed = move_toward(car.speed, target, (6. if target < car.speed else 2.3) * delta)
-		car.speed = minf(minf(car.speed, lanes[car.lane].z), maxf(0., room) / delta)
+		car.speed = minf(minf(car.speed, lanes.row(car.lane).z), maxf(0., room) / delta)
 		var travel = car.speed * delta
 		car.clearance -= travel
 		car.travelled += travel
@@ -405,8 +394,8 @@ func advance(delta: float, focus: Vector3, walk: bool):
 		while travel >= car.point.distance_to(goal):
 			travel -= car.point.distance_to(goal)
 			car.point = goal
-			car.lane = int(lanes[car.lane].w)
-			car.speed = minf(car.speed, lanes[car.lane].z)
+			car.lane = int(lanes.row(car.lane).w)
+			car.speed = minf(car.speed, lanes.row(car.lane).z)
 			goal = destination(car.lane)
 		car.point = car.point.move_toward(goal, travel)
 		car.forward = car.forward.slerp(car.point.direction_to(goal), 1. - exp(-13. * delta))

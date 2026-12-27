@@ -6,6 +6,11 @@ const STONE := Color("a38b74")
 const COPING := Color("d7c4a4")
 const RAIL := Color("35494b")
 var tiles := {}
+var decks := []
+var active := {}
+var material := ShaderMaterial.new()
+var deck_id: int
+var coverage := {}
 var surface: SurfaceTool
 var collision := PackedVector3Array()
 
@@ -19,13 +24,14 @@ func index_triangle(a: Vector3, b: Vector3, c: Vector3, over_road: bool):
 		return
 	var lo = Vector2i((p.min(p + u).min(p + v) / CELL).floor())
 	var hi = Vector2i((p.max(p + u).max(p + v) / CELL).floor())
-	var triangle = [p, u, v, area, a.y, b.y - a.y, c.y - a.y, over_road]
+	var triangle = [p, u, v, area, a.y, b.y - a.y, c.y - a.y, over_road, deck_id]
 	for x in range(lo.x, hi.x + 1):
 		for z in range(lo.y, hi.y + 1):
 			var key = Vector2i(x, z)
 			if not tiles.has(key):
 				tiles[key] = []
 			tiles[key].append(triangle)
+			coverage[key] = true
 	collision.append_array([a, b, c])
 
 
@@ -194,10 +200,37 @@ func build_span(city, path: Curve2D, deck):
 		old_drop = drop
 
 
-func build(city):
-	var material = ShaderMaterial.new()
+func build(_city):
 	material.shader = preload("res://bridge.gdshader")
 	for deck in JSON.parse_string(FileAccess.get_file_as_string("res://map/bridges.json")):
+		var path = span_path(deck)
+		var area = Rect2(path.get_point_position(0), Vector2.ZERO)
+		for i in path.point_count:
+			area = area.expand(path.get_point_position(i))
+		decks.append([area.grow(deck.width), deck])
+
+
+func stream(here: Vector2):
+	var city = get_parent()
+	# Multiple adjoining spans can belong to a single OSM way.
+	for id in decks.size():
+		var entry = decks[id]
+		var area = entry[0]
+		var deck = entry[1]
+		var distance = here.distance_to(here.clamp(area.position, area.end))
+		if active.has(id):
+			if distance > 820.:
+				for key in active[id][1]:
+					tiles[key] = tiles[key].filter(func(t): return t[8] != id)
+					if tiles[key].is_empty():
+						tiles.erase(key)
+				active[id][0].queue_free()
+				active.erase(id)
+			continue
+		if distance > 640.:
+			continue
+		coverage = {}
+		deck_id = id
 		surface = SurfaceTool.new()
 		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 		build_span(city, span_path(deck), deck)
@@ -209,4 +242,5 @@ func build(city):
 		add_child(node)
 		node.add_child(city.collider(collision))
 		collision.clear()
+		active[id] = [node, coverage]
 	surface = null

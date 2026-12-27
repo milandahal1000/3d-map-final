@@ -5,7 +5,9 @@ const RANGE := 100.
 const PERSON = preload("res://pedestrian.gd")
 
 # Consecutive rows hold east, south, metres along a footpath and its total length.
-var paths: PackedVector4Array
+const Store = preload("res://tile_store.gd")
+var paths = Store.Graph.new("footpaths")
+var people = Store.new("people")
 var starts := {}
 var sidewalk := MeshInstance3D.new()
 var pavement_tile := Vector2i.MAX
@@ -35,19 +37,6 @@ func _ready():
 	sidewalk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sidewalk)
 	rng.seed = 2071
-	paths = FileAccess.get_file_as_bytes("res://map/footpaths.bin").to_vector4_array()
-	var next = 0.
-	for i in paths.size() - 1:
-		var p = paths[i]
-		if p.z == 0.:
-			next = rng.randf_range(2., 14.)
-		while next < paths[i + 1].z:
-			var point = sample_path(i, next)
-			var tile = Vector2i((point / RANGE).floor())
-			if not starts.has(tile):
-				starts[tile] = []
-			starts[tile].append(Vector4(point.x, point.y, i, next))
-			next += 18.
 	# Keep spare identities offstage, so respawning a neighbour does not
 	# repeat the same person or regenerate skinned meshes during movement.
 	for i in preload("res://pedestrian_model.gd").PALETTES.size() * 4:
@@ -65,8 +54,8 @@ func _ready():
 
 
 func sample_path(i: int, progress: float) -> Vector2:
-	var a = paths[i]
-	var b = paths[i + 1]
+	var a = paths.row(i)
+	var b = paths.row(i + 1)
 	var t = inverse_lerp(a.z, b.z, progress)
 	return Vector2(lerpf(a.x, b.x, t), lerpf(a.y, b.y, t))
 
@@ -86,18 +75,18 @@ func draw_pavement(tile: Vector2i):
 		for z in range(-2, 3):
 			for sample in starts.get(tile + Vector2i(x, z), []):
 				var index = int(sample.z)
-				while index > 0 and paths[index].z > 0. and paths[index].z > sample.w - 18.:
+				while index > 0 and paths.row(index).z > 0. and paths.row(index).z > sample.w - 18.:
 					index -= 1
-				while index < paths.size() - 1 and paths[index].z < sample.w + 18.:
-					if paths[index].z == paths[index].w:
+				while index < paths.size - 1 and paths.row(index).z < sample.w + 18.:
+					if paths.row(index).z == paths.row(index).w:
 						break
 					segments[index] = true
 					index += 1
 	var vertices := PackedVector3Array()
 	var city = get_parent()
 	for i in segments:
-		var a = Vector2(paths[i].x, paths[i].y)
-		var b = Vector2(paths[i + 1].x, paths[i + 1].y)
+		var a = Vector2(paths.row(i).x, paths.row(i).y)
+		var b = Vector2(paths.row(i + 1).x, paths.row(i + 1).y)
 		var side = a.direction_to(b).orthogonal() * .65
 		var steps = ceili(a.distance_to(b) / 1.8)
 		var left = curb_point(a + side)
@@ -126,6 +115,7 @@ func draw_pavement(tile: Vector2i):
 
 func populate(here: Vector2):
 	var tile = Vector2i((here / RANGE).floor())
+	people.window(tile, 2, starts, true)
 	draw_pavement(tile)
 	var candidates = []
 	var occupied = []
@@ -168,7 +158,7 @@ func populate(here: Vector2):
 		person.progress = row.w
 		person.pace = rng.randf_range(1.03, 1.62) * (-1 if rng.randf() < .5 else 1)
 		person.pause = 0.
-		var next = paths[person.segment + 1]
+		var next = paths.row(person.segment + 1)
 		var dir = (Vector2(next.x, next.y) - point) * person.pace
 		person.actor.rotation.y = atan2(-dir.x, -dir.y)
 		if empty.is_empty():
@@ -218,8 +208,8 @@ func advance_fall(person: Walker, delta: float, city):
 		person.returning = true
 		# Rejoin the closest point on this pavement, instead of retracing
 		# the full distance if the impact was along the path.
-		var a = paths[person.segment]
-		var b = paths[person.segment + 1]
+		var a = paths.row(person.segment)
+		var b = paths.row(person.segment + 1)
 		var edge = Vector2(b.x - a.x, b.y - a.y).normalized()
 		var gap = actor.position - person.home
 		var progress = clampf(person.progress + edge.dot(Vector2(gap.x, gap.z)), a.z, b.z)
@@ -264,7 +254,7 @@ func advance(delta: float, focus: Vector3, walking: bool):
 		if person.returning:
 			return_to_path(person, delta, city)
 			continue
-		var total = paths[person.segment].w
+		var total = paths.row(person.segment).w
 		var speed = person.pace
 		if person.pause > 0.:
 			person.pause -= delta
@@ -276,13 +266,13 @@ func advance(delta: float, focus: Vector3, walking: bool):
 		if speed and (person.progress == total or person.progress == 0.):
 			person.pace *= -1.
 			person.pause = rng.randf_range(.65, 1.9)
-		while paths[person.segment + 1].z < person.progress:
+		while paths.row(person.segment + 1).z < person.progress:
 			person.segment += 1
-		while paths[person.segment].z > person.progress:
+		while paths.row(person.segment).z > person.progress:
 			person.segment -= 1
 		var p = sample_path(person.segment, person.progress)
-		var a = paths[person.segment]
-		var b = paths[person.segment + 1]
+		var a = paths.row(person.segment)
+		var b = paths.row(person.segment + 1)
 		var dir = Vector2(b.x - a.x, b.y - a.y).normalized() * signf(person.pace)
 		var angle = atan2(-dir.x, -dir.y)
 		actor.rotation.y = rotate_toward(actor.rotation.y, angle, 5. * delta)

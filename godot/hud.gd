@@ -9,12 +9,12 @@ const LINE = Color("ffedcf36")
 var TYPE = preload("res://fonts/NotoSans-Medium.ttf")
 var DISPLAY = preload("res://fonts/NotoSerif-Medium.ttf")
 const DEV = preload("res://fonts/NotoSansDevanagari-Regular.ttf")
-const PLAN = preload("res://map/plan.png")
-const REGION = preload("res://map/regional_plan.png")
-const BHAKTAPUR = preload("res://map/bhaktapur_plan.png")
-const LALITPUR = preload("res://map/lalitpur_plan.png")
-const VALLEY = preload("res://map/valley_plan.png")
-const SITES = preload("res://map/sites_plan.png")
+const PLAN = "res://map/plan.png"
+const REGION = "res://map/regional_plan.png"
+const BHAKTAPUR = "res://map/bhaktapur_plan.png"
+const LALITPUR = "res://map/lalitpur_plan.png"
+const VALLEY = "res://map/valley_plan.png"
+const SITES = "res://map/sites_plan.png"
 var district_places = JSON.parse_string(FileAccess.get_file_as_string("res://map/valley_map.json"))
 const HILL_STOPS = {
 	"node/2313807931": "प्युटार",
@@ -688,13 +688,13 @@ func information():
 			GOLD
 		)
 		var detail_map = AtlasTexture.new()
-		detail_map.atlas = REGION if "spawn" in site else PLAN
+		detail_map.atlas = load(REGION if "spawn" in site else PLAN)
 		var bounds = game.city.districts.bounds if "spawn" in site else game.city.bounds
 		if game.selected in game.bhaktapur_walks:
-			detail_map.atlas = BHAKTAPUR
+			detail_map.atlas = load(BHAKTAPUR)
 			bounds = game.city.bhaktapur
 		if game.selected in game.lalitpur_walks:
-			detail_map.atlas = LALITPUR
+			detail_map.atlas = load(LALITPUR)
 			bounds = game.city.lalitpur.bounds
 		var center = map_uv(game.city.pins[game.selected], bounds) * detail_map.atlas.get_size()
 		detail_map.region = Rect2(center - Vector2(172, 86), Vector2(345, 172))
@@ -849,6 +849,9 @@ func draw_frame(texture, limit):
 		draw_texture_rect_region(texture, Rect2(start, fitted * scale), Rect2(Vector2.ZERO, source * scale))
 
 
+var minimap_sheet: Texture2D
+
+
 func _draw():
 	if page == "split" and frames.size() == 2:
 		var x = size.x * split
@@ -904,7 +907,9 @@ func _draw():
 		if tile >= 0:
 			uv = (uv.clampf(.002, .998) + Vector2(tile % 2, tile / 2)) * .5
 		tex.append(uv)
-	draw_colored_polygon(pts, Color.WHITE, tex, sheet)
+	if not minimap_sheet or minimap_sheet.resource_path != sheet:
+		minimap_sheet = load(sheet)
+	draw_colored_polygon(pts, Color.WHITE, tex, minimap_sheet)
 	draw_arc(center, 74, 0, TAU, 100, GOLD, 1.5, true)
 	draw_circle(center + Vector2(0, -72), 12, INK)
 	draw_string(TYPE, center + Vector2(-5, -67), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, PAPER)

@@ -31,7 +31,7 @@ func run():
 	check(traffic.stops.size() == stops.size(), "Every stop has its own lane")
 	for entry in stops:
 		var i = int(entry.lane)
-		var row = traffic.lanes[i]
+		var row = traffic.lanes.row(i)
 		var end = traffic.destination(i)
 		var start = Vector2(row.x, row.y)
 		var point = Vector2(entry.point[0], entry.point[1])

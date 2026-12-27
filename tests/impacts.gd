@@ -81,7 +81,7 @@ func run():
 	city.add_child(floor_body)
 	await physics_frame
 	await physics_frame
-	city.crowd.paths = PackedVector4Array([Vector4(0, -10, 0, 20), Vector4(0, 10, 20, 20)])
+	city.crowd.paths.pages[0] = PackedVector4Array([Vector4(0, -10, 0, 20), Vector4(0, 10, 20, 20)])
 	var slow = launch(3.)
 	var fast = launch(16.)
 	check(slow > 0. and fast > slow * 3., "Impact distance increases with speed")

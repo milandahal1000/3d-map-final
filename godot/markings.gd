@@ -1,8 +1,7 @@
 extends Node3D
 
 const TILE := 112.
-var stripes := FileAccess.get_file_as_bytes("res://map/markings.bin").to_float32_array()
-var tiles := {}
+var tiles = preload("res://tile_store.gd").new("paint")
 var active := {}
 var last := Vector2i.MAX
 var paint := ShaderMaterial.new()
@@ -10,11 +9,6 @@ var paint := ShaderMaterial.new()
 
 func _ready():
 	paint.shader = preload("res://paint.gdshader")
-	for i in range(0, stripes.size(), 5):
-		var tile = Vector2i((Vector2(stripes[i], stripes[i + 1]) / TILE).floor())
-		if not tiles.has(tile):
-			tiles[tile] = PackedInt32Array()
-		tiles[tile].append(i)
 
 
 func corner(p: Vector2) -> Vector3:
@@ -23,7 +17,8 @@ func corner(p: Vector2) -> Vector3:
 
 func draw_tile(tile):
 	var vertices := PackedVector3Array()
-	for i in tiles[tile]:
+	var stripes = tiles.read(tile).to_float32_array()
+	for i in range(0, stripes.size(), 5):
 		var a = Vector2(stripes[i], stripes[i + 1])
 		var b = Vector2(stripes[i + 2], stripes[i + 3])
 		var side = a.direction_to(b).orthogonal() * stripes[i + 4] * .5
@@ -64,7 +59,7 @@ func stream(p: Vector2):
 	for y in range(near.position.y, near.end.y):
 		for x in range(near.position.x, near.end.x):
 			var key = Vector2i(x, y)
-			if tiles.has(key) and not active.has(key):
+			if tiles.index.has(key) and not active.has(key):
 				active[key] = draw_tile(key)
 
 

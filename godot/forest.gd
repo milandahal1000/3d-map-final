@@ -111,22 +111,40 @@ func use_mask(bounds: Rect2, district: String, prototype):
 		stride * ceili(bounds.size.y / 8.), FileAccess.COMPRESSION_DEFLATE)
 
 
-func plant(city, points: Array):
+var mapped
+var local := {}
+
+
+func plant(city):
 	material.shader = preload("res://foliage.gdshader")
 	material.set_shader_parameter("foliage", preload("res://map/foliage.png"))
 	levels = [build_tree(0), build_tree(1), build_tree(2)]
 	use_mask(city.lalitpur.bounds, "lalitpur", self)
-	var groups = {}
+	mapped = preload("res://tile_store.gd").new("trees")
+
+
+func stream_mapped(city, here):
+	var center = Vector2i((here / 110.).floor())
+	var radius = [2, 4, 6, 8][city.detail]
+	var area = Rect2i(center - Vector2i(radius, radius), Vector2i.ONE * (2 * radius + 1))
+	for key in local.keys():
+		if not area.has_point(key):
+			local[key].queue_free()
+			local.erase(key)
 	var rng = RandomNumberGenerator.new()
-	rng.seed = 2071
-	for p in points:
-		var tile = Vector2i(floor(p[0] / 110.), floor(p[1] / 110.))
-		if not tile in groups:
-			groups[tile] = []
-		var origin = Vector3(p[0], city.height_at(p[0], -p[1]), -p[1])
-		groups[tile].append(tree(origin, p[2], rng))
-	for group in groups.values():
-		add_group(city, group)
+	for x in range(area.position.x, area.end.x):
+		for z in range(area.position.y, area.end.y):
+			var key = Vector2i(x, z)
+			if key in local or not key in mapped.index:
+				continue
+			rng.seed = hash(key)
+			var group = []
+			for p in mapped.read(key).to_vector3_array():
+				group.append(tree(Vector3(p.x, city.height_at(p.x, p.y), p.y), p.z, rng))
+			var parent = Node3D.new()
+			city.add_child(parent)
+			add_group(parent, group)
+			local[key] = parent
 
 
 func tree(origin: Vector3, height: float, rng: RandomNumberGenerator):
@@ -163,6 +181,8 @@ func stream(city, here: Vector2):
 	if last == tile:
 		return
 	last = tile
+	if mapped:
+		stream_mapped(city, here)
 	var area := Rect2i(tile - Vector2i(6, 6), Vector2i(13, 13))
 	for key in active.keys():
 		if not area.has_point(key):

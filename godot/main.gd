@@ -160,7 +160,7 @@ func _ready():
 	light()
 	graphics(1)
 	print(
-		"Loaded ", city.count, " buildings and ", city.models.size(), " landmarks in ", Time.get_ticks_msec(), " ms"
+		"Indexed ", city.count, " buildings and ", city.models.size(), " landmarks in ", Time.get_ticks_msec(), " ms"
 	)
 	if "--capture" in OS.get_cmdline_user_args():
 		capture()
@@ -309,6 +309,7 @@ func home():
 	camera.position = Vector3(-9, 29, 46)
 	camera.look_at(Vector3(-51, 8, -31))
 	switch_mode("fly")
+	city.stream(camera.position)
 
 
 func map_position():
@@ -337,6 +338,7 @@ func switch_mode(next):
 			return
 		var forward = Vector3(sin(camera.rotation.y), 0., cos(camera.rotation.y))
 		var target = Vector3(floor_point.x, city.height_at(floor_point.x, floor_point.y) + 1.6, floor_point.y)
+		city.stream(Vector3(floor_point.x, 0., floor_point.y))
 		walker.place(floor_point.x, floor_point.y, city, camera, target - forward * 10.)
 	elif next == "walk":
 		free_cursor = false
@@ -746,6 +748,7 @@ func _physics_process(delta):
 		move.y = 0.
 		var vel = move.rotated(Vector3.UP, camera.rotation.y).normalized() * (5. if boost else 2.)
 		walker.move(vel, camera, city, delta)
+	city.view_ahead = Vector2(walker.velocity.x, walker.velocity.z) * 5. if mode == "walk" else Vector2.ZERO
 	city.stream(map_position())
 
 

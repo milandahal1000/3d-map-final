@@ -1,5 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
+uniform vec4 core;
+instance uniform float terrain_patch = 0.;
 uniform float electricity = 0.;
 uniform sampler2D streetlights : filter_linear_mipmap, repeat_disable;
 uniform sampler2D cover : filter_linear_mipmap_anisotropic, repeat_disable;
@@ -46,6 +48,11 @@ float ripple(vec2 p) {
 
 void vertex(){
     world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+    if(terrain_patch>0.) UV=(world.xz-core.xy)/core.zw;
+    if(terrain_patch>1.){
+        float near_ring=1.-smoothstep(400.,870.,distance(world.xz,CAMERA_POSITION_WORLD.xz));
+        VERTEX.y-=.75+150.*near_ring;
+    }
     if(wave_scale>0.){
         VERTEX.y+=waves(world.xz).x*wave_scale;
         if(splash_on) VERTEX.y+=disturbance(world.xz);

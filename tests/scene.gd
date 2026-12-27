@@ -103,10 +103,14 @@ func check_traffic(game):
 
 func check_bridges(city):
 	var decks = JSON.parse_string(FileAccess.get_file_as_string("res://map/bridges.json"))
-	check(city.bridges.get_child_count() == decks.size(), "one mesh per bridge deck")
+	check(city.bridges.decks.size() == decks.size(), "every bridge is indexed")
+	check(city.bridges.active.size() < decks.size(), "distant decks unloaded")
 	var space = city.get_world_3d().direct_space_state
-	for deck in decks:
+	for span in decks.size():
+		var deck = decks[span]
 		var path = city.bridges.span_path(deck)
+		city.bridges.stream(path.sample_baked(path.get_baked_length() * .5))
+		check(city.bridges.active.has(span), deck.id + " streamed deck")
 		if deck.under:
 			var zone = city.bridges.clearance_zone(deck)
 			for step in 17:
@@ -141,7 +145,7 @@ func check_signals(city):
 	check(stops.size() > 9000, "connected lanes at signal-controlled junctions")
 	for lane in stops:
 		var bar = stops[lane]
-		var row = traffic.lanes[lane]
+		var row = traffic.lanes.row(lane)
 		var start = Vector2(row.x, row.y)
 		var end = traffic.destination(lane)
 		var dir = start.direction_to(end)
@@ -850,6 +854,9 @@ func check_lalitpur(game):
 	check(game.stops.size() == 54 and game.lalitpur_walks.size() == 12, "district walk list")
 	game.hud.panel("map")
 	var atlas = game.hud.atlas
+	check(city.land.active.size() < city.land_store.index.size() / 4, "only local terrain")
+	check(city.streetscape.active.size() < city.block_store.index.size(), "local core blocks")
+	check(city.live_sites.size() < city.models.size(), "nearby landmarks only")
 	check(atlas.pins.size() == 54 and atlas.outlines.size() == 3, "all stops on a single valley map")
 	var pivot = atlas.size * .45
 	var target = atlas.world(pivot)
@@ -899,6 +906,8 @@ func check_lalitpur(game):
 		game.switch_mode("walk")
 		for tick in 6:
 			await physics_frame
+		check(city.live_sites.is_empty() and city.streetscape.active.is_empty(), "retire Kathmandu at Gimdi")
+		check(city.height_rows.size() <= 160, "bounded elevation cache")
 		check(game.mode == "walk" and game.walker.position.z > 31000. and game.walker.grounded,
 			"walk near Gimdi without a mapped road")
 		game.hud.panel("map")
@@ -1066,7 +1075,10 @@ func run():
 					check(material is ShaderMaterial and material.get_shader_parameter(texture) != null,
 						id + " keeps " + finish + " texture")
 					textured = true
-			check(textured, id + " masonry in each period")
+			if model.visible:
+				check(textured, id + " local masonry")
+			else:
+				check(not textured, id + " inactive era releases geometry")
 		check(record.photo_count >= 10 and record.sources.size() >= 2, id + " references")
 		var variants = 1 if record.damage_2015 == "unknown" else 2
 		check(pair.size() == variants + int("rebuilt" in record), id + " landmark variants")
