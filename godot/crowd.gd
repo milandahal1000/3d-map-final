@@ -14,6 +14,13 @@ var pavement_tile := Vector2i.MAX
 var walkers: Array[Walker] = []
 var last := Vector2.INF
 var refill := 0.
+var speaker: Walker
+var speech := []
+var remaining := 0.
+var offended: Walker
+var apology := 0.
+var bike_velocity := Vector3.ZERO
+var last_warning := 0.
 var rng := RandomNumberGenerator.new()
 
 
@@ -27,6 +34,7 @@ class Walker:
 	var fall
 	var returning := false
 	var home: Vector3
+	var look := 0.
 
 
 func _ready():
@@ -134,6 +142,12 @@ func populate(here: Vector2):
 			occupied.append(point)
 		else:
 			person.active = false
+			if person == speaker:
+				remaining = 0.
+			if person == offended:
+				offended = null
+			person.look = 0.
+			person.actor.greeting = 0.
 			person.actor.hide()
 			empty.append(person)
 	last = here
@@ -180,7 +194,51 @@ func contact(at: Vector3, radius: float, motion: Vector2):
 	return null
 
 
+func say(person: Walker, en: String, ne: String, duration := 2.):
+	speaker = person
+	remaining = duration
+	speech = [en, ne]
+
+
+func neighbour(at: Vector3):
+	var best = 6.5
+	var closest
+	for person in walkers:
+		if not person.active or person.fall or person.returning:
+			continue
+		var d = person.actor.position.distance_to(at)
+		if d < best:
+			closest = person
+			best = d
+	return closest
+
+
+func interact(body):
+	if body.fall:
+		return
+	if offended and offended.active and apology > 0. and offended.actor.position.distance_to(body.position) < 26.:
+		say(offended, "Thanks. Please go slowly.", "धन्यवाद। बिस्तारै जानुहोला।", 3.)
+		offended = null
+		apology = 0.
+	elif not body.bike.visible:
+		var person = neighbour(body.position)
+		if not person:
+			return
+		person.actor.greeting = 1.4
+		person.look = 1.65
+		person.pause = 1.7
+		say(person, "Namaste!", "नमस्ते!", 1.9)
+	else:
+		return
+	if not body.bike.visible:
+		body.avatar.greeting = 1.4
+
+
 func hit(person: Walker, motion: Vector2):
+	offended = person
+	apology = 8.
+	person.actor.greeting = 0.
+	say(person, "Watch out!", "हेरेर चलाउनुहोस्!", 3.)
 	if not person.returning:
 		person.home = person.actor.position
 	person.returning = false
@@ -241,6 +299,11 @@ func return_to_path(person: Walker, delta: float, city):
 
 
 func advance(delta: float, focus: Vector3, walking: bool):
+	remaining = maxf(0., remaining - delta)
+	apology = maxf(0., apology - delta)
+	last_warning = maxf(0., last_warning - delta)
+	if apology <= 0.:
+		offended = null
 	var here = Vector2(focus.x, focus.z)
 	refill -= delta
 	if here.distance_to(last) > 16. or refill <= 0.:
@@ -264,6 +327,17 @@ func advance(delta: float, focus: Vector3, walking: bool):
 			person.pause -= delta
 			speed = 0.
 		var to_player = focus - actor.position
+		person.look = maxf(0., person.look - delta)
+		if walking and bike_velocity.length_squared() > 12. and to_player.length_squared() < 78.:
+			var future = to_player + bike_velocity * clampf(-to_player.dot(bike_velocity) / bike_velocity.length_squared(), 0., .85)
+			if future.length_squared() < 3.6:
+				person.look = .85
+				speed = 0.
+				if last_warning <= 0. and not offended and remaining <= 0.:
+					say(person, "Slow down!", "बिस्तारै!", 1.45)
+					last_warning = 4.
+		if person.look > 0.:
+			speed = 0.
 		if walking and to_player.length_squared() < 1.6 and to_player.dot(-actor.basis.z) > 0.:
 			speed = 0.
 		person.progress = clampf(person.progress + speed * delta, 0., total)
@@ -279,9 +353,11 @@ func advance(delta: float, focus: Vector3, walking: bool):
 		var b = paths.row(person.segment + 1)
 		var dir = Vector2(b.x - a.x, b.y - a.y).normalized() * signf(person.pace)
 		var angle = atan2(-dir.x, -dir.y)
+		if person.look > 0.:
+			angle = atan2(-to_player.x, -to_player.z)
 		actor.rotation.y = rotate_toward(actor.rotation.y, angle, 5. * delta)
 		# Walk on opposite sides when passing another person on the same path.
-		p += Vector2(actor.basis.z.z, -actor.basis.z.x) * .29
+		p += Vector2(-dir.y, dir.x) * .29
 		var y = city.height_at(p.x, p.y)
 		if city.rani_cut.has_point(p):
 			var deck = Geometry2D.get_closest_point_to_segment(p, city.bridge[0], city.bridge[1])

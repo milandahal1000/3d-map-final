@@ -39,6 +39,7 @@ var bhaktapur_walks := []
 var lalitpur_walks := []
 var district_landing := Vector2.INF
 var walker = preload("res://walker.gd").new()
+var animals = preload("res://animals.gd").new()
 var engines = preload("res://engines.gd").new()
 var free_cursor := false
 var hud = Hud.new()
@@ -148,6 +149,7 @@ func _ready():
 	get_window().focus_exited.connect(sync_mouse.bind(false))
 	get_window().focus_entered.connect(sync_mouse)
 	add_child(walker)
+	city.add_child(animals)
 	add_child(engines)
 	# Smooth the scene before drawing text, map markers and controls.
 	smoothing.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -621,6 +623,9 @@ func _unhandled_input(event):
 			KEY_SPACE:
 				if mode == "walk" and not hud.page:
 					walker.jump()
+			KEY_E:
+				if mode == "walk" and not hud.page:
+					city.crowd.interact(walker)
 			KEY_N:
 				hud.toggle_sound()
 			KEY_V:
@@ -726,7 +731,9 @@ func _physics_process(delta):
 	var paused = photo.active or hud.page == "split"
 	if not paused:
 		city.traffic.advance(delta, map_position(), mode == "walk")
+		city.crowd.bike_velocity = walker.velocity if walker.bike.visible else Vector3.ZERO
 		city.crowd.advance(delta, map_position(), mode == "walk")
+		animals.advance(self, delta)
 	engines.advance(delta, city, walker, paused or not get_window().has_focus(), rain)
 	if (
 		not sites

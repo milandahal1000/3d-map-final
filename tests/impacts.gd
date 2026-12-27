@@ -3,6 +3,7 @@ extends SceneTree
 # Exercise the real controller and skeletons on an unobstructed, level test road.
 class Street extends Node3D:
 	var traffic = preload("res://traffic.gd").new()
+	var detail = 1
 	var crowd = preload("res://crowd.gd").new()
 
 	func blocked(_p):
@@ -49,6 +50,9 @@ func launch(speed):
 	check(person.fall != null and body.bike.visible, "Contact topples pedestrian and slows bike")
 	if not person.fall:
 		return 0.
+	check(city.crowd.offended == person and city.crowd.apology > 0., "Pedestrian responds to impact")
+	city.crowd.interact(body)
+	check(not city.crowd.offended and city.crowd.speech[0].begins_with("Thanks"), "Rider can apologise once")
 	var first = person.fall
 	body.contacts(city, body.position, Vector2(0., -speed))
 	check(first == person.fall, "No repeated kick while down")
@@ -82,6 +86,27 @@ func run():
 	await physics_frame
 	await physics_frame
 	city.crowd.paths.pages[0] = PackedVector4Array([Vector4(0, -10, 0, 20), Vector4(0, 10, 20, 20)])
+	var person = city.crowd.walkers[0]
+	person.active = true
+	person.actor.position = body.position + Vector3.FORWARD * 2.
+	city.crowd.interact(body)
+	check(person.actor.greeting > 0. and body.avatar.greeting > 0., "Both walkers greet")
+	person.actor.animate(dt, 0., true, 0.)
+	var animals = preload("res://animals.gd").new()
+	city.add_child(animals)
+	var game = {"city": city, "camera": camera, "walker": body, "mode": "walk"}
+	body.grounded = true
+	for i in 90:
+		body.position = Vector3.FORWARD * i * .065
+		animals.advance(game, dt)
+	check(animals.dog.visible and animals.dog.position.z > body.position.z + 2., "Dog follows at a distance")
+	check(animals.flight > 0. and animals.flock[0].position.y > 0., "Flock takes flight")
+	body.position = Vector3(200, 0, 100)
+	animals.advance(game, dt)
+	check(not animals.dog.visible and animals.flight == 0., "Jump resets local animals")
+	city.detail = 0
+	animals.advance(game, dt)
+	check(not animals.visible, "Low detail hides animals")
 	var slow = launch(3.)
 	var fast = launch(16.)
 	check(slow > 0. and fast > slow * 3., "Impact distance increases with speed")

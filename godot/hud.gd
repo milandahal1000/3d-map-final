@@ -45,6 +45,9 @@ var frame
 var rate: Label
 var tips: Label
 var dial: Label
+var dialogue: Panel
+var reply: Label
+var action: Label
 
 
 func setup(node):
@@ -172,6 +175,8 @@ func refresh():
 		child.queue_free()
 	rate = null
 	dial = null
+	dialogue = null
+	action = null
 	labels.clear()
 	atlas = null
 	var w = size.x
@@ -343,10 +348,20 @@ func refresh():
 			dial = label(speed, 13, 3, 204, 35, "", 23, GOLD, true)
 			dial.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			label(speed, 13, 39, 204, 23, lang("Q  wheelie    ·    V  dismount", "Q  ह्विली    ·    V  ओर्लनुहोस्"), 14).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		if show_names and game.mode == "fly":
+		if game.mode == "walk":
+			dialogue = rect(self, 0, 0, 254, 46, PAPER, 12, LINE)
+			dialogue.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			reply = label(dialogue, 4, 3, 246, 40, "", 16, INK)
+			reply.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			dialogue.hide()
+			action = label(self, mid-170, h-164, 340, 32, "", 17, GOLD)
+			action.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			action.add_theme_constant_override("outline_size", 7)
+			action.add_theme_color_override("font_outline_color", INK)
+		if show_names and game.mode in ["fly", "walk"]:
 			for key in game.sites:
 				var title = site_name(key)
-				var len_px = TYPE.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 21
+				var len_px = TYPE.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 84
 				var marker = button(
 					self, 0, 0, len_px, 29, title, game.visit.bind(key, true), false, Color("192425dc")
 				)
@@ -801,6 +816,22 @@ func credits():
 func _process(_delta):
 	if not game or not visible:
 		return
+	if dialogue:
+		var crowd = game.city.crowd
+		var here = game.walker.position
+		dialogue.hide()
+		if crowd.remaining > 0. and crowd.speaker and crowd.speaker.active:
+			var pos = crowd.speaker.actor.position + Vector3.UP * 2.05
+			if game.camera.is_position_in_frustum(pos):
+				var point = game.camera.unproject_position(pos)
+				dialogue.position = (point - Vector2(127, 52)).clamp(Vector2(8, 85), size - Vector2(262, 150))
+				reply.text = lang(crowd.speech[0], crowd.speech[1])
+				dialogue.show()
+		action.text = ""
+		if crowd.offended and crowd.offended.actor.position.distance_to(here) < 26.:
+			action.text = lang("E   Apologise", "E   माफी माग्नुहोस्")
+		elif not game.walker.bike.visible and crowd.neighbour(here):
+			action.text = lang("E   Namaste", "E   नमस्ते")
 	if dial:
 		var bike = game.walker.bike
 		var record = "%.1f m   ·   " % bike.wheelie if bike.wheelie > 0. else ""
@@ -837,6 +868,7 @@ func _process(_delta):
 		item.visible = false
 		if dist > 245. or total >= 3 or game.camera.is_position_behind(world):
 			continue
+		item.text = site_name(key) + "   ·   %d m" % roundi(dist)
 		var pt = game.camera.unproject_position(world)
 		var area = Rect2((pt - Vector2(item.size.x * .5, 41)).round(), item.size)
 		if not Rect2(12, 103, size.x - 24, size.y - 247).encloses(area):

@@ -20,6 +20,7 @@ var air := 0.
 var rise := 0.
 var tuck := 0.
 var lead := 1.
+var greeting := 0.
 
 
 func _ready():
@@ -38,6 +39,7 @@ func rotate_joint(index: int, angles: Vector3):
 
 
 func reset():
+	greeting = 0.
 	rig.set_bone_pose_rotation(rig.hips, Quaternion.IDENTITY)
 	state = State.IDLE
 	state_time = 0.
@@ -118,6 +120,16 @@ func animate(delta: float, speed: float, grounded: bool, vertical_speed: float):
 		rotate_joint(rig.arms[i][0], Vector3(reach - .28 * landing, 0., s * spread))
 		var elbow = lerpf(.32 + .13 * motion + .90 * run, .68 + .54 * rise, air)
 		rotate_joint(rig.arms[i][1], Vector3.RIGHT * elbow)
+	if greeting > 0. and grounded:
+		greeting = maxf(greeting - delta, 0.)
+		var weight = smoothstep(0., .28, greeting) * (1. - smoothstep(1.12, 1.4, greeting))
+		rotate_joint(rig.chest, Vector3(-.20 * weight, 0, 0))
+		rotate_joint(rig.head, Vector3(-.18 * weight, 0, 0))
+		for i in 2:
+			var side = i * 2 - 1
+			var target = Vector3(-side * 16.8, -1., -24.)
+			reach(rig.arms[i], Vector3(side * 5., -60., -2.).lerp(target, weight),
+				Vector3(side * .47, -1., 0.), 31., 32.)
 
 
 func plant(i: int, down: float, z: float, pitch: float):
