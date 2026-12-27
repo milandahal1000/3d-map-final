@@ -348,9 +348,6 @@ func advance(delta: float, focus: Vector3, walk: bool):
 			look_ahead(car)
 		for car in vehicles:
 			car.target = 0. if car.stopped > 0. else cruise(car)
-	var camera = get_viewport().get_camera_3d()
-	var counts = PackedInt32Array()
-	counts.resize(batches.size())
 	for i in range(vehicles.size() - 1, -1, -1):
 		var car = vehicles[i]
 		var offset = here - car.point
@@ -401,6 +398,18 @@ func advance(delta: float, focus: Vector3, walk: bool):
 			goal = destination(car.lane)
 		car.point = car.point.move_toward(goal, travel)
 		car.forward = car.forward.slerp(car.point.direction_to(goal), 1. - exp(-13. * delta))
+		car.paint.a = 1. if target < car.speed - .2 or car.speed < .3 else 0.
+
+
+# Several physics steps can precede a single frame. Sample the suspension
+# and upload the newest poses only once, after all drivers have moved.
+func present(focus: Vector3):
+	var camera = get_viewport().get_camera_3d()
+	var here = Vector2(focus.x, focus.z)
+	var counts = PackedInt32Array()
+	counts.resize(batches.size())
+	for car in vehicles:
+		var offset = here - car.point
 		# Keep off-screen drivers moving. Batch only those in view or close enough to cast shadows.
 		if camera and offset.length_squared() > 1600.:
 			var y = road_height(car, car.point)
@@ -409,7 +418,6 @@ func advance(delta: float, focus: Vector3, walk: bool):
 				continue
 		var k = car.kind
 		var batch = batches[k]
-		car.paint.a = 1. if target < car.speed - .2 or car.speed < .3 else 0.
 		batch.set_instance_custom_data(counts[k], car.paint)
 		batch.set_instance_transform(counts[k], road_pose(car))
 		counts[k] += 1

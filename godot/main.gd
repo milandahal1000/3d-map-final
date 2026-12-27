@@ -5,6 +5,7 @@ const Geo = preload("res://view_coordinates.gd")
 var city = City.new()
 var water = preload("res://water.gd").new()
 var nature_time := 0.
+var street_time := 0.
 var camera = Camera3D.new()
 var sun = DirectionalLight3D.new()
 var solar_disc = DirectionalLight3D.new()
@@ -286,6 +287,12 @@ func light():
 
 
 func _process(delta):
+	var paused = photo.active or hud.page == "split"
+	if street_time > 0.:
+		city.traffic.present(map_position())
+		city.crowd.present(map_position(), street_time)
+		street_time = 0.
+	engines.advance(delta, city, walker, paused or not get_window().has_focus(), rain)
 	shafts.visible = (
 		city.visible and solar_disc.visible and sun.shadow_enabled and options.detail > 0
 		and -camera.basis.z.dot(sun.basis.z) > .36
@@ -749,7 +756,7 @@ func _physics_process(delta):
 		city.crowd.bike_velocity = walker.velocity if walker.bike.visible else Vector3.ZERO
 		city.crowd.advance(delta, map_position(), mode == "walk")
 		animals.advance(self, delta)
-	engines.advance(delta, city, walker, paused or not get_window().has_focus(), rain)
+		street_time += delta
 	if (
 		not sites
 		or (

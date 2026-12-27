@@ -36,6 +36,7 @@ class Walker:
 	var home: Vector3
 	var look := 0.
 	var waiting := -1
+	var stride_speed := 0.
 
 
 func _ready():
@@ -332,7 +333,6 @@ func advance(delta: float, focus: Vector3, walking: bool):
 		populate(here)
 		refill = 2.
 	var city = get_parent()
-	var camera = get_viewport().get_camera_3d()
 	for person in walkers:
 		if not person.active:
 			continue
@@ -394,7 +394,16 @@ func advance(delta: float, focus: Vector3, walking: bool):
 			if deck.distance_to(p) < 1.1:
 				y = city.pins.rani_pokhari.y + .15
 		actor.position = Vector3(p.x, y, p.y)
-		actor.visible = (not camera or here.distance_to(p) < 12.
+		person.stride_speed = absf(speed)
+
+
+func present(focus: Vector3, delta: float):
+	var camera = get_viewport().get_camera_3d()
+	for person in walkers:
+		if not person.active or person.fall or person.returning:
+			continue
+		var actor = person.actor
+		actor.visible = (not camera or focus.distance_squared_to(actor.position) < 144.
 				or camera.is_position_in_frustum(actor.position - camera.basis.z * 2.))
 		if actor.visible:
-			actor.animate(delta, absf(speed), true, 0.)
+			actor.animate(delta, person.stride_speed, true, 0.)
