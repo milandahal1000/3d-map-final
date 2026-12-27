@@ -17,6 +17,13 @@ const HALF_LENGTH = [1.8, 1.8, 2.45, .97, 2.26, 2.26, .84, 4.24, 1.6]
 const HALF_WIDTH = [.8, .8, .9, .4, .94, .94, .38, 1.2, .72]
 const AXLE = [1.13, 1.13, 1.505, .655, 1.34, 1.34, .61, 2.54, .95]
 enum { HATCHBACK, TAXI, MICROBUS, BIKE, SUV, PICKUP, SCOOTER, BUS, TEMPO }
+# Glass half-width, sill height, opening height and driver's seat Z in mesh space.
+const CABINS = {
+	HATCHBACK: Vector4(.68, .9, .435, .02), TAXI: Vector4(.68, .9, .435, .02),
+	MICROBUS: Vector4(.8, 1.066, .714, -1.48),
+	SUV: Vector4(.81, 1.07, .58, -.31), PICKUP: Vector4(.81, 1.07, .58, -.31),
+	BUS: Vector4(1.08, 1.42, 1.19, -3.38), TEMPO: Vector4(.65, .99, .78, -.84)
+}
 const TWO_WHEELERS = [BIKE, BIKE, SCOOTER]
 const FLEET = [HATCHBACK, HATCHBACK, TAXI, MICROBUS, BIKE, BIKE, SUV, PICKUP, SCOOTER, TEMPO]
 const TRANSIT = [MICROBUS, BUS, TEMPO]
@@ -85,6 +92,8 @@ func _ready():
 		var batch = MultiMeshInstance3D.new()
 		batch.multimesh = mesh
 		batch.material_override = surface
+		if CABINS.has(batches.size()):
+			batch.set_instance_shader_parameter("cabin", CABINS[batches.size()])
 		add_child(batch)
 		batches.append(mesh)
 	rng.seed = 2071
