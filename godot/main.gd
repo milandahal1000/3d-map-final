@@ -86,7 +86,7 @@ func _ready():
 	# Allow the offline capture script to build the first reflection map.
 	if ResourceLoader.exists("res://map/street_probe.png"):
 		var probe = load("res://map/street_probe.png")
-		for surface in [city.ground, city.facade, city.traffic.surface]:
+		for surface in [city.ground, city.facade, city.traffic.surface, walker.avatar.rig.helmet_material()]:
 			surface.set_shader_parameter("street_probe", probe)
 			surface.set_shader_parameter("probe_enabled", true)
 	add_child(camera)
@@ -270,7 +270,7 @@ func light():
 	sky.set_shader_parameter("dusk", dusk)
 	sky.set_shader_parameter("rain", rain)
 	RenderingServer.global_shader_parameter_set("rainfall_strength", rain)
-	for surface in [city.ground, city.facade, city.traffic.surface]:
+	for surface in [city.ground, city.facade, city.traffic.surface, walker.avatar.rig.helmet_material()]:
 		surface.set_shader_parameter("probe_horizon", horizon)
 		surface.set_shader_parameter("probe_zenith", zenith)
 		surface.set_shader_parameter("probe_day", day)

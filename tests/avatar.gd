@@ -98,6 +98,12 @@ func check_baked(rig, mesh, id):
 				var stride = 4 if channel in [Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS] else 1
 				var section = data[channel].slice(offset * stride, (offset + size) * stride)
 				check(section == source[channel], "Baked %d %s channel %d" % [id, part, channel])
+			# Repacking unit normals in the library introduces small rounding errors.
+			var normals = source[Mesh.ARRAY_NORMAL]
+			for i in size:
+				if normals[i].dot(data[Mesh.ARRAY_NORMAL][offset+i]) < .9999:
+					check(false, "Baked %d %s changed a surface normal" % [id, part])
+					break
 			indices += source[Mesh.ARRAY_INDEX].size()
 			offset += size
 		check(data[Mesh.ARRAY_INDEX].size() == indices, "Full-detail triangle count %d" % id)

@@ -31,6 +31,8 @@ var legs: Array[Array] = []
 var surface := SurfaceTool.new()
 var fabric := StandardMaterial3D.new()
 static var cloth: ShaderMaterial
+static var enamel: ShaderMaterial
+var smoothing := 0
 var garment := false
 var binding: Skin
 var origin: Vector3
@@ -72,6 +74,13 @@ static func cloth_material():
 	return cloth
 
 
+static func helmet_material():
+	if not enamel:
+		enamel = ShaderMaterial.new()
+		enamel.shader = preload("res://helmet.gdshader")
+	return enamel
+
+
 func wear_baked(mesh: Mesh):
 	var part = MeshInstance3D.new()
 	part.name = "Outfit"
@@ -84,6 +93,7 @@ func wear_baked(mesh: Mesh):
 
 
 func begin(woven := false):
+	smoothing = 0
 	garment = woven
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	surface.set_material(cloth_material() if woven else fabric)
@@ -110,9 +120,13 @@ func attach(bone: int, child := -1):
 	surface.set_weights(PackedFloat32Array([1., 0., 0., 0.]))
 
 
-func triangle(color: Color, a: Vector3, b: Vector3, c: Vector3):
+func triangle(color: Color, a: Vector3, b: Vector3, c: Vector3, tints := PackedFloat32Array()):
 	surface.set_color(color)
+	var index := 0
 	for p in [a, b, c]:
+		if not tints.is_empty():
+			surface.set_color(color.darkened(1. - tints[index]))
+			index += 1
 		if hinge:
 			# Share vertices across the bend so sleeves and trouser legs stay closed.
 			var weight = smoothstep(hinge - 8., hinge + 8., p.y)
@@ -125,9 +139,12 @@ func triangle(color: Color, a: Vector3, b: Vector3, c: Vector3):
 
 
 # Bottom to top cross sections [height, half-width, half-depth, optional depth offset].
-func shape(color: Color, rings: Array, x := 0., exponent := 1., count := 12):
+func shape(color: Color, rings: Array, x := 0., exponent := 1., count := 12, tones := []):
+	# Smooth only the curved shell. Keep caps and adjoining panels crisp.
+	smoothing += 1
 	var previous = []
-	for row in rings:
+	for j in rings.size():
+		var row = rings[j]
 		var ring = []
 		var z = row[3] if row.size() == 4 else 0.
 		for i in count:
@@ -137,10 +154,17 @@ func shape(color: Color, rings: Array, x := 0., exponent := 1., count := 12):
 			ring.append(Vector3(x + signf(u) * pow(absf(u), exponent) * row[1], row[0],
 				z + signf(v) * pow(absf(v), exponent) * row[2]))
 		if previous:
+			surface.set_smooth_group(-1 if is_equal_approx(row[0], previous[0].y) else smoothing)
+			var lower := PackedFloat32Array()
+			var upper := PackedFloat32Array()
+			if tones:
+				lower = PackedFloat32Array([tones[j - 1], tones[j - 1], tones[j]])
+				upper = PackedFloat32Array([tones[j - 1], tones[j], tones[j]])
 			for i in count:
-				triangle(color, previous[i - 1], previous[i], ring[i])
-				triangle(color, previous[i - 1], ring[i], ring[i - 1])
+				triangle(color, previous[i - 1], previous[i], ring[i], lower)
+				triangle(color, previous[i - 1], ring[i], ring[i - 1], upper)
 		previous = ring
+	surface.set_smooth_group(-1)
 
 
 func oval(color: Color, x, y, z, w, h, d):
@@ -186,11 +210,11 @@ func portrait(skin: Color, style: int):
 		[4.8, jaw, 8.15, -1.3], [7.1, 7, 9.2, -.17], [9.9, 7.75, 9.8, .23],
 		[11.5, 7.6, 9.6, .38], [13.1, 7.7, 10, .38], [16.7, 7.67, 9.8, .58],
 		[19.8, 6.9, 8.9, .58], [22.1, 4.8, 6.4, .6], [23, .1, .1]
-	], 0., .68, 16)
+	], 0., .68, 16, [.58, .78, .97, .93, .98, 1.025, .925, .97, .88, .76, .71, .71])
 	shape(skin, [
 		[7.5, .5, .5, -9.15], [7.9, 1.68, 1.2, -9.74], [8.54, 1.25, 1.58, -10.25],
 		[9.2, .91, 1.41, -10.16], [12.5, .78, .97, -8.84], [13.35, 1.3, .7, -8.71]
-	], 0., .83, 8)
+	], 0., .83, 8, [.66, .78, 1.12, 1.02, .94, .95])
 	for s in [-1, 1]:
 		oval(skin, s * 7.67, 10.53, .35, 1.34, 3.05, 1.86)
 		oval(skin.darkened(.2), s * 8.22, 10.66, -.32, .78, 1.93, 1.36)
@@ -206,13 +230,21 @@ func portrait(skin: Color, style: int):
 			[4.99, 11.53, -8.47], [3.43, 12.05, -9.2], [2.25, 11.9, -9.41]
 		])
 		oval(Color("321f1c"), s * 3.13, 11.48, -9.26, .66, .64, .21)
+		oval(Color("161214"), s * 3.13, 11.48, -9.43, .36, .38, .09)
+		oval(CREAM, s * 3.13 + .17, 11.65, -9.53, .11, .11, .04)
+		if style in [0, 2] and palette in [1, 3, 6]:
+			var beard = skin.lerp(hair, .78)
+			face_patch(beard, s, [[.08, 6.8, -9.85], [2.34, 6.35, -9.56],
+				[3.63, 4.83, -9.1], [1.42, 5.82, -9.74], [.18, 5.93, -9.92]])
+			face_patch(beard, s, [[0, 3.65, -9.64], [3.28, 3.91, -9.21],
+				[6.4, 6.61, -5.68], [5.16, 2.97, -6.62], [2.74, 1.1, -8.13], [0, .8, -8.7]])
 		face_patch(hair, s, [
 			[1.52, 11.22, -9.39], [2.67, 11.85, -9.48], [3.67, 11.92, -9.23],
 			[5.17, 11.53, -8.36], [3.75, 12.27, -9.26], [2.62, 12.17, -9.53]
 		])
 		face_patch(hair, s, [
-			[1.35, 13.01, -9.55], [3.92, 13.46, -9.24], [5.91, 13.11, -8.03],
-			[4.22, 14.05, -9.13], [1.4, 13.71, -9.53]
+			[1.35, 13.01, -9.55], [3.92, 13.46, -9.43], [5.91, 13.11, -8.03],
+			[4.22, 14.05, -9.34], [1.4, 13.71, -9.74]
 		])
 	coiffure(hair, style)
 
@@ -221,6 +253,8 @@ func coiffure(hair: Color, style: int):
 	# Follow the temples, step up over the ears and taper into the nape.
 	var hairline = [17.9, 17.6, 16.66, 16.96, 10.51, 13.85, 10.8, 7.61, 6.7, 6.3, 6.1]
 	var previous = []
+	smoothing += 1
+	surface.set_smooth_group(smoothing)
 	for row in 6:
 		var ring = []
 		for i in 20:
@@ -246,6 +280,7 @@ func coiffure(hair: Color, style: int):
 				if row < 5:
 					triangle(tint, previous[i - 1], ring[i], ring[i - 1])
 		previous = ring
+	surface.set_smooth_group(-1)
 	if style == 1:
 		oval(hair.lightened(.04), 0., 17.25, 12., 5.22, 5.34, 4.86)
 		band(Color("c69d62"), Vector3(-4.8, 16., 14.), Vector3(4.8, 19., 14.), .53, .58)
@@ -257,20 +292,35 @@ func helmet(on: bool):
 	elif on:
 		begin()
 		attach(head)
-		var stripe = [[17, 12.8, 15.9, 2.2], [19, 12.5, 15.6, 2.2]]
-		shape(INK, [[1, 6, 7], [0, 9, 12, -2], [4, 11, 14, -.5],
-			[10, 12.6, 15, 1], stripe[0]], 0., .83)
-		shape(Color("ba2430"), stripe, 0., .83)
-		shape(INK, [stripe[1], [23, 10.8, 13.2, 2], [26, 7.4, 9, 1.8], [27.5, 0, 0]], 0., .83)
-		var brow = [13, 12.7, 12, -4]
-		shape(Color("425c71"), [[7, 10, 9, -4], [8.5, 11.3, 11.5, -5],
-			[11, 12.3, 12, -4.6], brow], 0., .82)
-		shape(Color("718fa3"), [brow, [15, 12, 11.3, -4], [16, 10, 9, -4]], 0., .82)
+		var seal = Color("10151e")
+		var vermilion = Color("e23824")
+		var shell = [[.2, 9, 12.2, -2.6], [2, 10.4, 13.4, -2.2], [5, 11.2, 14.6, -.8],
+			[10, 12.6, 15, 1], [15, 12.8, 15.9, 2], [17.8, 12.5, 15.7, 2.2]]
+		shape(seal, [[1, 6, 7], [-.4, 8.9, 12, -2.6], shell[0]], 0., .83, 32)
+		shape(INK, shell, 0., .83, 32)
+		var stripe = [shell[-1], [19, 12.4, 15.5, 2.2], [19.5, 12.3, 15.4, 2.2]]
+		shape(vermilion, stripe.slice(0, 2), 0., .83, 32)
+		shape(CREAM, stripe.slice(1), 0., .83, 32)
+		shape(INK, [stripe[-1], [22, 11.3, 14, 2], [24.6, 9.4, 11.7, 2],
+			[26.7, 6.5, 7.8, 1.8], [27.65, 3.2, 4, 1.8], [28, 0, 0, 1.8]], 0., .83, 32)
+		# Recessed gasket, smoked shield, pivot screws and rear exhaust lip.
+		shape(seal, [[6, 10, 9, -4], [7.6, 11.5, 11.7, -5], [14, 12.9, 12, -4],
+			[16.5, 12.1, 11.9, -3.5], [17.2, 10, 10, -3]], 0., .82, 32)
+		shape(Color("2e445688"), [[7.3, 11, 11, -5], [8, 11.8, 12.4, -5],
+			[11, 12.5, 12.8, -4.9], [14, 13, 12.4, -4.3], [16, 12.2, 12.1, -3.7]], 0., .82, 32)
+		shape(seal, [[18.8, 8.7, 3, 14], [19.8, 9, 4.6, 14], [21.1, 9, 5.1, 14]], 0., .65, 20)
+		shape(INK, [[21, 9, 5.2, 14], [21.6, 9.4, 5.1, 14], [23.4, 7.4, 3, 12.7]], 0., .65, 20)
 		for side in [-1, 1]:
-			oval(Color("778390"), side * 12.5, 13, -3, .8, 1.7, 1.7)
+			oval(seal, side * 12.6, 13, -3, 1.1, 2.3, 2.3)
+			oval(Color("92979c"), side * 13.6, 13, -3, .24, 1.1, 1.1)
+			oval(seal, side * 4, 26.4, -4, 1.4, .68, 3.3)
+			oval(seal, side * 2.4, 4.6, -15.4, 1.6, .67, .28)
+			face_patch(vermilion, side, [[0, 7.7, 15.63], [3.4, 10.3, 16.21],
+				[3.4, 12.2, 16.96], [0, 10.4, 16.47]])
+			face_patch(vermilion, side, [[3.4, 10.3, 16.21], [6.5, 12.9, 16.14],
+				[6.7, 14.6, 16.57], [3.4, 12.2, 16.96]])
 		finish("Helmet")
-		$Helmet.material_override = fabric.duplicate()
-		$Helmet.material_override.roughness = .29
+		$Helmet.material_override = helmet_material()
 
 
 func set_appearance(seed_id: int):
@@ -365,6 +415,7 @@ func tailor(style: int):
 		shape(trim, [[cuff - 2, width - 1, width], [cuff - 1, width + .3, width + .7],
 			[cuff + 3, width + 1, width + 1.5], [cuff + 3.3, width, width]])
 		if style == JACKET:
+			shape(color.darkened(.24), [[-39, 6.1, 6.5], [-35, 6.6, 7], [-27, 6.6, 7], [-23, 6.2, 6.8]])
 			shape(INK, [[-9, 7, 7.5], [0, 7.2, 7.6], [4.4, 5.9, 6.4], [6.5, .2, .2]])
 			shape(CREAM, [[-11, 6.9, 7.4], [-10, 7, 7.6]])
 		if style == SWEATER:
@@ -396,7 +447,7 @@ func tailor(style: int):
 			shawl()
 		JACKET:
 			for s in [-1, 1]:
-				band(color.lightened(.15), Vector3(s * 6, 47, -10.5), Vector3(s * 13, 45, -9.8), .78, .9)
+				band(color.lightened(.15), Vector3(s * 6, 47, -11.3), Vector3(s * 13, 45, -9.9), .78, 1.35)
 			shape(INK, [[48, 12, 11], [56, 10, 9], [56.5, 6.2, 6.7]])
 			for s in [-1, 1]:
 				band(INK, Vector3(s * 14, 7, -9.4), Vector3(s * 9, 18, -11), 1.9, 1.8)
@@ -406,8 +457,22 @@ func tailor(style: int):
 				band(INK, zip[i - 1], zip[i], 2.7, 1.1)
 				band(GOLD, zip[i - 1], zip[i], .52, 1.4)
 			oval(GOLD, 0, 50, -12.3, .8, 2.2, .7)
-			shape(color.darkened(.15), [[29, 1., 1., 13], [35, 10, 4.6, 12],
-				[46, 14, 7, 10], [53, 10, 6, 7], [55, 6, 4, 6]])
+			# Side gussets, piping and a folded hood with a raised centre seam.
+			for side in [-1, 1]:
+				var seam = [Vector3(side * 14, 1, 9.4), Vector3(side * 11, 19, 8.9),
+					Vector3(side * 15, 33, 7.6)]
+				for i in 2:
+					band(color.darkened(.38), seam[i], seam[i+1], 3.1, 1.6)
+					band(color.lightened(.17), seam[i], seam[i+1], .48, 1.9)
+			shape(color.darkened(.13), [[29, 1, 1, 13], [32, 8, 3.8, 13], [38, 12, 5.6, 12],
+				[40, 12.4, 4.8, 11.7], [43, 13.9, 6.7, 11], [48, 14, 6.5, 9.7],
+				[53, 11, 5, 8.4], [55, 6, 4, 6]], 0., .92, 16)
+			shape(color.darkened(.38), [[47, 13.8, 6.5, 10], [49, 14.2, 6.5, 9.5],
+				[51, 12.8, 5.6, 9.3]], 0., .92, 16)
+			var stitch = [Vector3(0, 29, 14), Vector3(0, 32, 16.8), Vector3(0, 38, 17.6),
+				Vector3(0, 40, 16.5), Vector3(0, 43, 17.7), Vector3(0, 47, 16.5)]
+			for i in range(1, stitch.size()):
+				band(color.darkened(.35), stitch[i-1], stitch[i], .64, .42)
 		SWEATER:
 			shape(trim, [[50, 9.4, 9], [55.5, 7.3, 7.3], [55.5, 6, 6]])
 			for y in [32, 41]:
