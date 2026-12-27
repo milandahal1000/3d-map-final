@@ -489,6 +489,7 @@ func check_building_heights(game, map):
 	check_shrine_tiles(model)
 	model.halos.free()
 	model.districts.free()
+	model.bridges.free()
 	model.free()
 
 
