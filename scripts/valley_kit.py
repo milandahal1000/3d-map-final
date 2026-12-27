@@ -343,6 +343,76 @@ for i in range(14):
     rod(coil(i*math.tau/14), coil((i+1)*math.tau/14), .038, "2c2824", 5)
 part("PowerPole")
 
+# Modular shop bays, pivot at the wall. Leave the sign face to Godot so
+# it can use the bilingual atlas and follow the neighbourhood power supply.
+def shopfront(name, dye):
+    box(0,1.2,.033,3.34,2.52,.105,"201c1e")
+    box(0,.068,.31,3.36,.24,.655,"897467")
+    for x in [-1.58, -.51, 1.58]:
+        box(x,1.24,.16,.115,2.26,.245,timber)
+        box(x,.275,.18,.148,.19,.29,teak)
+    # Recessed entry and a display case with a metal foot rail.
+    box(-1.04,1.18,.097,.87,1.96,.064,"372929")
+    box(-1.04,1.47,.132,.73,1.03,.03,"414039")
+    box(-.73,1.03,.17,.036,.275,.046,bronze)
+    box(.52,.51,.321,1.95,.68,.56,dye)
+    for x in [-.1,.52,1.14]:
+        box(x,.52,.61,.55,.5,.045,teak)
+        box(x,.52,.64,.43,.39,.018,timber)
+    box(.52,.87,.347,2.04,.079,.62,"ba905e")
+    for h in [1.26,1.68,2.1]:
+        box(.52,h,.21,2.,.043,.247,teak)
+    # Tin sign frame, sloping fabric awning and a narrow stitched valance.
+    box(0,2.733,.118,3.39,.755,.24,dye)
+    box(0,3.13,.15,3.4,.07,.31,iron)
+    for i in range(15):
+        x = (i-7)*.224
+        colour = white if i in [1, 2, 12, 13] else dye
+        box(x,2.318,.607,.224,.039,1.048,colour,.147)
+        box(x,2.158,1.111,.224,.158+.026*(i%2),.044,colour)
+        box(x,2.098,1.136,.224,.018,.01,yellow)
+    for side in [-1,1]:
+        rod((side*1.6,1.92,.19),(side*1.6,2.21,1.103),.023,iron,5)
+    if name == "Chiya":
+        # Stacked momo steamers, tea urn with tap and rows of glasses.
+        for j in range(4):
+            rod((1.14,.91+j*.122,.396),(1.14,1.026+j*.122,.396),.225,"b4b2a2",12)
+        lathe((1.14,1.39,.396),(1.14,1.517,.396),
+              [(0,.235),(.27,.223),(.72,.041),(1,.042)],"d1cfc4",12)
+        lathe((.086,.91,.392),(.086,1.52,.392),
+              [(0,.153),(.19,.121),(.34,.194),(.82,.165),(.9,.117),(1,.062)],bronze,12)
+        rod((.086,1.084,.5),(.086,1.084,.633),.022,gold,6)
+        for i in range(7):
+            rod((-.305+i*.249,1.71,.212),(-.305+i*.249,1.93,.212),.073,"e0c68c",6)
+    elif name == "Kirana":
+        for i in range(8):
+            for j in range(3):
+                x = -.327+.239*i
+                y = .912+.414*j
+                box(x,y+.151,.214,.194,.288,.168,[green,red,yellow,blue][(i+j*3)%4])
+                box(x,y+.151,.302,.126,.069,.014,white)
+        for i, crop in enumerate([green, "e46e20", red]):
+            x = -.13+i*.65
+            box(x,.966,.482,.59,.131,.306,teak)
+            for j in range(4):
+                rod((x-.2+j*.13,1.02,.48),(x-.2+j*.13,1.13,.48),.065,crop,6)
+    else:
+        for i in range(10):
+            x = -.346 + i*.193
+            tone = [red,blue,yellow,green,"902c62"][i%5]
+            box(x,1.676,.35,.147,.88,.088,tone)
+            for j in [1.335,1.43,2.025]:
+                box(x,j,.399,.15,.03,.014,white)
+            box(x,1.717,.402,.102,.102,.018,gold,.785,"Z")
+        for i in range(4):
+            for j in range(3):
+                box(-.19+i*.47,.948+.082*j,.44,.422,.076,.358,[white,green,red,blue][(i+j)%4])
+    part(name)
+
+
+for name, colour in [("Chiya","217476"), ("Kirana","b64526"), ("Dhaka","79305c")]:
+    shopfront(name, colour)
+
 assert bpy.ops.export_scene.gltf(filepath=str(OUT), export_format="GLB", export_yup=True,
                                  export_animations=False, export_vertex_color="ACTIVE") == {"FINISHED"}
 bpy.ops.wm.read_factory_settings(use_empty=True)

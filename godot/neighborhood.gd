@@ -2,6 +2,9 @@ extends Node3D
 
 const Kit = preload("res://valley_kit.gd")
 const SHOPS = ["Sanjhya", "Masala", "Indigo", "Jade", "Produce", "Solar", "Cooler"]
+const STORES = ["Chiya", "Kirana", "Dhaka"]
+# Tea and snack shops, provision merchants and fabric sellers in shop_signs.py.
+const SIGNS = [[2, 9, 21], [3, 10, 13], [15, 16, 22]]
 # Illustrative square furniture, independent of the surveyed landmark models.
 # East, south, heading, height and scale. Flag lengths are measured between eaves.
 const COURTS = {
@@ -14,6 +17,7 @@ const COURTS = {
 		[12637,3536,82,4.92,1.17],[293,-234,3,4.95,1.11],[4168,-672,40,4.85,1.08]],
 }
 var shops = preload("res://tile_store.gd").new("shops")
+var fronts = preload("res://tile_store.gd").new("fronts")
 var utilities = preload("res://tile_store.gd").new("utilities")
 var wire := ShaderMaterial.new()
 var active := {}
@@ -57,6 +61,7 @@ func block(key, modern, detail):
 	var city = get_parent()
 	var items = {}
 	power_lines(key, parent, items, detail)
+	storefronts(key, parent, items, detail)
 	var rows = shops.read(key).to_float32_array()
 	for i in range(0, rows.size(), 6):
 		var kind = int(rows[i])
@@ -94,6 +99,50 @@ func block(key, modern, detail):
 			batch.material_override = flags
 		parent.add_child(batch)
 	return parent
+
+
+func storefronts(key, parent, items, detail):
+	var rows = fronts.read(key).to_float32_array()
+	if rows.is_empty():
+		return
+	var city = get_parent()
+	var boards = SurfaceTool.new()
+	boards.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var count := 0
+	for i in range(0, rows.size(), 6):
+		var x = rows[i]
+		var z = rows[i+1]
+		var yaw = rows[i+2]
+		var width = rows[i+3]
+		var kind = int(rows[i+4])
+		var basis = Basis(Vector3.UP, yaw).scaled_local(Vector3(width,1.,1.))
+		var origin = Vector3(x, city.terrain_height(x,z), z)
+		# A flat shop threshold should sit on the ground at both ends.
+		var corner = basis.x * 1.63
+		var left = city.terrain_height(x-corner.x, z-corner.z)
+		var right = city.terrain_height(x+corner.x, z+corner.z)
+		if absf(left-right) > .26 or maxf(left,right)-origin.y > .18:
+			continue
+		origin.y = minf(origin.y, minf(left,right)) - .025
+		var pose = Transform3D(basis,origin)
+		items.get_or_add(STORES[kind], []).append(pose)
+		var center = pose * Vector3(.52, 0., .34)
+		var counter = city.obstacle(center, Vector3(2.04*width,.91,.62), rad_to_deg(yaw))
+		counter.reparent(parent)
+		var id = SIGNS[kind][int(rows[i+5])]
+		boards.set_normal(basis.z)
+		boards.set_uv2(Vector2(8+id,0.))
+		for uv in [Vector2.ZERO,Vector2.DOWN,Vector2.ONE,Vector2.ONE,Vector2.RIGHT,Vector2.ZERO]:
+			boards.set_uv(uv)
+			boards.add_vertex(pose * Vector3((uv.x-.5)*3.25, 2.419+uv.y*.65, .247))
+		count += 1
+	if count:
+		var signs = MeshInstance3D.new()
+		signs.mesh = boards.commit()
+		signs.material_override = city.facade
+		signs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		signs.visibility_range_end = [55., 92., 130., 178.][detail]
+		parent.add_child(signs)
 
 
 # Keep an extra span of poles beyond the last visible wires. Each crossing

@@ -45,3 +45,20 @@ class StreetDetails(unittest.TestCase):
         for segments, radius in [(walks, .73), (drives, 1.64)]:
             tree = geo.STRtree(geo.linestrings(segments))
             self.assertFalse(tree.query(poles, predicate="dwithin", distance=radius).size)
+
+    def test_shop_displays(self):
+        rows = self.records("fronts").astype(float)
+        self.assertEqual(set(map(tuple, rows[:, 4:])), {(a, b) for a in range(3) for b in range(3)})
+        self.assertTrue(np.all((rows[:, 3] > .96) & (rows[:, 3] <= 1.281)))
+        # Test full case width at the street-facing edge in Godot coordinates.
+        yaw = rows[:, 2]
+        across = np.column_stack((np.cos(yaw), -np.sin(yaw)))
+        outward = np.column_stack((np.sin(yaw), np.cos(yaw)))
+        extent = across * rows[:, 3, None] * 1.7
+        start = rows[:, :2] + outward * .04
+        end = rows[:, :2] + outward * .66
+        shops = geo.polygons(np.stack((start-extent, start+extent, end+extent, end-extent), axis=1))
+        paths = np.fromfile(MAP / "footpaths.bin", "<f4").reshape(-1, 4)
+        steps = np.stack((paths[:-1, :2], paths[1:, :2]), axis=1)
+        pavement = geo.STRtree(geo.linestrings(steps[paths[:-1, 2] < paths[:-1, 3]]))
+        self.assertFalse(pavement.query(shops, predicate="dwithin", distance=.68).size)

@@ -7,6 +7,7 @@ from collections import defaultdict
 from math import atan2, floor
 from pathlib import Path
 import json
+import zlib
 
 import numpy as np
 import shapely as geo
@@ -126,6 +127,67 @@ def utilities(city, roads, lines, walls, paths):
     return groups
 
 
+def fronts(city, layers, roads, lines, walls, paths, poles):
+    # Find a real outward-facing wall, avoiding the hand-dressed core and
+    # historic sites. Coordinates in the processed exterior rings run CCW.
+    seen = {b["id"] for site in [city, *city["valley"].values()] for b in site["buildings"]}
+    seen.update(b["id"] for b in city["district_details"])
+    edges = []
+    for layer in layers:
+        for wall in layer["buildings"]:
+            if wall["id"] in seen or wall["class"] != "rcc_modern" or wall["height_m"] < 3.2:
+                continue
+            seen.add(wall["id"])
+            seed = int(wall["id"].split("/")[1].split("#")[0])
+            ring = wall["outer"]
+            for a, b in zip(ring, ring[1:]):
+                dx, dy = b[0]-a[0], b[1]-a[1]
+                if 3.55**2 < dx*dx+dy*dy < 26**2:
+                    edges.append(((a[0]+b[0])*.5, (a[1]+b[1])*.5, dx, dy, seed))
+    # Query all midpoints together before doing the more expensive sight
+    # and clearance checks. Wide roads get denser rows of small shops.
+    data = np.asarray(edges)
+    mid = geo.points(data[:, :2])
+    road = STRtree(lines)
+    ids = road.nearest(mid)
+    nearest = road.geometries[ids]
+    foot = geo.line_interpolate_point(nearest, geo.line_locate_point(nearest, mid))
+    delta = geo.get_coordinates(foot) - data[:, :2]
+    distance = np.linalg.norm(delta, axis=1)
+    lengths = np.linalg.norm(data[:, 2:4], axis=1)
+    alignment = np.sum(delta * data[:, [3, 2]] * [1, -1], axis=1)
+    width = np.array([r["width_m"] for r in roads])[ids]
+    density = np.where(width >= 8., 8, np.where(width >= 5., 4, 1))
+    keep = ((data[:, 4] % 10 < density) & (alignment > .83 * lengths * distance)
+            & (distance > width*.5 + 1.95) & (distance < width*.5 + 16.))
+    fixed = STRtree(geo.points([*np.asarray(city["trees"])[:, :2], *np.vstack(city["poles"]),
+                                *((x, -z) for rows in poles.values() for x,z,*_ in rows)]))
+    groups = defaultdict(list)
+    chosen = set()
+    for i in np.flatnonzero(keep)[np.argsort(distance[keep], kind="stable")]:
+        x, y, dx, dy, seed = data[i]
+        if seed in chosen or roads[ids[i]]["tags"].get("bridge", "no") != "no":
+            continue
+        at = data[i, :2]
+        along = np.array([dx, dy]) / lengths[i]
+        out = np.array([along[1], -along[0]])
+        sight = LineString([at + out*.05, at + delta[i]])
+        if walls.query(sight, predicate="intersects").size:
+            continue
+        scale = min(1.28, (lengths[i]-.26)/3.4)
+        corners = [at + along*s*scale + out*t for s,t in
+                   [(-1.7,.04), (1.7,.04), (1.7,.66), (-1.7,.66)]]
+        space = Polygon(corners)
+        if (walls.query(space, predicate="intersects").size
+                or paths.query(space, predicate="dwithin", distance=.69).size
+                or fixed.query(space, predicate="dwithin", distance=.47).size):
+            continue
+        chosen.add(seed)
+        style = zlib.crc32(str(int(seed)).encode())
+        groups[cell(x,y)].append((x, -y, atan2(dy,dx), scale, style % 3, (style // 3) % 3))
+    return groups
+
+
 def build():
     city = read("city")
     layers = [json.loads((ROOT / f"data/processed/{name}.json").read_text())
@@ -134,7 +196,9 @@ def build():
     lines = [LineString(r["line"]) for r in roads]
     walls = occupied(city, layers)
     paths = walkways()
-    save("utilities", utilities(city, roads, lines, walls, paths))
+    poles = utilities(city, roads, lines, walls, paths)
+    save("utilities", poles)
+    save("fronts", fronts(city, layers, roads, lines, walls, paths, poles))
 
 
 if __name__ == "__main__":
