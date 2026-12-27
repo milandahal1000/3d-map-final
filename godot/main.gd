@@ -117,6 +117,15 @@ func _ready():
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_white = 4.
+	# Cool shadows and a gentler shoulder for the late-afternoon sun.
+	# Use the environment's existing colour pass at every graphics preset.
+	var grade = GradientTexture1D.new()
+	grade.gradient = Gradient.new()
+	grade.gradient.offsets = PackedFloat32Array([0., .13, .36, .62, .85, 1.])
+	grade.gradient.colors = PackedColorArray([Color("03050b"), Color("1a1e25"),
+			Color("555b60"), Color("a09f9b"), Color("e1dad0"), Color("fffaf4")])
+	grade.gradient.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CUBIC
+	env.adjustment_color_correction = grade
 	env.ssao_radius = 1.25
 	env.ssao_intensity = 2.3
 	env.fog_height = 42.
@@ -285,6 +294,7 @@ func light():
 	butter_lamps.set_brightness(night)
 	city.traffic.surface.set_shader_parameter("night", night)
 	city.contacts.material_override.set_shader_parameter("night", night)
+	city.contacts.lights.power = maxf(night, .45 * rain)
 	walker.headlamp.light_energy = maxf(night * 6.4, rain * 2.1)
 
 
@@ -295,6 +305,9 @@ func _process(delta):
 	if street_time > 0.:
 		city.traffic.present(map_position())
 		city.crowd.present(map_position(), street_time)
+		if mode == "walk" and walker.bike.visible and walker.avatar.visible:
+			city.contacts.lights.vehicle(walker.bike.model.global_transform, city.traffic.BIKE,
+					float(walker.bike.braking), 1.)
 		city.contacts.submit()
 		street_time = 0.
 	engines.advance(delta, city, walker, paused or not get_window().has_focus(), rain)

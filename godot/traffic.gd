@@ -445,7 +445,7 @@ func present(focus: Vector3):
 		batch.set_instance_custom_data(counts[k], car.paint)
 		var pose = road_pose(car)
 		batch.set_instance_transform(counts[k], pose)
-		get_parent().contacts.vehicle(pose, HALF_WIDTH[k], HALF_LENGTH[k], car.paint.a, offset.length_squared())
+		get_parent().contacts.vehicle(pose, k, car.paint.a, offset.length_squared())
 		counts[k] += 1
 	for i in batches.size():
 		batches[i].visible_instance_count = counts[i]
