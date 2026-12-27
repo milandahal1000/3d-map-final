@@ -42,7 +42,8 @@ func begin():
 func commit():
 	for key in active.keys():
 		if not wanted.has(key):
-			active[key].queue_free()
+			if active[key] is Node:
+				active[key].queue_free()
 			active.erase(key)
 	pending.sort_custom(func(a, b): return a[0] > b[0])
 

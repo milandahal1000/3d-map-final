@@ -4,15 +4,12 @@ uniform vec4 core;
 instance uniform float terrain_patch = 0.;
 uniform float electricity = 0.;
 uniform sampler2D streetlights : filter_linear_mipmap, repeat_disable;
-uniform sampler2D cover : filter_linear_mipmap_anisotropic, repeat_disable;
-uniform sampler2D shade : filter_linear_mipmap, repeat_disable;
-uniform sampler2D regional_cover : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2DArray atlas : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec2 map_sizes[6];
+uniform vec2 page_keys[60];
 uniform vec4 region;
-uniform sampler2D bhaktapur_cover : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 bhaktapur;
-uniform sampler2D lalitpur_cover : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 lalitpur;
-uniform sampler2D north_cover : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 north;
 uniform sampler2D street_detail : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec3 street_frame;
@@ -44,6 +41,26 @@ float ripple(vec2 p) {
     float ring=abs(length(fract(p)-center)-age*.23);
     return (1.-smoothstep(.002,.022,ring))*(1.-age);
 }
+// The extra eight pixels on each edge keep adjacent filtering continuous.
+// Use the original gradients, since local texture coordinates wrap at seams.
+vec3 map_page(int source, vec2 uv, out vec2 scale) {
+    vec2 size = map_sizes[source];
+    vec2 pixel = clamp(uv * size, vec2(.5), size - .5);
+    vec2 cell = floor(pixel / 512.);
+    vec2 ring = mod(cell, 3.);
+    int i = source * 10 + 1 + int(ring.x + 3. * ring.y);
+    if (page_keys[i] == cell) {
+        scale = size / 528.;
+        return vec3((pixel - cell * 512. + 8.) / 528., float(i));
+    }
+    scale = vec2(1.);
+    return vec3(uv, float(source * 10));
+}
+vec4 land_data(int source, vec2 uv) {
+    vec2 scale;
+    vec3 sample_at = map_page(source, uv, scale);
+    return textureGrad(atlas, sample_at, dFdx(uv) * scale, dFdy(uv) * scale);
+}
 #include "res://water.gdshaderinc"
 
 void vertex(){
@@ -60,18 +77,18 @@ void vertex(){
 }
 void fragment() {
     vec2 p=world.xz;
-    vec3 roads=texture(cover,UV).rgb;
-    float occlusion=texture(shade,UV).r;
+    vec3 roads=land_data(4,UV).rgb;
+    float occlusion=land_data(5,UV).r;
     bool east = p.x >= bhaktapur.x && p.x < bhaktapur.x+bhaktapur.z &&
                 p.y >= bhaktapur.y && p.y < bhaktapur.y+bhaktapur.w;
     vec4 frame = east ? bhaktapur : region;
     vec2 city_uv = (p-frame.xy)/frame.zw;
-    vec4 outer = east ? texture(bhaktapur_cover,city_uv) : texture(regional_cover,city_uv);
+    vec4 outer = east ? land_data(1,city_uv) : land_data(0,city_uv);
     vec2 south_uv = (p-lalitpur.xy)/lalitpur.zw;
-    vec4 district = texture(lalitpur_cover,south_uv);
+    vec4 district = land_data(2,south_uv);
     bool south = !east && district.a > .1;
     vec2 north_uv = (p-north.xy)/north.zw;
-    vec4 extension = texture(north_cover,north_uv);
+    vec4 extension = land_data(3,north_uv);
     bool northern = !east && !south && extension.a > .1;
     if(south || northern){
         city_uv=south ? south_uv : north_uv;
@@ -173,8 +190,7 @@ void fragment() {
         if(d<85.){
             vec2 fine;
             if(river>0.){
-                vec2 flow=northern ? flow_at(north_cover, city_uv) : (south ? flow_at(lalitpur_cover, city_uv) :
-                    (east ? flow_at(bhaktapur_cover, city_uv) : flow_at(regional_cover, city_uv)));
+                vec2 flow=flow_at(northern ? 3 : (south ? 2 : (east ? 1 : 0)), city_uv);
                 // Crossfade two short trips downstream so the texture never stretches at bends.
                 float phase=fract(nature_time*.5+.19*noise(p*.09));
                 vec2 drift=flow*(.65+1.25*monsoon)*2.;

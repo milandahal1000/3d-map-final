@@ -43,6 +43,8 @@ const StreamWindow = preload("res://stream_window.gd")
 @onready var block_store = Store.new("blocks")
 @onready var neighborhood = preload("res://neighborhood.gd").new()
 var land = StreamWindow.new()
+@onready var stones = preload("res://stones.gd").new()
+@onready var cover = preload("res://land_cover.gd").new()
 var streetscape = StreamWindow.new()
 var openings := []
 var indices := {}
@@ -116,7 +118,6 @@ func _ready():
 		ceili(frame[2] / 8.) * int(frame[3]), FileAccess.COMPRESSION_DEFLATE
 	)
 	ground.set_shader_parameter("bhaktapur", Vector4(frame[0], frame[1], frame[2], frame[3]))
-	ground.set_shader_parameter("bhaktapur_cover", preload("res://map/bhaktapur_cover.png"))
 	var regions = PackedVector4Array()
 	ground.shader = GROUND
 	for key in data.valley:
@@ -140,8 +141,6 @@ func _ready():
 	ground.set_shader_parameter("relief", preload("res://map/relief.png"))
 	ground.set_shader_parameter("site_cover", preload("res://map/sites_cover.png"))
 	ground.set_shader_parameter("sites", regions)
-	ground.set_shader_parameter("cover", preload("res://map/cover.png"))
-	ground.set_shader_parameter("shade", preload("res://map/shade.png"))
 	add_child(districts)
 	districts.setup(data)
 	add_child(lalitpur)
@@ -156,10 +155,8 @@ func _ready():
 	extent = extent.merge(lalitpur.bounds).merge(north.bounds)
 	var n = north.bounds
 	ground.set_shader_parameter("north", Vector4(n.position.x, n.position.y, n.size.x, n.size.y))
-	ground.set_shader_parameter("north_cover", preload("res://map/north_cover.png"))
 	var r = lalitpur.bounds
 	ground.set_shader_parameter("lalitpur", Vector4(r.position.x, r.position.y, r.size.x, r.size.y))
-	ground.set_shader_parameter("lalitpur_cover", preload("res://map/lalitpur_cover.png"))
 	add_child(neighborhood)
 	add_child(bridges)
 	bridges.build(self)
@@ -167,7 +164,6 @@ func _ready():
 	add_child(traffic)
 	add_child(markings)
 	add_child(crowd)
-	ground.set_shader_parameter("regional_cover", preload("res://map/regional_cover.png"))
 	ground.set_shader_parameter(
 		"region",
 		Vector4(
@@ -177,6 +173,7 @@ func _ready():
 			districts.bounds.size.y
 		)
 	)
+	cover.setup(ground, [districts.bounds, bhaktapur, r, n, bounds, bounds])
 	count = districts.building_count + lalitpur.building_count + north.building_count
 	terrain()
 	count += data.detailed_count
@@ -243,7 +240,6 @@ func _ready():
 	forest.plant(self)
 	northern_forest.use_mask(north.bounds, "north", forest)
 	add_child(preload("res://grass.gd").new())
-	preload("res://stones.gd").build(self)
 
 
 func load_site(key, index):
@@ -366,12 +362,14 @@ func blocked(pos):
 
 
 func _exit_tree():
+	cover.window.close()
 	land.close()
 	streetscape.close()
 
 
 func _process(_delta):
 	var deadline = Time.get_ticks_usec() + 2400
+	cover.window.pump(deadline)
 	land.pump(deadline)
 	streetscape.pump(deadline)
 
@@ -425,6 +423,8 @@ func stream(pos: Vector3):
 		return
 	last_floor = here
 	var ahead = here + view_ahead.limit_length(240.)
+	cover.stream(here)
+	stones.stream(self, here)
 	bridges.stream(here)
 	stream_sites(here)
 	land.begin()
