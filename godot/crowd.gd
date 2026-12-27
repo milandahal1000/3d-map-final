@@ -35,6 +35,7 @@ class Walker:
 	var returning := false
 	var home: Vector3
 	var look := 0.
+	var waiting := -1
 
 
 func _ready():
@@ -147,6 +148,7 @@ func populate(here: Vector2):
 			if person == offended:
 				offended = null
 			person.look = 0.
+			person.waiting = -1
 			person.actor.greeting = 0.
 			person.actor.hide()
 			empty.append(person)
@@ -176,6 +178,15 @@ func populate(here: Vector2):
 		person.progress = row.w
 		person.pace = rng.randf_range(1.03, 1.62) * (-1 if rng.randf() < .5 else 1)
 		person.pause = 0.
+		# Sample only existing pavement positions. A stop marker can lie in
+		# the carriageway, so never move a walker directly onto its pole.
+		for lane in get_parent().traffic.kerbs:
+			var kerb = get_parent().traffic.kerbs[lane]
+			var offset = point - kerb[0]
+			if offset.length_squared() < 32. and offset.dot(kerb[1]) < 1.:
+				person.waiting = lane
+				person.pause = rng.randf_range(14., 32.)
+				break
 		var next = paths.row(person.segment + 1)
 		var dir = (Vector2(next.x, next.y) - point) * person.pace
 		person.actor.rotation.y = atan2(-dir.x, -dir.y)
@@ -238,6 +249,7 @@ func hit(person: Walker, motion: Vector2):
 	offended = person
 	apology = 8.
 	person.actor.greeting = 0.
+	person.waiting = -1
 	say(person, "Watch out!", "हेरेर चलाउनुहोस्!", 3.)
 	if not person.returning:
 		person.home = person.actor.position
@@ -298,6 +310,16 @@ func return_to_path(person: Walker, delta: float, city):
 	actor.animate(delta, 2.3, true, 0.)
 
 
+func boarding(person: Walker, traffic) -> bool:
+	for car in traffic.vehicles:
+		if car.served == person.waiting and car.dwell > 0. and car.dwell < 1.8:
+			person.active = false
+			person.actor.hide()
+			person.waiting = -1
+			return true
+	return false
+
+
 func advance(delta: float, focus: Vector3, walking: bool):
 	remaining = maxf(0., remaining - delta)
 	apology = maxf(0., apology - delta)
@@ -321,6 +343,11 @@ func advance(delta: float, focus: Vector3, walking: bool):
 		if person.returning:
 			return_to_path(person, delta, city)
 			continue
+		if person.waiting >= 0:
+			if person.pause <= 0.:
+				person.waiting = -1
+			elif person.look <= 0. and boarding(person, city.traffic):
+				continue
 		var total = paths.row(person.segment).w
 		var speed = person.pace
 		if person.pause > 0.:
@@ -353,6 +380,9 @@ func advance(delta: float, focus: Vector3, walking: bool):
 		var b = paths.row(person.segment + 1)
 		var dir = Vector2(b.x - a.x, b.y - a.y).normalized() * signf(person.pace)
 		var angle = atan2(-dir.x, -dir.y)
+		if person.waiting >= 0:
+			var towards = city.traffic.kerbs[person.waiting][1]
+			angle = atan2(-towards.x, -towards.y)
 		if person.look > 0.:
 			angle = atan2(-to_player.x, -to_player.z)
 		actor.rotation.y = rotate_toward(actor.rotation.y, angle, 5. * delta)

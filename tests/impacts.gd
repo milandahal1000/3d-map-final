@@ -107,6 +107,15 @@ func run():
 	city.detail = 0
 	animals.advance(game, dt)
 	check(not animals.visible, "Low detail hides animals")
+	var bus = city.traffic.Driver.new()
+	bus.kind = city.traffic.BUS
+	person.waiting = city.traffic.kerbs.keys().front()
+	city.traffic.vehicles.append(bus)
+	check(not city.crowd.boarding(person, city.traffic), "Keep waiting for the right stop")
+	bus.served = person.waiting
+	bus.dwell = 1.2
+	check(city.crowd.boarding(person, city.traffic) and not person.active, "Board a stopped bus")
+	city.traffic.vehicles.clear()
 	var slow = launch(3.)
 	var fast = launch(16.)
 	check(slow > 0. and fast > slow * 3., "Impact distance increases with speed")

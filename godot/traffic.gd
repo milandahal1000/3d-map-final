@@ -30,6 +30,7 @@ var drivers = Store.new("drivers")
 var on_bridge = FileAccess.get_file_as_bytes("res://map/traffic_decks.bin")
 var sources := {}
 var stops := {}
+var kerbs := {}
 var vehicles: Array[Driver] = []
 var batches: Array[MultiMesh] = []
 var surface := ShaderMaterial.new()
@@ -122,6 +123,7 @@ func add_stop_markers():
 		var dir = Vector2(row.x, row.y).direction_to(end)
 		var setback = 4.1 if row.z >= 10. else 2.45 if row.z >= 8. else 1.94
 		var p = end - dir * stops[lane] + dir.orthogonal() * setback
+		kerbs[lane] = [p, -dir.orthogonal()]
 		var post = MeshInstance3D.new()
 		post.mesh = mesh
 		post.visibility_range_end = 145.
