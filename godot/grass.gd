@@ -9,6 +9,7 @@ var origin: Vector2i
 var stride: int
 var active := {}
 var last := Vector2i.MAX
+var last_lod := Vector2.INF
 var dense: ArrayMesh
 var sparse: ArrayMesh
 var material := ShaderMaterial.new()
@@ -55,6 +56,16 @@ func blades(count):
 			tool.set_normal((Vector3.UP + bend * 2.).normalized())
 			tool.set_uv2(point)
 			tool.set_uv(Vector2.ZERO)
+			if count == OUTER:
+				# A single triangle keeps the same projected area beyond 8 m.
+				tool.add_vertex(base - width * 1.25)
+				tool.add_vertex(base + width * 1.25)
+				tool.set_uv(Vector2(1., 0.))
+				tool.add_vertex(tip)
+				for k in 3:
+					tool.add_index(index + k)
+				index += 3
+				continue
 			tool.add_vertex(base - width)
 			tool.add_vertex(base + width)
 			tool.set_uv(Vector2(.61, 0.))
@@ -119,20 +130,32 @@ func _process(_delta):
 	visible = pos.y - get_parent().height_at(pos.x, pos.z) < 26.
 	if not visible:
 		return
-	var here = Vector2i(((Vector2(pos.x, pos.z) - Vector2(origin)) / SIDE).floor())
-	if last == here:
+	var eye = Vector2(pos.x, pos.z) - Vector2(origin)
+	var here = Vector2i((eye / SIDE).floor())
+	if last == here and last_lod.distance_squared_to(eye) < 1.:
 		return
-	last = here
-	var around = Rect2i(here - Vector2i(3, 3), Vector2i(7, 7))
-	for tile in active.keys():
-		if not around.has_point(tile):
-			if active[tile]:
-				active[tile].queue_free()
-			active.erase(tile)
-	for j in range(-3, 4):
-		for i in range(-3, 4):
-			var tile = here + Vector2i(i, j)
-			if not tile in active:
-				active[tile] = make_tile(tile)
-			if active[tile]:
-				active[tile].multimesh.mesh = dense if maxi(absi(i), absi(j)) <= 1 else sparse
+	last_lod = eye
+	if last != here:
+		last = here
+		var around = Rect2i(here - Vector2i(3, 3), Vector2i(7, 7))
+		for tile in active.keys():
+			if not around.has_point(tile):
+				if active[tile]:
+					active[tile].queue_free()
+				active.erase(tile)
+		for j in range(-3, 4):
+			for i in range(-3, 4):
+				var tile = here + Vector2i(i, j)
+				if not tile in active:
+					active[tile] = make_tile(tile)
+	for tile in active:
+		var node = active[tile]
+		if not node:
+			continue
+		# Leave one metre for movement between checks, beyond each shader fade.
+		var local = eye - Vector2(tile * SIDE)
+		var d2 = local.distance_squared_to(local.clampf(0., SIDE))
+		node.visible = d2 < 23. * 23.
+		var mesh = dense if d2 < 9. * 9. else sparse
+		if node.multimesh.mesh != mesh:
+			node.multimesh.mesh = mesh

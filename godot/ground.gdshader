@@ -57,10 +57,10 @@ vec3 map_page(int source, vec2 uv, out vec2 scale) {
     scale = vec2(1.);
     return vec3(uv, float(source * 10));
 }
-vec4 land_data(int source, vec2 uv) {
+vec4 land_data(int source, vec2 uv, vec4 gradient) {
     vec2 scale;
     vec3 sample_at = map_page(source, uv, scale);
-    return textureGrad(atlas, sample_at, dFdx(uv) * scale, dFdy(uv) * scale);
+    return textureGrad(atlas, sample_at, gradient.xy * scale, gradient.zw * scale);
 }
 #include "res://water.gdshaderinc"
 
@@ -78,33 +78,52 @@ void vertex(){
 }
 void fragment() {
     vec2 p=world.xz;
-    vec3 roads=land_data(4,UV).rgb;
-    float occlusion=land_data(5,UV).r;
-    bool east = p.x >= bhaktapur.x && p.x < bhaktapur.x+bhaktapur.z &&
-                p.y >= bhaktapur.y && p.y < bhaktapur.y+bhaktapur.w;
-    vec4 frame = east ? bhaktapur : region;
-    vec2 city_uv = (p-frame.xy)/frame.zw;
-    vec4 outer = east ? land_data(1,city_uv) : land_data(0,city_uv);
-    vec2 south_uv = (p-lalitpur.xy)/lalitpur.zw;
-    vec4 district = land_data(2,south_uv);
-    bool south = !east && district.a > .1;
-    vec2 north_uv = (p-north.xy)/north.zw;
-    vec4 extension = land_data(3,north_uv);
-    bool northern = !east && !south && extension.a > .1;
-    if(south || northern){
-        city_uv=south ? south_uv : north_uv;
-        outer=south ? district : extension;
-        if(street_frame.z>0.){
+    // Keep derivatives valid across the atlas branches. In the inner city
+    // only the two core layers contribute. Outside it we use the district map.
+    vec4 dp=vec4(dFdx(p),dFdy(p));
+    vec4 duv=vec4(dFdx(UV),dFdy(UV));
+    float edge=max(abs(UV.x-.5),abs(UV.y-.5));
+    float blend=smoothstep(.46,.48,edge);
+    vec3 roads=vec3(0.);
+    float occlusion=0.;
+    if(blend<1.) {
+        roads=land_data(4,UV,duv).rgb;
+        occlusion=land_data(5,UV,duv).r;
+    }
+    bool east=false;
+    bool south=false;
+    bool northern=false;
+    vec2 city_uv=vec2(0.);
+    vec4 outer=vec4(0.);
+    float border=0.;
+    if(blend>0.) {
+        east=p.x>=bhaktapur.x && p.x<bhaktapur.x+bhaktapur.z &&
+             p.y>=bhaktapur.y && p.y<bhaktapur.y+bhaktapur.w;
+        // District masks overlap at their edges. Preserve the original priority.
+        if(!east) {
+            city_uv=(p-lalitpur.xy)/lalitpur.zw;
+            outer=land_data(2,city_uv,dp/lalitpur.zwzw);
+            south=outer.a>.1;
+            if(!south) {
+                city_uv=(p-north.xy)/north.zw;
+                outer=land_data(3,city_uv,dp/north.zwzw);
+                northern=outer.a>.1;
+            }
+        }
+        if(!south && !northern) {
+            vec4 frame=east ? bhaktapur : region;
+            city_uv=(p-frame.xy)/frame.zw;
+            outer=land_data(east ? 1 : 0,city_uv,dp/frame.zwzw);
+            border=smoothstep(.479,.51,max(abs(city_uv.x-.5),abs(city_uv.y-.5)));
+        } else if(street_frame.z>0.) {
             vec2 uv=(p-street_frame.xy)/street_frame.z;
             float weight=1.-smoothstep(.41,.495,max(abs(uv.x-.5),abs(uv.y-.5)));
-            outer.r=mix(outer.r,texture(street_detail,uv).r,weight);
+            float detail=textureGrad(street_detail,uv,dp.xy/street_frame.z,dp.zw/street_frame.z).r;
+            outer.r=mix(outer.r,detail,weight);
         }
+        roads=mix(roads,outer.rgb,blend);
+        occlusion=mix(occlusion,1.-outer.a,blend);
     }
-    float edge = max(abs(UV.x-.5),abs(UV.y-.5));
-    float blend = smoothstep(.46,.48,edge);
-    roads=mix(roads,outer.rgb,blend);
-    occlusion=mix(occlusion,1.-outer.a,blend);
-    float border=(south || northern) ? 0. : smoothstep(.479,.51,max(abs(city_uv.x-.5),abs(city_uv.y-.5)));
     for(int i=0;i<4;i++) {
         vec2 uv=(p-sites[i].xy)/sites[i].zw;
         float edge_distance=max(abs(uv.x-.5),abs(uv.y-.5));
