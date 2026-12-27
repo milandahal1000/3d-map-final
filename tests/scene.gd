@@ -55,6 +55,11 @@ func check_traffic(game):
 		var here = Vector2(game.walker.position.x, game.walker.position.z)
 		var count = traffic.vehicles.size()
 		check(count > 0 and count <= traffic.LIMIT, stop + " streams local traffic")
+		var contacts = game.city.contacts
+		var drawn = contacts.multimesh.visible_instance_count
+		check(drawn > 0 and drawn <= count + game.city.crowd.LIMIT, stop + " batches nearby contact shadows")
+		check(contacts.count == 0 and contacts.layers == game.city.HIDE_FROM_MIRROR,
+				"contact buffer resets after submission and stays out of water reflections")
 		if not count:
 			continue
 		for car in traffic.vehicles:

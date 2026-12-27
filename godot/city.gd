@@ -60,6 +60,7 @@ var last_floor := Vector2.INF
 @onready var traffic = preload("res://traffic.gd").new()
 @onready var markings = preload("res://markings.gd").new()
 @onready var crowd = preload("res://crowd.gd").new()
+var contacts = preload("res://street_contacts.gd").new()
 var grid: Dictionary
 var ground = ShaderMaterial.new()
 var facade = ShaderMaterial.new()
@@ -167,6 +168,7 @@ func _ready():
 	add_child(traffic)
 	add_child(markings)
 	add_child(crowd)
+	add_child(contacts)
 	ground.set_shader_parameter(
 		"region",
 		Vector4(

@@ -410,3 +410,4 @@ func present(focus: Vector3, delta: float):
 				or camera.is_position_in_frustum(actor.position - camera.basis.z * 2.))
 		if actor.visible:
 			actor.animate(delta, person.stride_speed, true, 0.)
+			get_parent().contacts.pedestrian(actor.position, focus.distance_squared_to(actor.position))
