@@ -33,3 +33,11 @@ class MaterialBakes(unittest.TestCase):
                     typical = np.abs(np.diff(data, axis=axis))
                     # The top edge of the brick tile intentionally falls on a mortar joint.
                     self.assertLess(edge.mean(), typical.mean() * 2)
+
+    def test_sky_directions(self):
+        sky = self.packed_texture("valley_sky", (2048, 512))
+        self.assertTrue((sky[:, :, 1:] <= sky[:, :, :1]).all())
+        self.assertTrue((sky[-1] == 0).all())
+        self.assertGreater(np.abs(sky[:, :, 1] - sky[:, :, 3]).mean(), 5.)
+        north = np.abs(sky[:, 0] - sky[:, -1]).mean()
+        self.assertLess(north, np.abs(np.diff(sky, axis=1)).mean() * 2.)

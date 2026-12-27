@@ -102,8 +102,10 @@ func _ready():
 	add_child(world)
 	env.background_mode = Environment.BG_SKY
 	env.sky = Sky.new()
-	env.sky.sky_material = ProceduralSkyMaterial.new()
-	env.sky.sky_material.sky_cover = cloud_cover()
+	var sky = ShaderMaterial.new()
+	sky.shader = preload("res://valley_sky.gdshader")
+	sky.set_shader_parameter("cloud_layer", preload("res://map/valley_sky.png"))
+	env.sky.sky_material = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
@@ -198,21 +200,6 @@ func camera_effect(shader: Shader, priority: int) -> MeshInstance3D:
 	return effect
 
 
-func cloud_cover():
-	# Sample directions on a sphere so the clouds join across north and above the camera.
-	var noise = FastNoiseLite.new()
-	noise.frequency = 3.8
-	var image = Image.create_empty(512, 256, false, Image.FORMAT_L8)
-	for y in 256:
-		var latitude = PI * (.5 - y / 255.)
-		var row = Vector3(cos(latitude), sin(latitude), 0.)
-		for x in 512:
-			var direction = row.rotated(Vector3.UP, x * TAU / 512.)
-			var cover = clampf(.5 + .72 * noise.get_noise_3dv(direction), 0., 1.)
-			image.set_pixel(x, y, Color(cover, cover, cover))
-	return ImageTexture.create_from_image(image)
-
-
 func light():
 	# NOAA solar equations at noon on 1 April 2015, 85.3066° E, UTC+05:45.
 	# Keep the same lighting when comparing dates. Local solar noon is about 12:08.
@@ -255,10 +242,8 @@ func light():
 	var haze = Color("f0c29d").lerp(Color("b5bfc5"), minf(high * 1.6, 1.))
 	env.fog_light_color = Color("283756").lerp(haze.lerp(Color("b4bbc5"), rain), day)
 	var sky = env.sky.sky_material
-	sky.sky_top_color = Color("080f29").lerp(Color("5988b5").lerp(Color("4c5e70"), rain), day)
+	var zenith = Color("080f29").lerp(Color("5988b5").lerp(Color("4c5e70"), rain), day)
 	var horizon = Color("d7d8d9").lerp(Color("a6b1bc"), rain)
-	sky.sky_cover_modulate = Color(.93, .927, .947, lerpf(.12, .37, rain) * day)
-	sky.sun_angle_max = 7.
 	solar_disc.basis = sun.basis
 	solar_disc.light_color = sun.light_color
 	var clear = 1. - smoothstep(.05, .4, rain)
@@ -268,14 +253,19 @@ func light():
 	beams.set_shader_parameter("sun_direction", sun.basis.z)
 	beams.set_shader_parameter("sunlight", sun.light_color)
 	beams.set_shader_parameter("strength", .76 * smoothstep(0., .1, high) * (1. - .64 * high) * clear)
-	sky.sky_horizon_color = Color("485273").lerp(horizon, day).lerp(Color("ffa776"), dusk * lerpf(.83, .2, rain))
-	sky.ground_horizon_color = env.fog_light_color
-	sky.ground_bottom_color = Color("10182c").lerp(Color("988474"), day)
-	sky.sky_curve = lerpf(.41, .21, day)
+	horizon = Color("485273").lerp(horizon, day).lerp(Color("ffa776"), dusk * lerpf(.83, .2, rain))
+	sky.set_shader_parameter("zenith", zenith)
+	sky.set_shader_parameter("horizon", horizon)
+	sky.set_shader_parameter("ground_haze", env.fog_light_color)
+	sky.set_shader_parameter("ground", Color("10182c").lerp(Color("988474"), day))
+	sky.set_shader_parameter("sun_direction", sun.basis.z)
+	sky.set_shader_parameter("day", day)
+	sky.set_shader_parameter("dusk", dusk)
+	sky.set_shader_parameter("rain", rain)
 	RenderingServer.global_shader_parameter_set("rainfall_strength", rain)
-	city.ground.set_shader_parameter("sky_high", sky.sky_top_color)
+	city.ground.set_shader_parameter("sky_high", zenith)
 	city.ground.set_shader_parameter("monsoon", rain)
-	city.ground.set_shader_parameter("wet_sky", sky.sky_horizon_color)
+	city.ground.set_shader_parameter("wet_sky", horizon)
 	city.facade.set_shader_parameter("monsoon", rain)
 	rainfall.visible = rain > 0.
 	rainfall.multimesh.visible_instance_count = roundi(rainfall.multimesh.instance_count * rain)
