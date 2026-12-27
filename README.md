@@ -293,6 +293,8 @@ Use `.tools/godot` in place of `godot` on the development machine. The renderer 
 
 ## Reproduce the map and models
 
+[Open the Kathmandu asset notebook in Google Colab](https://colab.research.google.com/github/milandahal1000/3d-map-final/blob/main/notebooks/Kathmandu_Colab.ipynb) to regenerate the road, masonry and sky data, the Blender street kit and 32 crowd outfits. The [offline game](#run-from-source) already includes them. See the [build instructions](docs/streaming.md#street-and-sky-assets) and [weather screenshots and timings](docs/VERIFICATION.md#street-and-weather-comparison).
+
 Compare the Swayambhunath view [after the height update](screenshots/step1.png) and [with the new façades](screenshots/step2.png). To reproduce the second view, run `godot --path godot --resolution 1280x720 --disable-vsync --script ../tests/render_step.gd` from the project root. The check reports the frame rate after warming up, then saves the screenshot.
 
 The [wider valley dataset](data/processed/valley-2015-04-01.json.gz) contains **134,161 building records and 13,522 road segments** from 1 April 2015. Coordinates are local east and north metres. The dataset spans 85.20–85.50° E and 27.58–27.82° N. The app uses the [smaller playable areas](#map-coverage).

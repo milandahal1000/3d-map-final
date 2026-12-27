@@ -12,6 +12,34 @@ The start screen opens without creating the world. After you choose a starting p
 
 The game keeps shared materials, a coarse horizon, navigation and place indexes, building and water masks, and some fixed market and utility objects in memory. Opening the map uses a valley overview with street lines for the visible area. These shared resources and nearby collision meshes still take time to initialise.
 
+## Street and sky assets
+
+[Open the notebook in Colab](https://colab.research.google.com/github/milandahal1000/3d-map-final/blob/main/notebooks/Kathmandu_Colab.ipynb) or [read its source](../notebooks/Kathmandu_Colab.ipynb). Choose a GPU runtime and run the cells in order. The notebook checks out the public main branch in a temporary directory. It checks the downloaded Godot executable against the tested 4.8 build and installs the Blender Python module in that directory. It leaves your local checkout and Drive alone.
+
+The tested runtime used a Tesla T4 with Python 3.13, PyTorch 2.14.1, Blender 5.2.6 and Godot 4.8. PyTorch uses the GPU for the material and cloud calculations. Blender exports the street kit and Godot builds and checks the crowd meshes on the CPU. Graphical benchmarks run separately on a computer with a display.
+
+- The street data stores two slopes, brightness and a fourth channel for rainwater retention or plaster. The shader maps brickwork in metres and masks out the doors and window frames. Keep these textures linear and preserve their alpha channels.
+- The sky stores opacity and three lighting directions from a simulated cloud layer. The sun position and weather control the blend. The cloud shapes are fixed.
+- The two Asan shrines use illustrative timber brackets, bell rows, carved doors and finials. Small fixtures load with the neighbourhood around the player. The original footprint supplies the collision boundary.
+- The crowd uses one skinned mesh with two materials per outfit. Godot selects lighter index buffers for distant people. The player still uses editable geometry, including the separate motorcycle helmet.
+- The coarse skyline stays in memory as 35 sectors. Godot can skip drawing the ones outside the camera view. The Rani Pokhari surface switches between 320 × 240, 80 × 60 and 20 × 15 cells by distance.
+
+Download the ZIP before ending the runtime. It contains five generated files under `godot/map` and `godot/models`. To use a new bake, extract it into a matching checkout, keeping the existing import settings, then run `godot --headless --path godot --import`. The notebook does not push changes.
+
+To rebuild just these assets locally, use Python with PyTorch and Pillow, Blender 5.2.6 and the standard Godot 4.8 editor.
+
+```sh
+python3 scripts/bake_street_materials.py
+python3 scripts/bake_valley_sky.py
+.tools/blender --background -t 2 --python-exit-code 1 --python scripts/valley_kit.py
+.tools/godot --headless --path godot --script ../scripts/bake_crowd.gd
+.tools/godot --headless --path godot --import
+python3 -m unittest discover -s tests -p test_material_bakes.py
+.tools/godot --headless --path godot --script ../tests/avatar.gd
+.tools/godot --headless --path godot --script ../tests/asan.gd
+.tools/godot --headless --path godot --script ../tests/terrain.gd
+```
+
 ## Rebuilding the offline cache
 
 The repository includes the generated files. These commands are for changes to the underlying GIS products or asset generators. Run them from the repository root with the project's Python environment, Blender and Godot 4.8.
