@@ -24,6 +24,47 @@ void vertex(){
         roof_uv=vec2(dot(VERTEX,across),dot(VERTEX,cross(across,NORMAL)));
     }
 }
+// Trace the window ray in units of the opening. Stop at the first room
+// surface so even a shallow view along a street stays inside its own bay.
+vec3 room(vec2 opening, vec2 slope, float bay, vec3 jamb) {
+    vec2 reveal = opening + .072 * slope;
+    if (max(abs(reveal.x), abs(reveal.y)) > .5) {
+        return jamb * (reveal.y < -.5 ? 1.16 : .52);
+    }
+    float depth = .92 + .56 * fract(bay * 7.);
+    vec2 bounds = vec2(.88, .78);
+    vec2 hit = (bounds - sign(slope) * opening) / max(abs(slope), vec2(.0001));
+    float t = min(depth, min(hit.x, hit.y));
+    vec2 p = opening + slope * t;
+    vec3 wall = mix(vec3(.64,.58,.49), vec3(.51,.54,.60), fract(bay * 11.));
+    vec3 paint = wall * (.83 - .26 * t / depth);
+    if (t == hit.y) {
+        paint = p.y > 0. ? wall * .85 : vec3(.18,.12,.095);
+    } else {
+        if (t == hit.x) paint *= .68;
+        if (p.y < -.65 || p.y > .71) paint *= .45;
+        if (t == depth) {
+            // Framed prints and a low timber cabinet on the far wall.
+            vec2 frame = abs(p - vec2(.74 * (fract(bay * 5.) - .5), .09));
+            if (frame.x < .27 && frame.y < .205) {
+                paint = frame.x > .235 || frame.y > .174 ? vec3(.08,.05,.035) :
+                    mix(vec3(.24,.12,.07), vec3(.65,.53,.30), smoothstep(-.05,.18,p.y));
+            }
+            if (p.y < -.35 && abs(p.x) < .68) {
+                paint = vec3(.17,.105,.072) * (p.y > -.39 ? 1.65 : .81);
+            }
+        }
+    }
+    // Curtains hang just inside the opening, in front of the back wall.
+    vec2 cloth = opening + .14 * slope;
+    float draw = .22 + .35 * fract(23. * bay);
+    if (t > .14 && abs(cloth.x) > draw + .045 * cloth.y) {
+        vec3 dye = mix(vec3(.71,.58,.40), vec3(.48,.22,.15), fract(bay * 3.));
+        paint = dye * (.84 + .2 * sin(56. * cloth.x));
+    }
+    return paint;
+}
+
 void fragment(){
     float kind=round(UV2.x);
     bool projecting=kind==-7.;
@@ -130,7 +171,14 @@ void fragment(){
                     EMISSION=c*electricity*(contemporary ? 1.04 : .54);
                 }else if(p.x<.395 && f<.689){
                     if(bay<.34){
-                        c=mix(vec3(.18,.27,.255),vec3(.52,.416,.36),bay*3.)*(.86+.13*cos(230.*f));
+                        // A ribbed steel shutter, edge guides and bottom locking rail.
+                        float rib=fract(36.*f);
+                        c=mix(vec3(.18,.27,.255),vec3(.52,.416,.36),bay*3.);
+                        c*=.86+fine*(.14*cos(230.*f)-.18*step(.91,rib));
+                        c*=.59+.41*smoothstep(.0,.12,.689-f);
+                        if(p.x>.366 || abs(f-.146)<.015) c=dark;
+                        if(p.x<.044 && abs(f-.159)<.025) c=vec3(.46,.41,.29);
+                        if(p.x<.01 && abs(f-.159)<.013) c=dark*.48;
                     }else{
                         // View-dependent recess behind the outer door jambs.
                         vec2 inside=vec2(v.x+.078*dot(VIEW,vec3(NORMAL.z,0.,-NORMAL.x)),f);
@@ -152,6 +200,14 @@ void fragment(){
                 float bottom=door?0.:(balcony?.105:(gallery?.215:.255+.10*paint));
                 float top=palace?.62+sqrt(max(0.,.0625-p.x*p.x)):.794;
                 float panes=wood?(gallery?5.:3.):(half_w>.30?3.:2.);
+                // Cast short shadows under projecting mouldings. Rain streaks
+                // collect at the two sill ends and fade down the plaster.
+                if(fine>0. && p.x<half_w+.08){
+                    float drop=bottom-.065-f;
+                    float under=step(0.,drop)*(1.-smoothstep(.0,.14,drop));
+                    float stain=1.-smoothstep(.0,.054,abs(p.x-half_w-.034));
+                    c*=1.-fine*under*(.18+stain*(.13+.16*monsoon)+.14*surface.a);
+                }
                 if(p.x<half_w+.042 && f>bottom-.038 && f<top+.041){
                     exposed_brick=false;
                     c=modern && paint>.68?trim:dark;
@@ -159,12 +215,30 @@ void fragment(){
                         float pane=(v.x-.5)/(2.*half_w)+.5;
                         float joint=abs(fract(pane*panes)-.5);
                         bool frame=joint>.46 || abs(f-(top-.14))<.014;
+                        vec3 transmission=vec3(1.);
                         c=mix(dark,vec3(.33,.19,.12),bay);
+                        if(door && !frame && fine>0.){
+                            vec2 panel=abs(fract(vec2(pane*panes,f*3.12))-.5);
+                            float edge=max(panel.x,panel.y);
+                            float bevel=smoothstep(.325,.37,edge)-smoothstep(.37,.415,edge);
+                            c*=1.+fine*(.14*step(edge,.325)-.52*bevel+.073*sin(91.*pane));
+                            if(abs(pane-.43)<.026 && abs(f-.39)<.056) c=vec3(.72,.51,.25);
+                        }
                         if(!wood && !door){
                             c=mix(vec3(.077,.12,.146),vec3(.32,.43,.48),bay);
                             glass=!frame;
                             c*=.74+.42*f;
                             if(bay>.77 && p.x>half_w*.49) c=mix(c,vec3(.79,.67,.50),.56);
+                            if(glass && d<48.){
+                                vec3 up=mat3(VIEW_MATRIX)[1];
+                                vec3 across=cross(up,NORMAL)*(FRONT_FACING?1.:-1.);
+                                vec2 slope=-vec2(dot(VIEW,across),dot(VIEW,up))/max(.025,abs(dot(VIEW,NORMAL)));
+                                vec2 opening=vec2(pane,(f-bottom)/(top-bottom))-.5;
+                                vec3 interior=room(opening,slope,bay,trim);
+                                float close=1.-smoothstep(26.,48.,d);
+                                c=mix(c,interior*vec3(.55,.64,.73),close);
+                                transmission=mix(transmission,interior*2.45,close);
+                            }
                         }
                         c*=.66+.34*smoothstep(0.,.074,top-f);
                         if(frame)c=dark*.6;
@@ -172,7 +246,7 @@ void fragment(){
                         c*=1.-.46*lattice;
                         if(electricity>0. && !frame && !door && bay>.68){
                             vec3 lamp=mix(vec3(.93,.52,.21),vec3(.88,.77,.55),step(.94,bay));
-                            EMISSION=lamp*electricity*(.42+.72*f)*(1.-.88*lattice);
+                            EMISSION=lamp*electricity*(.42+.72*f)*(1.-.88*lattice)*transmission;
                         }
                     }
                 }
@@ -181,6 +255,7 @@ void fragment(){
                     c=wood?dark:trim;
                 }
                 if(balcony && !projecting && f<.388){
+                    glass=false;
                     if(f<.12) c=trim*.84;
                     else if(f>.36 || abs(f-.234)<.008 || fract(v.x*9.)<.115*fine) c=dark;
                     else c*=.8;
