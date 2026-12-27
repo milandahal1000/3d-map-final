@@ -673,6 +673,9 @@ func _unhandled_input(event):
 				toggle_rebuilt()
 			KEY_C:
 				split_view()
+			KEY_X:
+				if not hud.page:
+					hud.waypoint = Vector2.INF
 			KEY_M:
 				hud.panel("map")
 			KEY_I:

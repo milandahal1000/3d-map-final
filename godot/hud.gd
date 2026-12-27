@@ -48,6 +48,7 @@ var dial: Label
 var dialogue: Panel
 var reply: Label
 var action: Label
+var waypoint := Vector2.INF
 
 
 func setup(node):
@@ -227,6 +228,7 @@ func refresh():
 		)
 		return
 	var city = game.city
+	var riding = game.mode == "walk" and game.walker.bike.visible and not game.free_cursor and not page
 	var brand = rect(self, 24, 22, 274, 70, PANEL, 11, LINE)
 	image_rect(brand, preload("res://icon.svg"), 11, 11, 48, 48)
 	label(brand, 69, 5, 201, 34, lang("Kathmandu 2071", "काठमाडौं २०७१"), 22, PAPER, true)
@@ -255,10 +257,10 @@ func refresh():
 			)
 		left += width + 3
 	button(switch, left, 5, 95, 38, lang("Split  C", "तुलना  C"), game.split_view)
-	if not page:
+	if not page and not riding:
 		var era = button(self, 24, 101, 166, 35, lang("Modern    Y", "आधुनिक    Y"), game.toggle_modern, city.modern, PANEL)
 		era.tooltip_text = lang("2026 buildings and rebuilt sites on 2015 streets", "२०७१ का सडकमा नयाँ भवन र पुनर्निर्मित सम्पदा")
-	if city.rebuilt and not page:
+	if city.rebuilt and not page and not riding:
 		var jumps = rect(self, 24, 143, 274, 44, PANEL, 9, LINE)
 		for i in 2:
 			var id = ["kasthamandap", "dharahara"][i]
@@ -344,7 +346,12 @@ func refresh():
 		if game.mode == "walk" and game.walker.bike.visible:
 			dock.hide()
 			tips.hide()
-			var speed = rect(self, w - 254, h - 173, 230, 70, PANEL, 11, LINE)
+			if riding:
+				for item in [brand, switch, photo, tools, nav]:
+					item.hide()
+				var guide = rect(self, 24, 24, 241, 38, PANEL, 8, LINE)
+				label(guide, 12, 0, 220, 38, lang("M   Map     ·     Alt   Controls", "M   नक्सा     ·     Alt   मेनु"), 15, PAPER)
+			var speed = rect(self, w - 254, h - (96 if riding else 173), 230, 70, PANEL, 11, LINE)
 			dial = label(speed, 13, 3, 204, 35, "", 23, GOLD, true)
 			dial.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			label(speed, 13, 39, 204, 23, lang("Q  wheelie    ·    V  dismount", "Q  ह्विली    ·    V  ओर्लनुहोस्"), 14).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -409,8 +416,8 @@ func full_map():
 	button(base, x - 132, 9, 114, 34, lang("Fit map", "पूरा नक्सा"), atlas.fit, false, Color("354443"))
 	button(base, base.size.x - 47, 7, 36, 36, "×", close)
 	label(base, 18, base.size.y - 49, x - 34, 45,
-		lang("Scroll to zoom   ·   Drag to pan   ·   Click land to fly   ·   G to walk",
-			"जुम गर्न स्क्रोल गर्नुहोस्   ·   नक्सा तान्नुहोस्   ·   उड्न क्लिक गर्नुहोस्   ·   हिँड्न G"), 15, MUTE)
+		lang("Scroll to zoom   ·   Drag to pan   ·   Click to fly   ·   Right-click to mark or clear   ·   G to walk",
+			"स्क्रोलले जुम   ·   नक्सा तान्नुहोस्   ·   उड्न क्लिक   ·   चिनो राख्न वा हटाउन दायाँ क्लिक   ·   हिँड्न G"), 15, MUTE)
 	label(base, x, 5, 236, 43, lang("Find a place", "ठाउँ खोज्नुहोस्"), 19, GOLD)
 	var field := LineEdit.new()
 	field.position = Vector2(x, 52)
@@ -816,6 +823,10 @@ func credits():
 func _process(_delta):
 	if not game or not visible:
 		return
+	if not page and waypoint.is_finite():
+		var pos = game.map_position()
+		if waypoint.distance_to(Vector2(pos.x, pos.z)) < 8.:
+			waypoint = Vector2.INF
 	if dialogue:
 		var crowd = game.city.crowd
 		var here = game.walker.position
@@ -910,6 +921,12 @@ var minimap_sheet: Texture2D
 
 
 func _draw():
+	if page == "photo" and game.photo.thirds:
+		for i in [1., 2.]:
+			var at = size * i / 3.
+			draw_line(Vector2(0, at.y), Vector2(size.x, at.y), Color(1, 1, 1, .48), 1.)
+			draw_line(Vector2(at.x, 0), Vector2(at.x, size.y), Color(1, 1, 1, .48), 1.)
+		return
 	if page == "split" and frames.size() == 2:
 		var x = size.x * split
 		draw_frame(frames[1], size.x)
@@ -970,6 +987,18 @@ func _draw():
 	draw_arc(center, 74, 0, TAU, 100, GOLD, 1.5, true)
 	draw_circle(center + Vector2(0, -72), 12, INK)
 	draw_string(TYPE, center + Vector2(-5, -67), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, PAPER)
+	if waypoint.is_finite():
+		var gap = waypoint - here
+		var d = gap.length()
+		var end = center + (gap * (73. / radius)).limit_length(62.)
+		var heading = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][posmod(roundi(atan2(gap.x, -gap.y) * 4. / PI), 8)]
+		var dist = "%.1f km" % (d / 1000.) if d >= 1000. else "%d m" % roundi(d)
+		draw_dashed_line(center, end, INK, 2.5, 4., true, true)
+		draw_circle(end, 7., INK, true, -1., true)
+		draw_circle(end, 4.5, GOLD, true, -1., true)
+		draw_rect(Rect2(center + Vector2(-79, -125), Vector2(158, 30)), INK)
+		draw_string(TYPE, center + Vector2(-79, -104), heading + "   " + dist + lang("    X clear", "    X हटाऊ"),
+				HORIZONTAL_ALIGNMENT_CENTER, 158, 15, GOLD)
 	var bearing = -game.camera.rotation.y
 	var arrow = PackedVector2Array()
 	for v in [Vector2(0, -14), Vector2(10, 11), Vector2(0, 6), Vector2(-10, 11), Vector2(0, -14)]:

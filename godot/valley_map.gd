@@ -93,6 +93,15 @@ func _gui_input(event):
 	if event is InputEventMouseButton:
 		if event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 			zoom_at(1.5 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1. / 1.5, event.position)
+		elif event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
+			var id = nearest(event.position)
+			var p = pins[id] if id else world(event.position)
+			if hud.waypoint.is_finite() and screen(hud.waypoint).distance_to(event.position) <= 12.:
+				hud.waypoint = Vector2.INF
+			elif id or outlines.any(func(ring): return Geometry2D.is_point_in_polygon(p, ring)):
+				hud.waypoint = p
+			queue_redraw()
+			accept_event()
 		elif event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed:
 				press = event.position
@@ -202,6 +211,16 @@ func _draw():
 		draw_circle(p, radius, PIN, true, -1., true)
 	var pos = hud.game.map_position()
 	var here = screen(Vector2(pos.x, pos.z))
+	if hud.waypoint.is_finite():
+		var target = screen(hud.waypoint)
+		# Clip the line before dashing it, even at street-level zoom.
+		var line = Geometry2D.intersect_polyline_with_polygon(
+			PackedVector2Array([here, target]), PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)]))
+		for segment in line:
+			draw_dashed_line(segment[0], segment[-1], PIN, 2., 6.)
+		draw_circle(target, 10., INK, true, -1., true)
+		draw_circle(target, 7., hud.GOLD, true, -1., true)
+		draw_circle(target, 3., INK)
 	draw_circle(here, 7., PAPER, true, -1., true)
 	draw_circle(here, 5., PLAYER, true, -1., true)
 	if highlight.is_finite():

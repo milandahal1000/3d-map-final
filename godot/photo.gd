@@ -6,6 +6,7 @@ const FOLDER = "user://photos"
 
 var active := false
 var busy := false
+var thirds := false
 var saved_view: Transform3D
 var saved_fov: float
 var saved_ui: bool
@@ -217,6 +218,8 @@ func handle(event):
 		match event.keycode:
 			KEY_ESCAPE, KEY_P:
 				hud.close()
+			KEY_J:
+				toggle_grid()
 			KEY_H:
 				hud.visible = not hud.visible
 			KEY_B:
@@ -273,11 +276,17 @@ func slider(panel, y, title, unit, low, high, current, change, exponential := fa
 	return control
 
 
+func toggle_grid():
+	thirds = not thirds
+	hud.refresh()
+
+
 func draw_panel():
 	var panel = hud.rect(
 		hud, hud.size.x - 384, (hud.size.y - 632) * .5, 360, 632, hud.INK, 14, hud.LINE
 	)
 	hud.label(panel, 21, 10, 266, 42, hud.lang("Photo mode", "तस्बिर मोड"), 23, hud.PAPER, true)
+	hud.button(panel, 207, 12, 94, 36, hud.lang("Grid   J", "ग्रिड   J"), toggle_grid, thirds)
 	hud.button(panel, 305, 12, 36, 36, "×", hud.close)
 	hud.label(
 		panel,

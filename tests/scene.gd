@@ -865,6 +865,33 @@ func check_lalitpur(game):
 	check(city.streetscape.active.size() < city.block_store.index.size(), "local core blocks")
 	check(city.live_sites.size() < city.models.size(), "nearby landmarks only")
 	check(atlas.pins.size() == 54 and atlas.outlines.size() == 3, "all stops on a single valley map")
+	check(city.cover.window.active.size() <= 54 and city.cover.slots.size() == 60, "bounded ground textures")
+	check(city.stones.active.size() <= 25, "local ground clutter")
+	var mark = InputEventMouseButton.new()
+	mark.button_index = MOUSE_BUTTON_RIGHT
+	mark.pressed = true
+	atlas.focus_pin("patan")
+	mark.position = atlas.screen(atlas.pins.patan)
+	var entry = game.map_position()
+	atlas._gui_input(mark)
+	check(game.hud.waypoint == atlas.pins.patan and game.map_position() == entry, "mark without flying")
+	await process_frame
+	atlas._gui_input(mark)
+	check(not game.hud.waypoint.is_finite(), "clear the marker")
+	atlas._gui_input(mark)
+	game.hud.close()
+	await process_frame
+	check(game.hud.waypoint.is_finite(), "keep destination across map toggle")
+	key(KEY_X, true)
+	key(KEY_X, false)
+	check(not game.hud.waypoint.is_finite(), "clear from the street")
+	game.photo.open()
+	key(KEY_J, true)
+	key(KEY_J, false)
+	check(game.photo.thirds, "photo framing grid")
+	game.hud.close()
+	game.hud.panel("map")
+	atlas = game.hud.atlas
 	var pivot = atlas.size * .45
 	var target = atlas.world(pivot)
 	wheel(MOUSE_BUTTON_WHEEL_UP)
