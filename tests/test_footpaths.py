@@ -5,7 +5,8 @@ import json
 import unittest
 
 import numpy as np
-from shapely import LineString, Point, Polygon, STRtree, linestrings
+from shapely import LineString, Point, Polygon, STRtree, box, linestrings
+from shapely.affinity import rotate, translate
 
 from scripts.footpaths import FOOT, MAP, MIN_LENGTH, ROOT
 
@@ -38,6 +39,26 @@ class FootpathsTest(unittest.TestCase):
         paths = STRtree(self.paths)
         for name, (x, z, _) in stops.items():
             self.assertTrue(paths.query(Point(x, z), predicate="dwithin", distance=45).size, name)
+
+    def test_parked_bike_clearance(self):
+        source = (MAP.parent / "markets.gd").read_text().split("const PARKING = ", 1)[1]
+        spaces = ast.literal_eval(source[:source.index("\n]") + 2])
+        # Model the actual oriented colliders in the XZ plane. Godot turns
+        # clockwise around +Y when viewed in these coordinates.
+        bike = box(-.4, -.975, .4, .975)
+        parked = [translate(rotate(bike, -yaw), x, z) for x, z, yaw in spaces]
+        paths = STRtree(self.paths)
+        lanes = np.fromfile(MAP / "traffic.bin", "<f4").reshape(-1, 4)
+        segments = linestrings(np.stack([lanes[:, :2], lanes[lanes[:, 3].astype(int), :2]], axis=1))
+        roads = STRtree(segments)
+        for i, footprint in enumerate(parked):
+            with self.subTest(spot=i):
+                self.assertGreater(footprint.distance(self.paths[paths.nearest(footprint)]), .65)
+                for j in roads.query(footprint, predicate="dwithin", distance=1.45):
+                    speed = lanes[j, 2]
+                    half_width = .4 if speed == 4 else .94 if speed < 8 else 1.2
+                    self.assertGreater(footprint.distance(segments[j]), half_width + .2)
+                self.assertFalse(any(footprint.intersects(other) for other in parked[:i]))
 
     def test_carriageways(self):
         tree = STRtree(self.paths)
