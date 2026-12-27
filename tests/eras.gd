@@ -39,5 +39,10 @@ func run():
 	game.toggle_modern()
 	game.toggle_modern()
 	check(city.after, "return to comparison date")
+	# Let the audio mixer release the traffic loops before the scene is freed.
+	game.engines.muted = true
+	game.engines.advance(0., city, game.walker, true)
+	OS.delay_msec(125)
+	await process_frame
 	print("Era failures = ", failures)
 	quit(failures)
