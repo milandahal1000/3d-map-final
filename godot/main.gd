@@ -740,6 +740,10 @@ func turn(motion):
 
 
 func _physics_process(delta):
+	simulate(delta, get_window().has_focus())
+
+
+func simulate(delta, focused: bool):
 	var paused = photo.active or hud.page == "split"
 	if not paused:
 		city.traffic.advance(delta, map_position(), mode == "walk")
@@ -750,7 +754,7 @@ func _physics_process(delta):
 	if (
 		not sites
 		or (
-			not get_window().has_focus()
+			not focused
 			and not "--capture" in OS.get_cmdline_user_args()
 			and DisplayServer.get_name() != "headless"
 		)
