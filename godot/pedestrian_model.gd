@@ -410,7 +410,10 @@ func dress(style: int):
 			[-51, 6.5, 7.1, .9], [-46, 5.9, 6.6], [-42, 6.5, 7.6], [-37, 6.5, 7.8],
 			[-25, 7.4, 8.9]
 		]
-		if style != KURTA:
+		if style in [JACKET, SWEATER]:
+			# Tuck the thigh inside the waistband as the knee comes up.
+			leg_rows.append_array([[-13, 8.6, 10.1], [-6, 8.2, 9.4], [1, 7, 8], [4, .1, .1]])
+		elif style == SHIRT:
 			leg_rows.append_array([[-11, 8.9, 10.6], [-3, 9, 11.2], [4, 8, 9], [6, .1, .1]])
 		shape(pants, leg_rows, 0., .85)
 		shape(pants.lightened(.09), [[-82, 5.4, 5.8], [-78.5, 5.9, 6.3]])
@@ -448,7 +451,12 @@ func tailor(style: int):
 	elif style == SWEATER and palette % 2:
 		pattern = STRIPE
 	var hem = [7., -6., -2., -4.][style]
-	attach(chest)
+	# Hold the knit waistband at the hips as the shoulders twist.
+	if style in [JACKET, SWEATER]:
+		attach(chest, hips)
+		hinge = 6.
+	else:
+		attach(chest)
 	var torso = [[hem, 16, 11], [hem, 18.4, 13.5], [hem + 4, 18.5, 13.6], [19, 16, 11.5], [33, 19, 13, -1]]
 	if style == JACKET:
 		shape(color, torso, 0., .78)
@@ -459,7 +467,7 @@ func tailor(style: int):
 	shape(INK if style == JACKET else color, torso, 0., .78)
 	print_id = PLAIN
 	if style in [JACKET, SWEATER]:
-		shape(trim, [[hem - 2, 16.2, 11.8], [hem, 18.6, 13.8], [hem + 3, 18.8, 13.9]], 0., .76)
+		shape(trim, [[hem - 2, 18.4, 13.7], [hem, 19, 14], [hem + 3, 18.8, 13.9]], 0., .68)
 	for i in 2:
 		attach(arms[i][0], arms[i][1])
 		var cuff = [-28., -46., -55., -55.][style]
@@ -610,8 +618,11 @@ func accessories(style: int):
 			shape(accent, [[10, 12, 4, 26], [27, 12, 5, 26], [29, 11, 3, 26]], 0., .5)
 			for side in [-1, 1]:
 				var x = side * 12.
-				band(INK, Vector3(x, 51, -9), Vector3(x, 51, 15), 4., 4.)
-				band(INK, Vector3(x, 51, -9), Vector3(x, 18, -12), 4., 3.)
+				var strap = [Vector3(x, 45, 16), Vector3(x, 53, 5), Vector3(x, 52, -8),
+					Vector3(x, 41, -13.8), Vector3(x, 32, -14.4), Vector3(x, 19, -11),
+					Vector3(side * 18, 14, -3), Vector3(side * 18, 14, 8), Vector3(x, 12, 16)]
+				for i in range(1, strap.size()):
+					band(INK, strap[i - 1], strap[i], 4., 2.3)
 		1:
 			var strap = [Vector3(17, 9, -13), Vector3(9, 20, -11.6),
 				Vector3(-1, 34, -15.7), Vector3(-8, 44, -13), Vector3(-13, 51, -8),
