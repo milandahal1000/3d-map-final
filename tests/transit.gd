@@ -41,6 +41,11 @@ func run():
 			lane = i
 			station = point
 	check(lane >= 0, "Kalimati stop")
+	check(traffic.stop_batch.instance_count == stops.size(), "One sign batch covers every stop")
+	traffic.update_stops(station)
+	check(traffic.stop_batch.visible_instance_count > 0, "Nearby signs are visible")
+	traffic.update_stops(Vector2(60000, 60000))
+	check(traffic.stop_batch.visible_instance_count == 0, "Distant signs are culled")
 	var dir = station.direction_to(traffic.destination(lane))
 	var focus = Vector3(station.x, 0, station.y)
 	traffic.last = station

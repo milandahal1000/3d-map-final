@@ -39,6 +39,9 @@ var on_bridge = FileAccess.get_file_as_bytes("res://map/traffic_decks.bin")
 var sources := {}
 var stops := {}
 var kerbs := {}
+var stop_batch = MultiMesh.new()
+var stop_poses: Array[Transform3D] = []
+var stop_center := Vector2.INF
 var vehicles: Array[Driver] = []
 var batches: Array[MultiMesh] = []
 var surface := ShaderMaterial.new()
@@ -129,7 +132,13 @@ func add_stop_markers():
 	var material = StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
 	sign.set_material(material)
-	var mesh = sign.commit()
+	var post = MultiMeshInstance3D.new()
+	stop_batch.transform_format = MultiMesh.TRANSFORM_3D
+	stop_batch.mesh = sign.commit()
+	stop_batch.instance_count = stops.size()
+	stop_batch.visible_instance_count = 0
+	post.multimesh = stop_batch
+	add_child(post)
 	for lane in stops:
 		var row = lanes.row(lane)
 		var end = destination(lane)
@@ -137,12 +146,27 @@ func add_stop_markers():
 		var setback = 4.1 if row.z >= 10. else 2.45 if row.z >= 8. else 1.94
 		var p = end - dir * stops[lane] + dir.orthogonal() * setback
 		kerbs[lane] = [p, -dir.orthogonal()]
-		var post = MeshInstance3D.new()
-		post.mesh = mesh
-		post.visibility_range_end = 145.
-		post.rotation.y = atan2(-dir.x, -dir.y)
-		post.position = Vector3(p.x, get_parent().height_at(p.x, p.y, true), p.y)
-		add_child(post)
+		var origin = Vector3(p.x, get_parent().height_at(p.x, p.y, true), p.y)
+		stop_poses.append(Transform3D(Basis(Vector3.UP, atan2(-dir.x, -dir.y)), origin))
+
+
+func update_stops(here: Vector2):
+	if here.distance_squared_to(stop_center) < 100.:
+		return
+	stop_center = here
+	var count = 0
+	for pose in stop_poses:
+		if Vector2(pose.origin.x, pose.origin.z).distance_squared_to(here) <= 155. * 155.:
+			stop_batch.set_instance_transform(count, pose)
+			count += 1
+	stop_batch.visible_instance_count = count
+
+
+static func in_view(planes: Array, center: Vector3, radius: float) -> bool:
+	for plane in planes:
+		if plane.distance_to(center) > radius:
+			return false
+	return true
 
 
 func destination(lane: int) -> Vector2:
@@ -435,6 +459,8 @@ func advance(delta: float, focus: Vector3, walk: bool):
 func present(focus: Vector3):
 	var camera = get_viewport().get_camera_3d()
 	var here = Vector2(focus.x, focus.z)
+	update_stops(here)
+	var planes = camera.get_frustum() if camera else []
 	var counts = PackedInt32Array()
 	counts.resize(batches.size())
 	for car in vehicles:
@@ -442,8 +468,9 @@ func present(focus: Vector3):
 		# Keep off-screen drivers moving. Batch only those in view or close enough to cast shadows.
 		if camera and offset.length_squared() > 1600.:
 			var y = road_height(car, car.point)
-			var point = Vector3(car.point.x, y, car.point.y)
-			if not camera.is_position_in_frustum(point - camera.basis.z * 12.):
+			var point = Vector3(car.point.x, y + 1., car.point.y)
+			# Keep the back of a bus visible even when its centre is off-screen.
+			if not in_view(planes, point, HALF_LENGTH[car.kind] + 1.):
 				continue
 		var k = car.kind
 		var batch = batches[k]
