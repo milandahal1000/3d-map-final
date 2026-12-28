@@ -3,6 +3,8 @@ render_mode cull_disabled;
 uniform vec4 core;
 instance uniform float terrain_patch = 0.;
 uniform float electricity = 0.;
+uniform vec4 lamp_positions[7];
+uniform int lamp_count = 0;
 uniform sampler2D streetlights : filter_linear_mipmap, repeat_disable;
 uniform sampler2DArray atlas : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec2 map_sizes[6];
@@ -27,6 +29,37 @@ float hash(vec2 p) {
     vec3 f = fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
     f += dot(f, f.yzx+33.33);
     return fract((f.x+f.y)*f.z);
+}
+
+// Mirror the nearby lamp across the local road height. The line to this
+// virtual source meets the pavement closer to a low camera than to a high one.
+float wet_lamps(vec3 eye, vec3 point, vec4 tar) {
+    vec2 offset = point.xz - eye.xz;
+    float travel = length(offset);
+    float height = eye.y - point.y;
+    if (travel < .2 || height <= .0) return 0.;
+    vec2 forward = offset / travel;
+    vec2 side = vec2(-forward.y, forward.x);
+    float grain = hash(floor(point.xz * vec2(64., 47.))) - .5;
+    vec2 slope = tar.rg - .5;
+    float glint = 0.;
+    for (int i = 0; i < lamp_count; i++) {
+        vec4 lamp = lamp_positions[i];
+        vec2 ray = lamp.xz - eye.xz;
+        float along = dot(ray, forward);
+        float above = lamp.y - point.y;
+        if (along < travel || above <= .0 || above > 11.) continue;
+        float ratio = height / (height + above);
+        float center = along * ratio;
+        float across = dot(ray, side) * ratio;
+        float width = .09 + .027 * center;
+        // Break up the reflected streak on the actual asphalt grain.
+        float lateral = across / width + 3.6 * dot(slope, side) + 1.1 * grain;
+        float vertical = (travel - center) / (.48 + .56 * center) + 2.8 * dot(slope, forward);
+        float band = 1. / (1. + lateral * lateral + 1.65 * vertical * vertical);
+        glint += lamp.w * band * band * smoothstep(0., 1.5, along - travel);
+    }
+    return glint;
 }
 float noise(vec2 p) {
     vec2 i=floor(p), t=smoothstep(vec2(0.),vec2(1.),fract(p));
@@ -293,6 +326,10 @@ void fragment() {
             sheen*=1.44;
         }
         EMISSION+=mirrored*sheen;
+        if(lamp_count>0 && electricity>0. && tarmac>.01 && puddle>0.) {
+            float glint=wet_lamps(CAMERA_POSITION_WORLD,world,tar);
+            EMISSION+=vec3(1.,.49,.16)*glint*electricity*(.27*monsoon+puddle)*tarmac;
+        }
         if(electricity>0. && edge<.5 && puddle>0.){
             // Project the reflected view ray to the 4.6 m lamp plane on the 1 m light map.
             vec2 ray=(p-CAMERA_POSITION_WORLD.xz)*4.6/max(1.,CAMERA_POSITION_WORLD.y-world.y);

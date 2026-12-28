@@ -9,6 +9,8 @@ var fixtures := ShaderMaterial.new()
 var halos := ShaderMaterial.new()
 var blocks := {}
 var spots: Array[SpotLight3D] = []
+var reflections := PackedVector4Array()
+@onready var ground = get_parent().get_parent().ground
 var limit := 0
 var last := Vector3.INF
 var power := 0.
@@ -17,6 +19,7 @@ var power := 0.
 func _ready():
 	fixtures.shader = preload("res://fixture.gdshader")
 	halos.shader = preload("res://lamp_halo.gdshader")
+	reflections.resize(LIMITS.back())
 	for i in LIMITS.back():
 		var spot = SpotLight3D.new()
 		spot.rotation.x = -PI * .5
@@ -34,6 +37,7 @@ func electricity(amount: float):
 	fixtures.set_shader_parameter("electricity", power)
 	halos.set_shader_parameter("electricity", power)
 	last = Vector3.INF
+	ground.set_shader_parameter("lamp_count", 0)
 	set_process(power > 0. and limit > 0)
 	for spot in spots:
 		spot.hide()
@@ -45,6 +49,7 @@ func electricity(amount: float):
 func register_block(key, parent, items, detail):
 	if limit != LIMITS[detail]:
 		limit = LIMITS[detail]
+		ground.set_shader_parameter("lamp_count", 0)
 		set_process(power > 0. and limit > 0)
 		for i in range(limit, spots.size()):
 			spots[i].hide()
@@ -122,3 +127,7 @@ func _process(_delta):
 		var fade = 1. - smoothstep(edge * .54, edge, distances[i])
 		spot.light_energy = power * fade * (1.35 if shop else 7.6)
 		spot.visible = spot.light_energy > .001
+		reflections[i] = Vector4(source.x, source.y, source.z, fade * (.34 if shop else 1.))
+	if count:
+		ground.set_shader_parameter("lamp_positions", reflections)
+	ground.set_shader_parameter("lamp_count", count)

@@ -67,6 +67,7 @@ func run():
 	game.light()
 	await frame()
 	check(active(lighting).is_empty(), "Streetlights during load shedding")
+	check(game.city.ground.get_shader_parameter("lamp_count") == 0, "Lamp reflections during outage")
 	check(lighting.fixtures.get_shader_parameter("electricity") == 0., "Glass during outage")
 	for block in lighting.blocks.values():
 		if block.halo:
@@ -77,11 +78,32 @@ func run():
 	check(not active(lighting).is_empty(), "Power restoration")
 	game.visit("new_baneshwor")
 	game.switch_mode("walk")
+	game.walker.hide()
+	game.rain = 1.
+	game.light()
+	p = game.walker.position
+	game.camera.look_at_from_position(p + Vector3.UP * 1.6, p + Vector3(9., 1., 2.4))
+	# Freeze weather animation while comparing the same patch of asphalt.
+	game.set_process(false)
+	var wet = await frame()
+	var count = game.city.ground.get_shader_parameter("lamp_count")
+	check(count in range(1, 5), "Active reflections after jump")
+	game.city.ground.set_shader_parameter("lamp_count", 0)
+	var without = await frame()
+	var highlights = 0
+	for y in range(wet.get_height() / 2, wet.get_height(), 2):
+		for x in range(0, wet.get_width(), 2):
+			var delta = wet.get_pixel(x, y) - without.get_pixel(x, y)
+			if delta.r > .055 and delta.r > delta.b * 1.25:
+				highlights += 1
+	check(highlights > 100, "Missing lamp highlights in rain")
+	game.set_process(true)
 	for preset in [0, 1, 2, 3]:
 		game.graphics(preset)
 		await frame()
 		var lights = active(lighting)
 		check(lights.size() <= [0, 4, 6, 7][preset], "Preset light limit " + str(preset))
+		check(game.city.ground.get_shader_parameter("lamp_count") <= [0, 4, 6, 7][preset], "Reflection budget")
 		if preset > 0:
 			check(not lights.is_empty(), "Missing lamps after jump")
 		for spot in lights:
@@ -90,5 +112,5 @@ func run():
 	game.engines.advance(0., game.city, game.walker, true)
 	OS.delay_msec(125)
 	await process_frame
-	print("Warm pavement samples ", warm, " lighting failures = ", failures)
+	print("Warm pavement samples ", warm, " wet highlights ", highlights, " lighting failures = ", failures)
 	quit(int(failures > 0))
