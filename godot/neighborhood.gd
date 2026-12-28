@@ -110,6 +110,8 @@ func block(key, modern, detail):
 			batch.visibility_range_end = POLE_RANGE[detail]
 		if id == "RoadLamp" or id in STORES:
 			batch.material_override = lighting.fixtures
+			if id in STORES and detail > 0:
+				batch.set_instance_shader_parameter("store_kind", float(STORES.find(id) + 1))
 		if id == "Flags":
 			batch.material_override = flags
 		if id in VERGES:

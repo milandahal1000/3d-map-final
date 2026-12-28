@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://tiles.gdshaderinc"
+#include "res://shop_interior.gdshaderinc"
 uniform float electricity = 0.;
 uniform bool contemporary = false;
 uniform float monsoon = 0.;
@@ -150,6 +151,16 @@ void fragment(){
         }else{
             c*=tile_tint(UV,COLOR.a,0.,palace?.23:.44);
             c*=1.+(surface.a-.5)*fine*(palace?.34:.68);
+            if(modern && fine>0.){
+                // Weather the floor bands and exposed plaster. Use the same wall
+                // coordinates as the brickwork, independent of the bay count.
+                float streak=texture(masonry,wall_uv*vec2(2.3,.24)+vec2(layout,paint)).a;
+                float runoff=smoothstep(.50,.84,streak+.23*(surface.a-.5));
+                float wash=smoothstep(.42,.93,f)*(.17+.19*monsoon);
+                float damp=(1.-smoothstep(.06,.36,UV.y))*(.48+.39*monsoon);
+                float patina=runoff*(wash+damp)*fine*(contemporary?.62:1.);
+                c*=1.-patina*vec3(.65,.83,.98);
+            }
             if(modern){
                 c*=mix(vec3(.82,1.,1.03),vec3(1.03,.90,.80),paint);
                 if(balcony && !projecting) c*=.50+.34*(1.-f);
@@ -163,8 +174,8 @@ void fragment(){
             if(shop && p.x<.448 && f<.875){
                 exposed_brick=false;
                 c=dark;
+                float index=floor(bay*23.98);
                 if(f>.72){
-                    float index=floor(bay*23.98);
                     vec2 board=vec2(mod(index,4.),floor(index/4.));
                     vec2 st=vec2((v.x-.052)/.896,1.-(f-.72)/.155);
                     c=texture(shop_signs,(board+clamp(st,vec2(.012,.018),vec2(.988,.982)))/vec2(4.,6.)).rgb;
@@ -180,17 +191,20 @@ void fragment(){
                         if(p.x<.044 && abs(f-.159)<.025) c=vec3(.46,.41,.29);
                         if(p.x<.01 && abs(f-.159)<.013) c=dark*.48;
                     }else{
-                        // View-dependent recess behind the outer door jambs.
-                        vec2 inside=vec2(v.x+.078*dot(VIEW,vec3(NORMAL.z,0.,-NORMAL.x)),f);
-                        vec2 shelf=inside*vec2(12.,7.);
-                        float packet=hash(floor(shelf)+id);
-                        vec3 goods=mix(vec3(.65,.237,.102),vec3(.847,.639,.214),packet);
-                        if(packet<.34) goods=vec3(.134,.371,.342);
-                        float stocked=step(.145,fract(shelf.y))*step(.17,fract(shelf.x));
-                        stocked*=step(.18,abs(inside.x-.5))*step(.08,f)*step(f,.58);
-                        c=mix(dark*.46,goods,stocked);
-                        if(f>.622 && f<.642) c=vec3(.99,.89,.66);
-                        EMISSION=c*vec3(1.25,.82,.42)*(.17+electricity*1.52);
+                        // Keep the merchandise consistent with the sign above each shop.
+                        c=vec3(.185,.131,.09);
+                        if(d<47.){
+                            vec3 up=mat3(VIEW_MATRIX)[1];
+                            vec3 across=cross(up,NORMAL)*(FRONT_FACING?1.:-1.);
+                            vec2 slope=-vec2(dot(VIEW,across),dot(VIEW,up))/max(.035,abs(dot(VIEW,NORMAL)));
+                            float stock=(index==9. || index==21.)?1.:
+                                ((index>=14. && index<=19.) || index==22.?3.:2.);
+                            vec2 opening=vec2((v.x-.5)/.79,f/.689-.5);
+                            vec3 inside=shop_interior(opening,slope,stock,bay,1.-smoothstep(9.,27.,d));
+                            if(abs(f-.66)<.014 && p.x<.29) inside=vec3(1.,.92,.74);
+                            c=mix(c,inside,1.-smoothstep(27.,47.,d));
+                        }
+                        EMISSION=c*vec3(1.23,.93,.66)*(.08+electricity*1.27);
                     }
                 }
             } else if(!shop){
