@@ -1,5 +1,7 @@
 extends Node3D
 
+signal spoken(person, line: String)
+
 const LIMIT := 22
 const RANGE := 100.
 const PERSON = preload("res://pedestrian.gd")
@@ -210,6 +212,7 @@ func say(person: Walker, en: String, ne: String, duration := 2.):
 	speaker = person
 	remaining = duration
 	speech = [en, ne]
+	spoken.emit(person, en)
 
 
 func neighbour(at: Vector3):

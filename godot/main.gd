@@ -42,6 +42,7 @@ var lalitpur_walks := []
 var district_landing := Vector2.INF
 var walker = preload("res://walker.gd").new()
 var animals = preload("res://animals.gd").new()
+var people_audio = preload("res://people_audio.gd").new()
 var engines = preload("res://engines.gd").new()
 var free_cursor := false
 var hud = Hud.new()
@@ -181,6 +182,8 @@ func _ready():
 	add_child(walker)
 	city.add_child(animals)
 	add_child(engines)
+	add_child(people_audio)
+	people_audio.setup(city.crowd, walker.avatar)
 	# Smooth the scene before drawing text, map markers and controls.
 	smoothing.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	smoothing.material = ShaderMaterial.new()
@@ -310,6 +313,7 @@ func _process(delta):
 	var paused = photo.active or hud.page == "split"
 	if options.scale == FrameBudget.AUTO:
 		budget.update(get_viewport(), paused or not city.visible)
+	people_audio.advance(not engines.muted and not paused and get_window().has_focus() and city.visible)
 	if street_time > 0.:
 		city.traffic.present(map_position())
 		city.crowd.present(map_position(), street_time)

@@ -1,5 +1,7 @@
 extends Node3D
 
+signal footstep(speed: float)
+
 const APPEARANCE_SEED := 2
 const BLEND_TIME := .14
 const TAKEOFF_TIME := .10
@@ -132,7 +134,12 @@ func animate(delta: float, speed: float, grounded: bool, vertical_speed: float):
 	# Shorten slow steps and account for each actor's actual leg scale.
 	# A planted foot must move back one world metre per metre walked.
 	var stride = lerpf(70. * stride_scale, 72., run) * lerpf(.53, 1., smoothstep(.6, 1.55, speed))
-	phase = fposmod(phase + delta * speed * 100. * duty / (stride * scale.z), 1.)
+	var old_contact = phase + duty * .5
+	var advance = delta * speed * 100. * duty / (stride * scale.z)
+	phase = fposmod(phase + advance, 1.)
+	# Either heel has just entered stance. Limit catch-up to one audible step.
+	if grounded and speed > .2 and floori(2. * old_contact) != floori(2. * (old_contact + advance)):
+		footstep.emit(speed)
 	var cycle = TAU * phase
 	var airborne = smoothstep(0., 1., air)
 	var step = motion * (1. - airborne)
