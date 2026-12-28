@@ -56,11 +56,19 @@ func deck_height(p: Vector2, lower := false) -> float:
 	return height
 
 
-func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: Color):
+func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: Color, strip := -1):
 	surface.set_color(color)
 	surface.set_normal((c - a).cross(b - a).normalized())
-	for point in [a, b, c, a, c, d]:
-		surface.add_vertex(point)
+	if strip < 0:
+		surface.set_uv(Vector2.ZERO)
+		for point in [a, b, c, a, c, d]:
+			surface.add_vertex(point)
+		return
+	# Four rows of the same trim sheet serve every generated flight.
+	var points = [a, b, c, d]
+	for i in [0, 1, 2, 0, 2, 3]:
+		surface.set_uv(Vector2(.997 if i >= 2 else .003, (strip + (.98 if i in [1, 2] else .02)) * .25))
+		surface.add_vertex(points[i])
 
 
 func beam(a: Vector3, b: Vector3, side: Vector3, up: Vector3, color: Color):
@@ -169,8 +177,8 @@ func flight(city, start: Vector2, end: Vector2, side: Vector3):
 				var v = corners[j]
 				collision.append_array([foot + u, foot + v, cap + v, foot + u, cap + v, cap + u])
 		if not landing:
-			quad(prev + side, nose + side, nose - side, prev - side, STONE.darkened(.29))
-		quad(nose + side, next + side, next - side, nose - side, COPING)
+			quad(prev + side, nose + side, nose - side, prev - side, STONE, 1)
+		quad(nose + side, next + side, next - side, nose - side, COPING, 2 if landing else 0)
 		index_triangle(prev + side, next + side, next - side, true)
 		index_triangle(prev + side, next - side, prev - side, true)
 		quad(prev + side + drop, prev - side + drop, next - side + drop, next + side + drop, STONE)
@@ -209,13 +217,13 @@ func skybridge(city, path: Curve2D, deck, raised: Array):
 			var b = center + side
 			var c = center - side
 			var e = prev - old_side
-			quad(a, b, c, e, COPING)
+			quad(a, b, c, e, COPING, 2)
 			index_triangle(a, b, c, true)
 			index_triangle(a, c, e, true)
 			var down = Vector3.DOWN * .46
 			quad(a + down, e + down, c + down, b + down, STONE)
-			quad(a, b, b + down, a + down, STONE)
-			quad(c, e, e + down, c + down, STONE)
+			quad(a + down, a, b, b + down, STONE, 3)
+			quad(c + down, c, e, e + down, STONE, 3)
 			# Leave enough room to turn into branches at shared landings.
 			if (not raised[0] or d > radius + 1.) and (not raised[1] or length - d > radius):
 				rail(a, b, i % 2 == 1)
@@ -306,6 +314,7 @@ func build_span(city, path: Curve2D, deck):
 
 func build(_city):
 	material.shader = preload("res://bridge.gdshader")
+	material.set_shader_parameter("trim", preload("res://map/bridge_trim.png"))
 	for deck in JSON.parse_string(FileAccess.get_file_as_string("res://map/bridges.json")):
 		var path = span_path(deck)
 		var area = Rect2(path.get_point_position(0), Vector2.ZERO)
@@ -324,6 +333,13 @@ func crosses_skybridge(a: Vector2, b: Vector2) -> bool:
 			if pair[0].distance_squared_to(pair[1]) < width * width:
 				return true
 	return false
+
+
+func finish_mesh() -> ArrayMesh:
+	# Each span gets its own 16-bit position bounds. Keep navigation and
+	# collision coordinates at full precision, independent of the render mesh.
+	surface.index()
+	return surface.commit(null, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
 
 
 func stream(here: Vector2):
@@ -355,7 +371,7 @@ func stream(here: Vector2):
 			sky_paths[id] = path
 		build_span(city, path, deck)
 		var node = MeshInstance3D.new()
-		node.mesh = surface.commit()
+		node.mesh = finish_mesh()
 		node.material_override = material
 		node.visibility_range_end = 1200.
 		node.set_meta("way", deck.id)

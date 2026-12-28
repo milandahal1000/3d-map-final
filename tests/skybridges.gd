@@ -65,7 +65,9 @@ func run():
 		spans.surface = SurfaceTool.new()
 		spans.surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 		spans.build_span(city, path, deck)
-		var mesh = spans.surface.commit()
+		var mesh = spans.finish_mesh()
+		check(mesh.get_surface_count() == 1, "One draw surface per span")
+		check(mesh.surface_get_format(0) & Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES, "Quantized bridge")
 		if deck.under:
 			inspect(deck, path, mesh)
 		if not deck.foot:
