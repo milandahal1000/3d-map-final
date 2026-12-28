@@ -4,6 +4,7 @@ const CELL = 128
 const Kit = preload("res://valley_kit.gd")
 const Bridge = preload("res://overpass.gd")
 var doc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/city.json"))
+var details = JSON.parse_string(FileAccess.get_file_as_string("res://map/features.json"))
 var height = FileAccess.get_file_as_bytes("res://map/height.bin").to_float32_array()
 var pages := {}
 var jobs := {}
@@ -27,6 +28,7 @@ var quality := 1
 func _ready():
 	material.shader = preload("res://district.gdshader")
 	material.set_shader_parameter("asphalt",preload("res://map/asphalt.png"))
+	material.set_shader_parameter("shade",preload("res://map/shade.png"))
 	material.set_shader_parameter("brick",preload("res://map/masonry.png"))
 	material.set_shader_parameter("boards",preload("res://map/shop_signs.png"))
 	for p in doc.boundary:
@@ -73,7 +75,13 @@ static func read_page(record, result):
 		pos += 8*n
 	var walls = bytes.slice(pos,pos+12*m).to_vector3_array()
 	pos += 12*m
-	result.append([arrays,walls,JSON.parse_string(bytes.slice(pos).get_string_from_utf8())])
+	var info = JSON.parse_string(bytes.slice(pos).get_string_from_utf8())
+	if record.size()>4:
+		var extras = FileAccess.open("res://map/features.bin",FileAccess.READ)
+		extras.seek(int(record[4]))
+		var text = extras.get_buffer(int(record[5])).get_string_from_utf8()
+		info.merge(JSON.parse_string(text))
+	result.append([arrays,walls,info])
 
 
 func load_near(p: Vector2,velocity := Vector2.ZERO,instant := false):
@@ -91,7 +99,7 @@ func load_near(p: Vector2,velocity := Vector2.ZERO,instant := false):
 			var key = "%d,%d"%[tile.x,tile.y]
 			if not doc.cells.has(key):
 				continue
-			wanted[tile] = doc.cells[key]
+			wanted[tile] = doc.cells[key]+details.get(key,[])
 			if not pages.has(tile) and not jobs.has(tile):
 				pending.append(tile)
 	for tile in pages.keys():
@@ -206,7 +214,7 @@ func install(tile: Vector2i, contents):
 		holder.add_child(deck)
 		deck.create(self,row)
 		bridge_list.append(deck)
-	fixtures(holder,records.get("lamps",[]))
+	fixtures(holder,records)
 	revisions += 1
 
 
@@ -226,7 +234,8 @@ func batch(holder,source,poses,mat=null):
 	holder.add_child(node)
 
 
-func fixtures(holder,rows):
+func fixtures(holder,records):
+	var rows = records.get("lamps",[])
 	var poles = []
 	var lights = []
 	var cables = []
@@ -238,14 +247,22 @@ func fixtures(holder,rows):
 		var hash_id = absi(int(at.x*17.+at.z*3.))
 		if hash_id%3==0:
 			poles.append(pose)
-			for dx in [-.25,.14]:
-				var height_y = 6.1+dx
-				var cable = Transform3D(basis.scaled_local(Vector3(.029,.029,21.)),pose*Vector3(dx,height_y,0.))
-				cables.append(cable)
 		else:
 			lights.append(pose.rotated_local(Vector3.UP,PI if row[3]<0. else 0.))
 		if hash_id%3==1:
 			trees.append(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*(.78+hash_id%6*.08)),pose*Vector3(0,0,4.)))
+	for line in records.get("wire",[]):
+		var a = point(Vector2(line[0],line[1]))+Vector3.UP*6.06
+		var b = point(Vector2(line[2],line[3]))+Vector3.UP*6.06
+		var center = a.lerp(b,.5)-Vector3.UP*minf(1.02,a.distance_to(b)*.021)
+		for end in [a,b]:
+			var basis = Basis(Quaternion(Vector3.BACK,(end-center).normalized()))
+			for y in [0.,-.23]:
+				var shape = basis.scaled_local(Vector3(.029,.029,end.distance_to(center)))
+				cables.append(Transform3D(shape,end.lerp(center,.5)+Vector3.UP*y))
+	for row in records.get("trees",[]):
+		var at = point(Vector2(row[0],row[1]))
+		trees.append(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*row[2]),at))
 	if not assets:
 		var metal = StandardMaterial3D.new()
 		metal.albedo_color = Color("292734")
@@ -263,3 +280,20 @@ func fixtures(holder,rows):
 	batch(holder,Kit.mesh("RoadLamp"),lights)
 	batch(holder,assets.wire,cables)
 	batch(holder,assets.tree,trees)
+
+	if quality>0 or not records.get("shops",[]).is_empty():
+		var styles = ["Chiya","Kirana","Dhaka","Indigo","Masala","Jade"]
+		var groups = [[],[],[],[],[],[]]
+		for row in records.get("shops",[]):
+			var at = point(Vector2(row[0],row[1]))
+			var pose = Transform3D(Basis(Vector3.UP,row[2]),at)
+			var k = int(row[3])
+			if quality>0:
+				groups[k].append(pose.scaled_local(Vector3(.99,.91,.77)))
+			groups[k+3].append(pose.scaled_local(Vector3(1.21,.95,.67)))
+		for i in groups.size():
+			if not groups[i].is_empty():
+				batch(holder,Kit.mesh(styles[i]),groups[i])
+				var item = holder.get_child(-1)
+				item.visibility_range_end = [32.,54.,83.][quality]
+				item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

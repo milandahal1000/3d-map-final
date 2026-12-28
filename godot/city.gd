@@ -10,6 +10,7 @@ var traffic = preload("res://traffic.gd").new()
 var crowd = preload("res://people.gd").new()
 var speech = preload("res://people_audio.gd").new()
 var sound = preload("res://engines.gd").new()
+var contacts = preload("res://contacts.gd").new()
 var sky = preload("res://sky.gd").new()
 var hud = preload("res://interface.gd").new()
 var player = Avatar.new()
@@ -48,7 +49,7 @@ func _ready():
 	sky.game = self
 	player.appearance = 2
 	player.outfit = crowd.OUTFITS.get_item_mesh(2)
-	for node in [tiles,player,fleet,traffic,camera,crowd,speech,sound,sky,horn,chain]:
+	for node in [tiles,player,fleet,traffic,camera,crowd,speech,sound,sky,horn,chain,contacts]:
 		add_child(node)
 	fleet.build(tiles)
 	speech.setup(crowd,player)
@@ -62,6 +63,8 @@ func _ready():
 	wall_query.shape = BoxShape3D.new()
 	hud.game = self
 	add_child(hud)
+	if not automated and "Intel" in RenderingServer.get_video_adapter_name():
+		sky.quality = 0
 	if tiles.doc.citywide and not automated:
 		intro = 7.
 		sky.period = 1
@@ -80,9 +83,9 @@ func _ready():
 func opening(dt):
 	intro = maxf(0.,intro-dt)
 	var focus = tiles.point(here)
-	var offset = Vector3(-62.,35.,65.).rotated(Vector3.UP,1.14-intro*.07)
+	var offset = Vector3(-38.,25.,39.).rotated(Vector3.UP,.99-intro*.085)
 	camera.position = focus+offset
-	camera.look_at(focus+Vector3.UP*17.)
+	camera.look_at(focus+Vector3.UP*16.)
 	if intro<=0.:
 		start()
 
@@ -114,6 +117,14 @@ func relocate(p: Vector2):
 func message(text):
 	note = text
 	note_time = 3.3
+
+
+func _notification(what):
+	if what!=NOTIFICATION_WM_CLOSE_REQUEST:
+		return
+	# Allow the audio thread to finish releasing its short positional clips.
+	sound.advance(.01,self,true)
+	speech.advance(false)
 
 
 func _unhandled_input(event):
@@ -213,6 +224,9 @@ func fits(p: Vector2,yaw: float,k: int):
 
 func interact():
 	if fall or air>.08:
+		return
+	if not fleet.active and crowd.offended and crowd.apology>0. and crowd.offended.at.distance_to(here)<25.:
+		crowd.talk(here)
 		return
 	var car = fleet.active
 	if car:
@@ -405,6 +419,7 @@ func simulate(dt):
 	speech.advance(not sound.muted)
 	sound.advance(dt,self,false)
 	sky.track(dt)
+	contacts.sync(self)
 	RenderingServer.global_shader_parameter_set("nature_time",clock)
 	look(dt)
 	chain_time -= dt

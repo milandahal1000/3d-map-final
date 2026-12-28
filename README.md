@@ -14,7 +14,11 @@ The map covers 49.55 km² inside Kathmandu Metropolitan City, following the muni
 | Elevated pedestrian crossings | 45 |
 | Searchable destinations | 196 |
 
-The game opens over Swayambhunath. Press Enter to skip to the starting vehicles. Select **Esc → Graphics → Low** on integrated graphics for shorter viewing distances and reduced rendering cost.
+The game opens over Swayambhunath. Intel graphics default to the Low preset with a baked ground shadow map. Press Enter to skip to the starting vehicles. Open **Esc → Graphics** to try longer viewing distances, detailed shops and real-time shadows on Auto or High.
+
+### Play a desktop build
+
+Extract the ZIP, keep the executable alongside its PCK file, and open `KathmanduCity.x86_64` on Linux or `KathmanduCity.exe` on Windows. The builds are unsigned. On Linux, use `chmod +x KathmanduCity.x86_64` if the archive tool dropped the executable bit.
 
 ### Play from source
 
@@ -53,6 +57,7 @@ python -m pip install -r scripts/requirements.txt
 python scripts/extract.py
 python scripts/bake.py --output build/pilot
 python scripts/bake.py --city
+python scripts/details.py
 python tests/check_map.py
 godot --headless --path godot --import
 godot --headless --fixed-fps 60 --path godot -s ../tests/play.gd -- --test

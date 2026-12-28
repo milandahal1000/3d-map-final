@@ -51,5 +51,9 @@ func run():
 		game.sky.period = 1
 		game.sky.apply()
 		game.opening(0.)
+		for i in 20:
+			await process_frame
 		await capture("opening")
+	game.menu(1)
+	OS.delay_msec(210)
 	quit(failures)

@@ -170,6 +170,8 @@ func draw_map():
 	draw_polyline(line,Color("95c6ba"),1.5,true)
 	for station in game.tiles.homes:
 		var point = project(Vector2(station.x,station.y))
+		if point.x<312. or point.y<0. or point.x>size.x or point.y>size.y:
+			continue
 		draw_circle(point,5.,MINT)
 		if zoom>.18:
 			draw_circle(point,10.,INK)
@@ -271,6 +273,8 @@ func _draw():
 	var prompt = ""
 	if nearby:
 		prompt = "E    "+("Recover " if nearby.fallen else "Use ")+game.fleet.LABELS[nearby.kind]
+	elif not car and game.crowd.apology>0. and game.crowd.offended:
+		prompt = "E    Apologise"
 	elif not car:
 		for person in game.crowd.walkers:
 			if person.active and person.at.distance_to(game.here)<5.:

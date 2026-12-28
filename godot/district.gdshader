@@ -1,5 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
+uniform sampler2D shade : filter_linear, repeat_disable;
+uniform float baked = 1.;
 uniform sampler2D asphalt : filter_linear_mipmap, repeat_enable;
 uniform sampler2D brick : filter_linear_mipmap, repeat_enable;
 uniform sampler2D boards : source_color, filter_linear_mipmap;
@@ -106,6 +108,10 @@ void fragment(){
 		float grass=texture(asphalt,p*.044).r;
 		c = mix(vec3(.31,.37,.2),vec3(.57,.517,.38),grass);
 		if(kind==6.) c=vec3(.29,.43,.20)*(.78+grass*.43);
+	}
+	if(kind!=4. && kind!=5.){
+		float shadow = texture(shade,(p+vec2(3200.,5200.))/10240.).r;
+		c *= 1.-shadow*baked*.78;
 	}
 	ALBEDO = c;
 	EMISSION = c*glow;

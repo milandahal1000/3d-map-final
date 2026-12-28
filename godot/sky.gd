@@ -63,8 +63,8 @@ func apply():
 	var rain = game.rain
 	var day = [1.,.52,.074][period]
 	var n = [0.,.41,1.][period]
-	var sky = [Color("538bc2"),Color("4a457e"),Color("0d1731")][period]
-	var haze = [Color("cee0e9"),Color("f3ae93"),Color("484968")][period]
+	var sky = [Color("538bc2"),Color("343467"),Color("0d1731")][period]
+	var haze = [Color("cee0e9"),Color("a7a2cf"),Color("484968")][period]
 	fog_color = haze.lerp(Color("97a7b2"),rain*.55)
 	clouds.set_shader_parameter("zenith",sky)
 	clouds.set_shader_parameter("horizon",fog_color)
@@ -76,19 +76,20 @@ func apply():
 	sun.rotation = Vector3(-[.93,.23,.66][period],-.92,0.)
 	clouds.set_shader_parameter("sun_direction",sun.basis.z)
 	sun.light_energy = [1.08,.98,.18][period]*(1.-.7*rain)
-	sun.light_color = [Color("fff2d9"),Color("ffaf79"),Color("b6ceff")][period]
+	sun.light_color = [Color("fff2d9"),Color("ffb077"),Color("b6ceff")][period]
 	sun.shadow_enabled = quality>0
-	environment.fog_light_color = fog_color
+	environment.fog_light_color = fog_color.lerp(Color("7065a3"),.38 if period==1 else 0.)
 	environment.fog_light_energy = .38+.6*day
 	environment.fog_density = [.007,.004,.0028][quality]+rain*.004
 	environment.ambient_light_energy = [.69,.61,.33][period]
-	environment.ambient_light_color = [Color("dae4ff"),Color("b5badc"),Color("99acde")][period]
+	environment.ambient_light_color = [Color("dae4ff"),Color("8f93c0"),Color("99acde")][period]
 	game.tiles.material.set_shader_parameter("night",n)
 	game.traffic.surface.set_shader_parameter("night",n)
 	game.fleet.car_paint.set_shader_parameter("night",n)
 	game.fleet.night = period>0 or rain>0.
 	RenderingServer.global_shader_parameter_set("rainfall_strength",rain)
 	drops.emitting = rain>0.
+	game.tiles.material.set_shader_parameter("baked",.92 if quality==0 else .22)
 	game.tiles.quality = quality
 	game.tiles.radius = [2,2,3][quality]
 	game.tiles.centers = Vector2i.MAX
