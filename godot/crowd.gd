@@ -408,8 +408,10 @@ func present(focus: Vector3, delta: float):
 		if not person.active or person.fall or person.returning:
 			continue
 		var actor = person.actor
-		actor.visible = (not camera or focus.distance_squared_to(actor.position) < 144.
+		var offset = focus - actor.position
+		actor.visible = (not camera or offset.length_squared() < 144.
 				or camera.is_position_in_frustum(actor.position - camera.basis.z * 2.))
 		if actor.visible:
+			actor.glance(offset, delta)
 			actor.animate(delta, person.stride_speed, true, 0.)
-			get_parent().contacts.pedestrian(actor.position, focus.distance_squared_to(actor.position))
+			get_parent().contacts.pedestrian(actor.position, offset.length_squared())

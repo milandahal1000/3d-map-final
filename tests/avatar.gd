@@ -81,6 +81,7 @@ func run():
 	check(rig.get_bone_pose_scale(rig.eyes).y < .1, "Eyelids close")
 	avatar.update_blink(.12)
 	check(rig.get_bone_pose_scale(rig.eyes) == Vector3.ONE and avatar.blink_in > 2., "Eyes reopen")
+	check_stride()
 	check_motion(avatar)
 	check_rider(avatar)
 	print("Avatar test failures: ", failures)
@@ -117,6 +118,44 @@ func check_baked(rig, mesh, id):
 		check(data[Mesh.ARRAY_INDEX].size() == indices, "Full-detail triangle count %d" % id)
 		if surface == 1:
 			check(data[Mesh.ARRAY_TEX_UV] and data[Mesh.ARRAY_TEX_UV2], "Cloth coordinates %d" % id)
+
+
+func check_stride():
+	var library = preload("res://models/crowd.res")
+	var cycles := []
+	for id in [0, 7, 17, 29]:
+		var actor = preload("res://pedestrian.gd").new()
+		actor.appearance = id
+		actor.outfit = library.get_item_mesh(id)
+		actor.scale = Vector3.ONE * (.9 + id * .005)
+		root.add_child(actor)
+		var rig = actor.rig
+		actor.glance(Vector3(-1., 0., -1.), .4)
+		check(actor.gaze > .4 and actor.gaze < .75, "Head turns towards a passer-by")
+		actor.glance(Vector3.BACK, 1.)
+		check(absf(actor.gaze) < .01, "Head returns forward after passing")
+		actor.motion = 1.
+		var dt = 1. / 60.
+		var speed = 1.32
+		var last_z = 0.
+		var slide = 0.
+		var height_error = 0.
+		for frame in 180:
+			actor.animate(dt, speed, true, 0.)
+			var foot = rig.get_bone_global_pose(rig.legs[0][2])
+			var t = fposmod(actor.phase + .26, 1.)
+			if t < .52:
+				var heel = foot * Vector3(0., -9., 7.)
+				var toe = foot * Vector3(0., -9., -19.)
+				height_error = maxf(height_error, absf(minf(heel.y, toe.y)))
+				if frame and t > .12 and t < .39:
+					slide = maxf(slide, absf((foot.origin.z - last_z) * actor.scale.z - speed * dt * 100.))
+			last_z = foot.origin.z
+		print("Gait ", id, "  stance error ", height_error, " cm  slide ", slide, " cm/frame")
+		check(height_error < .05 and slide < .01, "Stance follows the pavement for %d" % id)
+		cycles.append(actor.phase)
+		actor.free()
+	check(absf(cycles[0] - cycles[1]) > .03, "Different walkers have individual cadence")
 
 
 func check_motion(avatar):

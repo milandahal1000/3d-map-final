@@ -24,6 +24,10 @@ var rise := 0.
 var tuck := 0.
 var lead := 1.
 var greeting := 0.
+var stride_scale := 1.
+var arm_scale := 1.
+var posture := 0.
+var gaze := 0.
 
 
 func _ready():
@@ -35,6 +39,9 @@ func _ready():
 				appearance = int(arg.trim_prefix("--outfit="))
 	if outfit:
 		rig.wear_baked(outfit)
+		stride_scale = .85 + posmod(appearance * 5, 9) * .02
+		arm_scale = .72 + posmod(appearance * 3, 11) * .053
+		posture = (posmod(appearance * 7, 12) - 5) * .011
 	else:
 		rig.set_appearance(appearance)
 	blink_period = 3. + posmod(appearance * 7, 13) * .19
@@ -57,8 +64,22 @@ func rotate_joint(index: int, angles: Vector3):
 	rig.set_bone_pose_rotation(index, Quaternion.from_euler(angles))
 
 
+func glance(offset: Vector3, delta: float):
+	# Follow a nearby passer-by only within the forward field of view.
+	# Use yaw alone so different body scales cannot distort the angle.
+	var target = 0.
+	var distance_sq = offset.length_squared()
+	if distance_sq < 25. and distance_sq > .05 and greeting <= 0.:
+		var local = offset.rotated(Vector3.UP, -rotation.y)
+		var yaw = atan2(-local.x, -local.z)
+		var interest = (1. - smoothstep(6., 25., distance_sq)) * (1. - smoothstep(1.1, 1.75, absf(yaw)))
+		target = clampf(yaw, -.73, .73) * interest
+	gaze = lerpf(gaze, target, 1. - exp(-6. * delta))
+
+
 func reset():
 	greeting = 0.
+	gaze = 0.
 	rig.set_bone_pose_rotation(rig.hips, Quaternion.IDENTITY)
 	state = State.IDLE
 	state_time = 0.
@@ -99,7 +120,7 @@ func animate(delta: float, speed: float, grounded: bool, vertical_speed: float):
 	breath += delta * 2.1
 	update_blink(delta)
 	var blend = delta / BLEND_TIME
-	motion = move_toward(motion, smoothstep(.1, 1.5, speed), blend)
+	motion = move_toward(motion, smoothstep(.1, .75, speed), blend)
 	run = move_toward(run, smoothstep(2., 5., speed), blend)
 	air = move_toward(air, 0. if grounded else 1., blend)
 	rise = move_toward(rise, 1. if state in [State.JUMP_START, State.AIRBORNE] else 0., blend)
@@ -108,20 +129,25 @@ func animate(delta: float, speed: float, grounded: bool, vertical_speed: float):
 
 	# Advance the stance foot by the distance travelled, then swing it forward.
 	var duty = lerpf(.52, .27, run)
-	var stride = lerpf(70., 72., run)
-	phase = fposmod(phase + delta * speed * 100. * duty / stride, 1.)
+	# Shorten slow steps and account for each actor's actual leg scale.
+	# A planted foot must move back one world metre per metre walked.
+	var stride = lerpf(70. * stride_scale, 72., run) * lerpf(.53, 1., smoothstep(.6, 1.55, speed))
+	phase = fposmod(phase + delta * speed * 100. * duty / (stride * scale.z), 1.)
 	var cycle = TAU * phase
 	var airborne = smoothstep(0., 1., air)
 	var step = motion * (1. - airborne)
 	var lean = sin(cycle) * step
 	var bob = (3. - 5.7 * run) * cos(2. * cycle)
 	var height = 92.3 + step * (bob - 4.6 - 4.1 * run) - landing * (12. - 6. * run)
-	var sway = -1.8 * cos(cycle) * step + .65 * sin(breath) * (1. - motion)
+	var shift = sin(breath * .42 + appearance) * (1. - motion) * (1. - airborne)
+	var sway = -1.8 * cos(cycle) * step + 1.16 * shift
 	rig.set_bone_pose_position(rig.hips, Vector3(sway, height, landing * 2.))
 	var chest = Vector3(-.035 - .06 * motion - .12 * run - .26 * landing + .012 * sin(breath),
 		-.14 * lean + .16 * lead * rise, .029 * lean)
+	chest += Vector3(posture, .065 * shift + .16 * gaze, .038 * shift) * (1. - airborne)
 	rotate_joint(rig.chest, chest)
-	rotate_joint(rig.head, -chest * .76 + Vector3(.018 * sin(breath), .05 * sin(breath * .6), 0))
+	var look = Vector3(.018 * sin(breath), .05 * sin(breath * .6) + .94 * gaze, -.06 * gaze)
+	rotate_joint(rig.head, -chest * .76 + look)
 	for i in 2:
 		var s = i * 2 - 1
 		var t = fposmod(phase + i * .5 + duty * .5, 1.)
@@ -132,9 +158,19 @@ func animate(delta: float, speed: float, grounded: bool, vertical_speed: float):
 		var z = lerpf(s * 6., stride_z, motion)
 		z = lerpf(z, s * 6. + s * lead * (12. * rise + 6. * tuck), airborne) - landing * 2.
 		var y = 9. + lift * step * (10. + run * 20.) + air * (rise * 7. + tuck * (17. + s * lead * 6.))
-		var pitch = -(.38 + .47 * run) * lift * step - (.29 + s * lead * .14) * air * tuck
+		# Roll from heel strike to toe-off, then bring the toe back up
+		# before landing. Keep the contact point fixed as the ankle pivots.
+		var roll = .19 * (1. - smoothstep(0., .18, t / duty))
+		roll -= .32 * smoothstep(.76, 1., t / duty)
+		roll += .51 * smoothstep(.42, 1., swing)
+		roll *= step * (1. - run)
+		var pivot = 7. if roll > 0. else -19.
+		y += pivot * sin(roll) + 9. * (cos(roll) - 1.)
+		z += 9. * sin(roll) + pivot * (1. - cos(roll))
+		var pitch = roll - (.13 + .72 * run) * lift * step - (.29 + s * lead * .14) * air * tuck
 		plant(i, height - y, z, pitch)
-		var swing_arm = -.09 + .025 * run - (.34 + .37 * run) * s * lean + .018 * sin(breath)
+		var swing_arm = -.09 + .025 * run - (.34 + .37 * run) * s * lean * arm_scale
+		swing_arm += .018 * sin(breath) + .064 * s * shift
 		var reach = lerpf(swing_arm, -.10 + s * lead * .88 * rise, air)
 		var spread = .095 + .60 * air - .40 * rise + .17 * landing
 		rotate_joint(rig.arms[i][0], Vector3(reach - .28 * landing, 0., s * spread))
