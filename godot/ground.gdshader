@@ -67,11 +67,13 @@ float noise(vec2 p) {
 }
 // Saw cuts follow two local street grids. Anchor them in world metres so
 // a change of terrain tile or detail level never moves a repair.
-vec2 resurfacing(vec2 p, vec4 tar, float grain, float weight) {
+// Return the fill, seam, cover mask and cast iron brightness. The same
+// coordinates drive the dry surface, normal attenuation and ponding.
+vec4 resurfacing(vec2 p, vec4 tar, float grain, float weight, float footprint) {
     vec2 metres = mat2(vec2(.9487,.3162),vec2(-.3162,.9487)) * p;
     vec2 cell = floor(metres / 7.);
     float seed = hash(cell);
-    if(seed > .56) return vec2(0.);
+    if(seed > .56) return vec4(0.);
     vec2 offset = vec2(fract(19.*seed), fract(43.*seed)) - .5;
     vec2 q = metres - (cell+.5)*7. - offset*2.1;
     if (seed < .28) q = q.yx;
@@ -80,7 +82,28 @@ vec2 resurfacing(vec2 p, vec4 tar, float grain, float weight) {
     float edge = max(cut.x,cut.y) + .13*(tar.b-.5) + .077*grain;
     float seal = 1.-smoothstep(.012,.057,abs(edge));
     float fill = 1.-smoothstep(-.025,.015,edge);
-    return vec2(fill,seal)*weight;
+    float metal = 0.;
+    float iron = 0.;
+    // Service covers only fit the broader trenches. Work in metres and
+    // soften the rings and knurling at grazing angles.
+    if (seed>.445 && size.x>.44 && max(abs(q.x),abs(q.y))<.48 && footprint<.14) {
+        float r = length(q);
+        float aa = clamp(.6*footprint,.002,.046);
+        float rim = 1.-smoothstep(.363-aa,.363+aa,r);
+        metal = rim*(1.-smoothstep(.065,.14,footprint));
+        float small = 1.-smoothstep(.007,.031,footprint);
+        float joint = 1.-smoothstep(.006,.01+aa,abs(r-.309));
+        float bevel = 1.-smoothstep(.002,.012+aa,abs(r-.336));
+        vec2 diamonds = abs(fract(vec2(q.x+q.y,q.x-q.y)*17.)-.5);
+        float tread = smoothstep(.27,.42,max(diamonds.x,diamonds.y))*step(r,.269);
+        float hole = length(vec2(abs(q.x)-.206,q.y));
+        float eye = 1.-smoothstep(.016-aa,.016+aa,hole);
+        float rust = .11*(tar.b-.5)+.09*grain;
+        iron = .198 + rust + .085*bevel - .146*joint;
+        iron += small*(.105*tread-.145*eye+.069*step(.277,r)*step(r,.288));
+        seal = max(seal,(1.-smoothstep(.008,.025+aa,abs(r-.371)))*small);
+    }
+    return vec4(vec3(fill,seal,metal)*weight,iron);
 }
 // Keep each expanding ripple within its cell. Move the impact on each cycle.
 float ripple(vec2 p) {
@@ -222,18 +245,22 @@ void fragment() {
     vec4 tar=texture(asphalt,p*.125);
     float repair=texture(asphalt,p.yx*vec2(-.041,.041)).a-.5;
     base+=tarmac*(.32*(tar.b-.51)-.16*repair-.037-.10*grit);
-    vec2 patching=vec2(0.);
+    vec4 patching=vec4(0.);
     if(tarmac>.01 && wave_scale==0. && roads.b<.1 && river==0.) {
-        patching=resurfacing(p,tar,grit,tarmac);
+        patching=resurfacing(p,tar,grit,tarmac,max(length(dp.xy),length(dp.zw)));
         vec3 fresh=vec3(.245,.241,.237)+.26*(tar.b-.5)+.48*stain-.12*repair;
         base=mix(base,fresh,.77*patching.x)*(1.-.37*patching.y);
+        // Only use the iron on fully paved ground. Leave green edges,
+        // footpaths, wet channels and the historic square untouched.
+        patching.z*=smoothstep(.84,.98,roads.r)*(1.-smoothstep(.0,.06,roads.g));
+        base=mix(base,vec3(1.04,.99,.935)*patching.w,patching.z);
         // Silt gathers in the worn shoulder, just inside the paved edge.
         float shoulder=(1.-smoothstep(.66,1.,roads.r))*tarmac;
         base+=vec3(.155,.114,.075)*shoulder*(1.+grit);
     }
     base=mix(base,grass,roads.g);
     vec2 bump=paving_axis*(surface.rg-.5)*fade*paving*(1.-road)*(1.-roads.g);
-    bump+=(tar.rg-.5)*tarmac*(.76-.28*patching.x);
+    bump+=(tar.rg-.5)*tarmac*(.76-.28*patching.x)*(1.-.89*patching.z);
     NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*vec3(bump.x,0.,bump.y));
     if(wave_scale>0.){
         roads=vec3(0.,0.,1.);
@@ -261,7 +288,9 @@ void fragment() {
     }
     ALBEDO=base*(1.-monsoon*.12);
     ROUGHNESS=mix(.98-tarmac*(.12+.31*tar.a),.29,roads.b)-monsoon*.13-.11*patching.x-.087*patching.y;
-    SPECULAR=.12+roads.b*.29;
+    ROUGHNESS=mix(ROUGHNESS,.47-.25*monsoon,patching.z);
+    SPECULAR=.12+roads.b*.29+.33*patching.z;
+    METALLIC=.66*patching.z;
     if(roads.b>.01){
         vec2 slope=waves(p).yz*(wave_scale>0. ? wave_scale : 1.);
         float current=.5;
@@ -311,7 +340,7 @@ void fragment() {
     if(monsoon>0. && fade>0.){
         float wettable=max(square,smoothstep(.06,.17,roads.r))*(1.-roads.g)*(1.-roads.b)*(1.-river);
         float rough=tar.b-.5;
-        float low=tar.a+repair*.62-1.65*stain+.16*rough+monsoon*.14+.17*patching.y-.071*patching.x;
+        float low=tar.a+repair*.62-1.65*stain+.16*rough+monsoon*.14+.17*patching.y-.071*patching.x-.21*patching.z;
         float puddle=wettable*monsoon*fade*(.12+.88*smoothstep(.64,.78,low));
         float grazing=1.-max(dot(NORMAL,VIEW),0.);
         float sheen=puddle*(.09+.35*grazing*grazing+rough*.09);
