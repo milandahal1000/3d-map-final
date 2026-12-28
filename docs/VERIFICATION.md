@@ -2,6 +2,42 @@
 
 ## Motorbike frame times
 
+### Phase 22 skybridges and crash recovery
+
+Godot 4.8 ran the [game code](https://github.com/milandahal1000/3d-map-final/commit/2f0678cce9af938358f1a62919f3164ff90ffba8) on Intel Iris Xe. The [test summaries](phase22-results.txt) include the failed ride benchmark. Three Colab T4 allocation attempts returned HTTP 503, so there is no Phase 22 Colab result.
+
+| Medium Auto at 1280 × 720 | Average FPS | Distance | 95th percentile frame time |
+|---|---:|---:|---:|
+| Kalimati | 6.1 | 59.1 m | 192.5 ms |
+| Tundikhel | 6.9 | 66.5 m | 183.7 ms |
+| New Baneshwor | 6.9 | 68.7 m | 177.3 ms |
+
+All three rides fell short of the 70 metre minimum. All 130 measured frames took longer than 33.3 ms. The laptop reported about 400 MHz on each logical CPU before and after the benchmark. VSync was off and Auto held the 3D scale at 75%.
+
+The following comparison uses Medium at native 960 × 540 with fixed camera positions and the simulation paused. Each view warmed up for 35 frames before timing 14 frames. The baseline already had the new stair geometry. The final capture adds compressed bridge meshes, trim lighting, culling, batching and vegetation changes. Streaming continued during these short samples. Results vary with the view and the number of loaded blocks.
+
+| View | Draw calls before → after | Mean frame time before → after |
+|---|---:|---:|
+| [Stair entrance](../screenshots/phase22-stairs.png) | 327 → 318 | 84.1 → 80.7 ms |
+| Stairs from the side | 342 → 206 | 91.5 → 82.5 ms |
+| Underpass | 273 → 268 | 82.5 → 67.6 ms |
+| Kalimati street | 515 → 513 | 95.5 → 97.6 ms |
+| Overlook | 65 → 65 | 49.3 → 59.4 ms |
+
+The bridge checks sampled the rendered underside at 33 positions along each of 28 mapped road crossings and three offsets across each deck. The smallest measured gap was 6.92 metres. The tests also checked 28 stair approaches and moved a capsule up and down one complete bridge. A separate [bus check](../screenshots/phase22-bus.png) sampled a 20 metre section of the lower lane every 25 centimetres, using the game's bus bounds plus one metre above the roof. The picture is a staged frame from that check.
+
+The impact test covers all nine vehicle classes, refusal to mount during a fall or from a distance, and recovery beside the dropped bike. Audio checks cover step timing, speaker positions, voice selection, muting and pool reuse. They exercise playback through the dummy audio driver.
+
+To reproduce the bridge and sound checks, run these commands from the repository root. The last command uses a graphical display.
+
+```sh
+.tools/godot --headless --fixed-fps 60 --path godot --script ../tests/skybridges.gd
+.tools/godot --headless --fixed-fps 60 --path godot --script ../tests/skybridge_bus.gd
+.tools/godot --headless --fixed-fps 60 --path godot --script ../tests/impacts.gd
+.tools/godot --headless --fixed-fps 60 --path godot --script ../tests/people_audio.gd
+.tools/godot --path godot --script ../tests/render_budget.gd
+```
+
 ### Phase 21 shopfronts and valley views
 
 The [Phase 21 build](https://github.com/milandahal1000/3d-map-final/commit/edf9306399f475171575e530287f9e48af06295a) missed the 30 FPS target on Intel Iris Xe. Godot 4.8 ran the standard ride test at 1280 × 720 with Medium, Auto resolution and VSync off. All eight logical CPUs reported about 400 MHz before and after the ride. Auto reached its 75% floor. The [test output](phase21-results.txt) includes the clock readings and a separate run before the final haze adjustment.

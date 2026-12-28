@@ -14,6 +14,18 @@ The start screen opens without creating the world. After you choose a starting p
 
 The game keeps shared materials, a coarse horizon, navigation and place indexes, building and water masks, and some fixed market and utility objects in memory. Opening the map uses a valley overview with street lines for the visible area. These shared resources and nearby collision meshes still take time to initialise.
 
+## Street visibility and geometry
+
+The engine streams wall occluders with the nearby building collisions. The bake takes large vertical triangles from the opaque render mesh. Collision walls can extend above the roofs, so their faces would hide visible scenery. The 371 blocks with eligible walls share the same index format as the other map tiles.
+
+Traffic checks each distant vehicle's bounding sphere against all six camera planes before uploading wheel and body transforms. Nearby vehicles stay available for shadows. Drivers continue to simulate outside the view. The 48 bus stops share one sign batch that updates after 10 metres of travel.
+
+Trees use three levels of detail. At 94 metres, the grove switches from 1,056 to 206 triangles per tree. At 268 metres, two camera-facing quads replace the branches and trunk. Tree positions and colour variations are packed once per grove for all three levels. The grass generator reuses tiles within a seven-by-seven window. Neither grass nor trees use bridge decks as planting surfaces.
+
+Each bridge streams as one indexed mesh. Positions are quantized per span. Walkable surfaces keep the original precision and use a smooth collision plane over the steps. A single trim sheet supplies risers, treads, landing tiles and coping. Its alpha channel contains baked diffuse sky visibility for the stair profile. Sun, weather and power cuts still update at runtime.
+
+Both desktop export presets omit 12 unused source maps and intermediate files. This removes 53,545,096 bytes of source inputs from the export list. Pack size also depends on import compression. Keep these inputs in the project for offline rebuilds.
+
 ## Shop interiors and distant terrain
 
 The street loader assigns the shop type to the existing batch for tea, grocery and textile shops. On Medium and higher, the shader uses the viewing angle through each glazed door to show the floor, walls and stock. This effect fades from 13 to 22 metres. Low skips it. Shop windows painted on building facades use the same shader code and fade from 27 to 47 metres. Neither path loads a room or creates indoor collisions.
@@ -92,10 +104,13 @@ The repository includes the generated files. These commands are for changes to t
 .tools/godot --headless --path godot --import
 .tools/godot --headless --path godot --script ../scripts/bake_cover.gd
 .tools/godot --headless --path godot --script ../scripts/bake_blocks.gd
+.tools/godot --headless --path godot --script ../scripts/bake_occluders.gd
 .venv/bin/python -m unittest discover -s tests -p test_stream.py
 .venv/bin/python -m unittest discover -s tests -p test_street_details.py
 .tools/godot --path godot --script ../tests/streetscape.gd
 ```
+
+Regenerate the bridge trim with `.venv/bin/python scripts/bake_bridge_trim.py`. For the voice and footstep clips, install eSpeak NG with the Nepali voice and run `.venv/bin/python scripts/people_sounds.py`. Run `.tools/godot --headless --path godot --import` after either change.
 
 The street detail bake reads the processed building and road layers, the lane and footpath graphs, and the destinations, signals and transit stops. It produced 44,069 pole positions, 13,113 shopfront candidates and 137,682 candidates for planting, benches and bins. These are illustrative placements. At load time the game skips steep shop thresholds, bench sites and planter bases. Soft planting has no collider. Low removes some of this foliage while retaining the same physical obstacles.
 

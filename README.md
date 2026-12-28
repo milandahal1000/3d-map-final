@@ -89,7 +89,7 @@ The crowd rotates through 32 looks with different builds, hairstyles, hats, clot
 
 Choose **Kalimati** or **New Baneshwor**, or **Jagati** in Bhaktapur. Hatchbacks, taxis, SUVs, pickups, microbuses, city buses, Safa tempos, motorcycles and scooters keep left on two-way streets. Two-wheelers also use narrower roads. Step into a lane and approaching drivers slow down. Step clear and they move on.
 
-Listen for the different engine pitches as cars, taxis, microbuses and bikes accelerate. Tyres get louder with speed and on wet roads. Press **N** or use **Settings → Sound** to mute traffic and your motorbike together.
+Listen for the different engine pitches as cars, taxis, microbuses and bikes accelerate. Tyres get louder with speed and on wet roads. Footsteps follow the walking animation. Press **E** near someone on foot to hear a greeting. Pedestrians can also warn you and respond to an apology. The voices use synthesised Nepali with captions in your chosen language. Press **N** or use **Settings → Sound** to mute voices, footsteps and vehicles together.
 
 At **Jagati**, turn around to see the [junction behind the starting point](screenshots/jagati-signal.png). Watch vehicles stop behind the white bar on red. Zebra crossings appear on selected wider approaches with pavement on both sides. On amber, drivers stop if they have enough braking distance. Both directions briefly show red before the next green. Only NPC drivers obey the signals automatically. You control your bike’s speed and braking, including at red lights. At **New Baneshwor**, follow the dashed lane markings to the next set of lights. The signals also cycle at night.
 
@@ -104,6 +104,14 @@ Vehicle shapes and colours draw on [Clean Energy Nepal’s Kathmandu Valley publ
 ### Bridges
 
 Follow the river at **Pashupatinath** to the arched footbridges. At [Bijeshowri Bridge](screenshots/bijeshowri-bridge.png), [traffic and lane markings](screenshots/bridge-traffic.png) follow the same curved deck you can walk or ride across. At road crossings, the upper deck has raised approaches and the street below remains open to vehicles. The arches and railings are illustrative. Rani Pokhari retains its separate 21-span landmark model.
+
+### Phase 22 skybridges and crash recovery
+
+Walk up the [stairs](screenshots/phase22-stairs.png) on either side of a pedestrian overpass. Use **W** as you would on a slope. Each flight has handrails and a rest landing. The shortest measured gap under the overhead crossings was 6.92 metres.
+
+![A city bus beneath a pedestrian overpass in a staged Godot view](screenshots/phase22-bus.png)
+
+After a crash, follow the **Motorbike** marker on the map. When you reach the dropped bike, press **V** to pick it up and ride. See the [clearance checks and performance results](docs/VERIFICATION.md#phase-22-skybridges-and-crash-recovery).
 
 ### Phase 21 shopfronts and valley views
 
