@@ -105,6 +105,16 @@ Vehicle shapes and colours draw on [Clean Energy Nepal’s Kathmandu Valley publ
 
 Follow the river at **Pashupatinath** to the arched footbridges. At [Bijeshowri Bridge](screenshots/bijeshowri-bridge.png), [traffic and lane markings](screenshots/bridge-traffic.png) follow the same curved deck you can walk or ride across. At road crossings, the upper deck has raised approaches and the street below remains open to vehicles. The arches and railings are illustrative. Rani Pokhari retains its separate 21-span landmark model.
 
+### Phase 21 shopfronts and valley views
+
+In **Kalimati**, walk past Sajha Stores on Medium or higher and look through the glass from both sides. The view shifts across shelves behind the counter. Try the same walk at night with the power on and off. These interiors give the windows depth, but you cannot enter them.
+
+![Sajha Stores at night with a lit display and shelves visible through the door](screenshots/phase21-shop.png)
+
+Look for [iron covers in patched asphalt](screenshots/phase21-road.png) and watch the wet metal catch the light in rain. From a high viewpoint at sunset, [distant ridges rise above the valley haze](screenshots/phase21-valley.png). The shop displays, covers and hillside colours are illustrative.
+
+See the [ride measurements and test limits](docs/VERIFICATION.md#phase-21-shopfronts-and-valley-views).
+
 ### Phase 20 pedestrians and traffic
 
 In **Kalimati**, watch people pass the shops. Pedestrians shift their weight, blink and glance at someone approaching. Their steps vary with their build and pace. Look for checked shirts, patterned kurtas, striped sweaters and different [faces and accessories](screenshots/phase20-crowd.png) across the 32 outfits.

@@ -14,6 +14,14 @@ The start screen opens without creating the world. After you choose a starting p
 
 The game keeps shared materials, a coarse horizon, navigation and place indexes, building and water masks, and some fixed market and utility objects in memory. Opening the map uses a valley overview with street lines for the visible area. These shared resources and nearby collision meshes still take time to initialise.
 
+## Shop interiors and distant terrain
+
+The street loader assigns the shop type to the existing batch for tea, grocery and textile shops. On Medium and higher, the shader uses the viewing angle through each glazed door to show the floor, walls and stock. This effect fades from 13 to 22 metres. Low skips it. Shop windows painted on building facades use the same shader code and fade from 27 to 47 metres. Neither path loads a room or creates indoor collisions.
+
+The ground shader places iron covers in some broad road repairs. It also uses elevation and slope to colour fields, wooded hills and exposed rock. These details use the existing geometry and leave the road network, navigation and terrain elevations unchanged. Buildings and terrain share a layer of haze that thins with elevation. Heavy rain replaces that layer with the environment's distance fog.
+
+Auto resolution ignores one or two frames longer than 120 ms. Three in a row lower the scale by up to two steps, with a floor of 75%. Recovery takes five consecutive 24-frame windows averaging below 20 ms with no frames over the 30 FPS budget.
+
 ## Wheels and pedestrian motion
 
 Each vehicle type keeps one MultiMesh. The GLB generator stores the wheel centre in the UV channel of rotating vertices. Body vertices have a zero first coordinate. Each driver accumulates turns from distance travelled divided by tyre circumference. Instance colour alpha carries the fraction of a turn, leaving the custom data channels available for paint and brake lights. The vertex shader rotates the wheel positions and normals about the axle. When changing a tyre size, update both the model generator and `WHEEL_RADIUS` in `godot/traffic.gd`.

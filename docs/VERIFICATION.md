@@ -2,6 +2,22 @@
 
 ## Motorbike frame times
 
+### Phase 21 shopfronts and valley views
+
+The [Phase 21 build](https://github.com/milandahal1000/3d-map-final/commit/edf9306399f475171575e530287f9e48af06295a) missed the 30 FPS target on Intel Iris Xe. Godot 4.8 ran the standard ride test at 1280 × 720 with Medium, Auto resolution and VSync off. All eight logical CPUs reported about 400 MHz before and after the ride. Auto reached its 75% floor. The [test output](phase21-results.txt) includes the clock readings and a separate run before the final haze adjustment.
+
+| Route | Average FPS | Distance | 95th percentile frame time |
+|---|---:|---:|---:|
+| Kalimati | 6.5 | 64.9 m | 201.5 ms |
+| Tundikhel | 7.1 | 70.5 m | 191.5 ms |
+| New Baneshwor | 6.8 | 68.4 m | 192.3 ms |
+
+All 135 measured frames took longer than 33.3 ms. The test failed because two routes fell short of 70 metres. The rider stayed on the bike in all three runs. Colab returned HTTP 503 on four T4 allocation attempts. The GPU results below under Phase 20 apply only to that older build.
+
+**Visual and streaming checks** passed on the laptop. The shop test compared two viewing angles and two lighting states. Visits to Kalimati, Patan, Jagati and New Baneshwor checked 78 shops across the four neighbourhoods. Each visit retained 25 nearby street tiles on Medium and released the previous set. Lighting, terrain and Auto resolution checks also passed.
+
+At 960 × 540, the same shop and street views took 214 and 608 draw calls respectively, both before and after adding shop interiors and utility covers. This comparison predates the haze changes and does not measure shader execution time. The [shop](../screenshots/phase21-shop.png), [road](../screenshots/phase21-road.png) and [sunset](../screenshots/phase21-valley.png) images are staged 1280 × 720 Godot captures.
+
 ### Phase 20 pedestrians and traffic
 
 The [Colab build](https://github.com/milandahal1000/3d-map-final/commit/8a6ecb07276712d033710565d8bccb8d0a9283e0) ran on an NVIDIA Tesla T4 through VirtualGL and EGL. The [laptop build](https://github.com/milandahal1000/3d-map-final/commit/17a1764b13ed71dfdc2aa4e8f1cfd04f1d68ed26) also includes the final waistband and backpack adjustments and an extra signal test. The Colab runtime expired before the full repeat results could be retrieved. Colab returned HTTP 503 when allocating a replacement T4.
