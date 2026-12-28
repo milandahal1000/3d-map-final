@@ -53,6 +53,8 @@ Walk up beside the driver of a vehicle in traffic. When the **F** prompt appears
 
 ### Development
 
+[Explore the 100 m evening bazaar](docs/bazaar.md) with six shop types, modular upper floors, tiled roofs and a guided ride. Run `godot --path godot res://bazaar/street.tscn` from a checked-out project. Press **R** to tour the street and **1–4** to inspect the four camera views.
+
 The first playable route runs from New Baneshwor towards Maitighar. The [archived game](https://github.com/milandahal1000/3d-map-final/tree/legacy-kathmandu-2071) retains the historical reconstruction, its original survey data and previous releases.
 
 The checked-in data runs offline. Rebuilding requires a Nepal OSM extract from [Geofabrik](https://download.geofabrik.de/asia/nepal.html) at `data/raw/modern.osm.pbf` and the [N27 E085 elevation tile](https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N27_00_E085_00_DEM/Copernicus_DSM_COG_10_N27_00_E085_00_DEM.tif) at `data/raw/dem.tif`. Close the game before replacing the generated files.
