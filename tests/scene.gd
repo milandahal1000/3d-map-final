@@ -129,7 +129,7 @@ func check_bridges(city):
 		for index in [0, path.point_count - 1]:
 			var end = path.get_point_position(index)
 			var elevated = deck.get("raised", [false, false])[0 if index == 0 else 1]
-			var level = city.terrain_height(end.x, end.y) + (6.4 if elevated else 0.)
+			var level = city.terrain_height(end.x, end.y) + (city.bridges.CLEARANCE if elevated else 0.)
 			check(absf(city.height_at(end.x, end.y) - level) < .04, deck.id + " meets adjoining surface")
 		var mid = path.sample_baked(path.get_baked_length() * .5)
 		var y = city.height_at(mid.x, mid.y)

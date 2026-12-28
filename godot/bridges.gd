@@ -2,12 +2,17 @@ extends Node3D
 
 # Index the very same triangles used for walking so wheels, paint and feet agree.
 const CELL := 4.
+const CLEARANCE := 7.5
+const STAIRS := 14.4
+const LANDING := 1.2
+const APPROACH := STAIRS + 1.0
 const STONE := Color("a38b74")
 const COPING := Color("d7c4a4")
 const RAIL := Color("35494b")
 var tiles := {}
 var decks := []
 var active := {}
+var sky_paths := {}
 var material := ShaderMaterial.new()
 var deck_id: int
 var coverage := {}
@@ -99,11 +104,19 @@ func span_path(deck) -> Curve2D:
 	var path = Curve2D.new()
 	for pair in deck.path:
 		path.add_point(Vector2(pair[0], pair[1]))
-	if deck.under:
-		var ramp = 11. if deck.foot else 22.
-		var start = maxf(0., ramp - deck.under[0])
-		var end = maxf(0., deck.under[1] + ramp - path.get_baked_length())
+	if deck.under or deck.has("raised"):
+		var ramp = APPROACH if deck.foot else 22.
+		var length = path.get_baked_length()
+		var start = maxf(0., ramp - (deck.under[0] if deck.under else length))
+		var end = maxf(0., ramp - (length - deck.under[1] if deck.under else length))
 		var last = path.point_count - 1
+		# The south exit at Ratna Park turns along the pavement. Extending
+		# the overpass straight ahead would descend inside way/146198722.
+		if deck.id == "way/301779941":
+			var turn = path.sample_baked(length - 2.25)
+			path.set_point_position(last, turn)
+			path.add_point(turn + Vector2(1., .465).normalized() * STAIRS)
+			return path
 		if end > 0. and not deck.get("raised", [false, false])[1]:
 			var b = path.get_point_position(last)
 			path.add_point(b + path.get_point_position(last - 1).direction_to(b) * end)
@@ -114,7 +127,7 @@ func span_path(deck) -> Curve2D:
 
 
 func clearance_zone(deck) -> Vector2:
-	var start = maxf(0., (11. if deck.foot else 22.) - deck.under[0])
+	var start = maxf(0., (APPROACH if deck.foot else 22.) - deck.under[0])
 	var raised = deck.get("raised", [false, false])
 	if raised[0]:
 		start = 0.
@@ -123,12 +136,103 @@ func clearance_zone(deck) -> Vector2:
 	return Vector2(low, high)
 
 
+# Flights are straight even on a multi-point span. The stair cross-section
+# has a smooth collision plane through the step noses for capsule movement.
+func flight(city, start: Vector2, end: Vector2, side: Vector3):
+	var base = Vector3(start.x, city.terrain_height(start.x, start.y) + .012, start.y)
+	var top = Vector3(end.x, city.terrain_height(end.x, end.y) + CLEARANCE + .012, end.y)
+	var risers = 2 * ceili((top.y - base.y) / .36)
+	var tread = (STAIRS - LANDING) / risers
+	var prev = base
+	var post = base
+	var drop = Vector3.DOWN * .38
+	for i in range(1, risers + 2):
+		var landing = i == risers / 2 + 1
+		var count = i if i <= risers / 2 else i - 1
+		var at = (count * tread + (LANDING if i > risers / 2 else 0.)) / STAIRS
+		var next = base.lerp(top, at)
+		next.y = lerpf(base.y, top.y, float(count) / risers)
+		var nose = Vector3(prev.x, next.y, prev.z)
+		if landing:
+			# Support the landing outside the surveyed traffic envelope.
+			var mid = (prev + next) * .5
+			var base_y = city.terrain_height(mid.x, mid.z) - .35
+			var axis = (next - prev).normalized()
+			var foot = Vector3(mid.x, base_y, mid.z)
+			var cap = mid - Vector3.UP * .57
+			beam(foot - side * .42, foot + side * .42, axis * .29, cap - foot, STONE)
+			beam(cap - side * .88, cap + side * .88, axis * .44, Vector3.UP * .22, COPING)
+			var corners = [side * .42 + axis * .29, side * .42 - axis * .29,
+					-side * .42 - axis * .29, -side * .42 + axis * .29]
+			for j in 4:
+				var u = corners[j - 1]
+				var v = corners[j]
+				collision.append_array([foot + u, foot + v, cap + v, foot + u, cap + v, cap + u])
+		if not landing:
+			quad(prev + side, nose + side, nose - side, prev - side, STONE.darkened(.29))
+		quad(nose + side, next + side, next - side, nose - side, COPING)
+		index_triangle(prev + side, next + side, next - side, true)
+		index_triangle(prev + side, next - side, prev - side, true)
+		quad(prev + side + drop, prev - side + drop, next - side + drop, next + side + drop, STONE)
+		var rail_end = landing or i == risers / 2 or i == risers + 1 or post.distance_squared_to(next) > 2.25
+		for edge in [side, -side]:
+			quad(prev + edge + drop, next + edge + drop, next + edge, nose + edge, STONE)
+			if rail_end:
+				rail(post + edge, next + edge, true)
+		if rail_end:
+			post = next
+		prev = next
+
+
+func skybridge(city, path: Curve2D, deck, raised: Array):
+	var length = path.get_baked_length()
+	var radius = deck.width * .5 + .16
+	var first = 0. if raised[0] else STAIRS
+	var last = length if raised[1] else length - STAIRS
+	var steps = ceili(last - first)
+	var prev := Vector3.ZERO
+	var old_side := Vector3.ZERO
+	for i in range(steps + 1):
+		var t = float(i) / steps
+		var d = lerpf(first, last, t)
+		var p = path.sample_baked(d)
+		var dir = path.sample_baked(maxf(d - .25, 0.)).direction_to(path.sample_baked(minf(d + .25, length)))
+		var side = Vector3(dir.y, 0., -dir.x) * radius
+		var arch = .48 * t * (1. - t)
+		var center = Vector3(p.x, city.terrain_height(p.x, p.y) + CLEARANCE + .012 + arch, p.y)
+		if i == 0 and not raised[0]:
+			flight(city, path.sample_baked(0.), p, side)
+		if i == steps and not raised[1]:
+			flight(city, path.sample_baked(length), p, -side)
+		if i:
+			var a = prev + old_side
+			var b = center + side
+			var c = center - side
+			var e = prev - old_side
+			quad(a, b, c, e, COPING)
+			index_triangle(a, b, c, true)
+			index_triangle(a, c, e, true)
+			var down = Vector3.DOWN * .46
+			quad(a + down, e + down, c + down, b + down, STONE)
+			quad(a, b, b + down, a + down, STONE)
+			quad(c, e, e + down, c + down, STONE)
+			# Leave enough room to turn into branches at shared landings.
+			if (not raised[0] or d > radius + 1.) and (not raised[1] or length - d > radius):
+				rail(a, b, i % 2 == 1)
+				rail(e, c, i % 2 == 1)
+		prev = center
+		old_side = side
+
+
 func build_span(city, path: Curve2D, deck):
 	var width = deck.width
 	var foot = deck.foot
 	var length = path.get_baked_length()
 	var raised = deck.get("raised", [false, false])
 	var elevated = not deck.under.is_empty() or deck.has("raised")
+	if elevated and foot:
+		skybridge(city, path, deck, raised)
+		return
 	var zone = clearance_zone(deck) if deck.under else Vector2(length, 0.)
 	var rise = minf(length * (.055 if foot else .038), 3.2)
 	var arches = 1 if elevated else maxi(1, roundi(length / 23.))
@@ -163,7 +267,7 @@ func build_span(city, path: Curve2D, deck):
 			var grade = lerpf(ground, lerpf(start_y, end_y, t), blend)
 			var y = maxf(ground + .35 * lift, grade + lift) + .012
 			if elevated:
-				y = maxf(y, ground + .012 + approach * 6.4 + lift * .32)
+				y = maxf(y, ground + .012 + approach * CLEARANCE + lift * .32)
 			row.append(Vector3(p.x, y, p.y))
 		# The elliptical vault drops into the riverbed at each pier.
 		var x = 2. * (i % steps) / steps - 1.
@@ -210,6 +314,18 @@ func build(_city):
 		decks.append([area.grow(deck.width), deck])
 
 
+func crosses_skybridge(a: Vector2, b: Vector2) -> bool:
+	for id in sky_paths:
+		var path = sky_paths[id]
+		var width = decks[id][1].width * .5 + 1.3
+		for i in range(1, path.point_count):
+			var pair = Geometry2D.get_closest_points_between_segments(a, b,
+					path.get_point_position(i - 1), path.get_point_position(i))
+			if pair[0].distance_squared_to(pair[1]) < width * width:
+				return true
+	return false
+
+
 func stream(here: Vector2):
 	var city = get_parent()
 	# Multiple adjoining spans can belong to a single OSM way.
@@ -226,6 +342,7 @@ func stream(here: Vector2):
 						tiles.erase(key)
 				active[id][0].queue_free()
 				active.erase(id)
+				sky_paths.erase(id)
 			continue
 		if distance > 640.:
 			continue
@@ -233,7 +350,10 @@ func stream(here: Vector2):
 		deck_id = id
 		surface = SurfaceTool.new()
 		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-		build_span(city, span_path(deck), deck)
+		var path = span_path(deck)
+		if deck.foot and (deck.under or deck.has("raised")):
+			sky_paths[id] = path
+		build_span(city, path, deck)
 		var node = MeshInstance3D.new()
 		node.mesh = surface.commit()
 		node.material_override = material

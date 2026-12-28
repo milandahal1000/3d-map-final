@@ -245,6 +245,9 @@ func power_lines(key, parent, items, detail):
 		if x == rows[i+3] and z == rows[i+4]:
 			continue
 		var b = Vector3(rows[i+3], city.terrain_height(rows[i+3],rows[i+4]), rows[i+4])
+		# Do not string low cables through the stairs or across the upper walkway.
+		if city.bridges.crosses_skybridge(Vector2(x, z), Vector2(b.x, b.z)):
+			continue
 		var axis = Basis(Vector3.UP, rows[i+5]).x
 		var sag = minf(.95, a.distance_to(b) / 24.)
 		# A steep convex ridge or raised deck can rise above the chord.
