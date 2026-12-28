@@ -15,6 +15,7 @@ LINES = {
     "hello": ("Hello!", 150),
     "slow": ("Slow down!", 162),
     "careful": ("Watch out!", 170),
+    "theft": ("Hey! That's my ride!", 169),
     "thanks": ("Thanks. Please go slowly.", 168),
 }
 
