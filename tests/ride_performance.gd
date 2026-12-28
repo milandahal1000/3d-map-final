@@ -34,6 +34,9 @@ func run():
 				ticks_left -= 1
 	)
 	var args = OS.get_cmdline_user_args()
+	var night = "--monsoon-night" in args
+	if night:
+		print("Monsoon night at 20:00 with power available")
 	game.graphics(0 if "--low" in args else 1)
 	if "--native" in args:
 		game.options.scale = game.FrameBudget.NATIVE
@@ -47,8 +50,8 @@ func run():
 		game.city.crowd.rng.seed = 2071
 		game.visit(id)
 		game.switch_mode("walk")
-		game.rain = 1. if id == "kalimati" else 0.
-		game.hour = 12. if id == "tundikhel" else 17.14
+		game.rain = 1. if night or id == "kalimati" else 0.
+		game.hour = 20. if night else (12. if id == "tundikhel" else 17.14)
 		game.light()
 		ticks_left = 60
 		for i in 45:
@@ -56,6 +59,9 @@ func run():
 		while ticks_left > 0:
 			await RenderingServer.frame_post_draw
 		var walker = game.walker
+		if night:
+			var lamps = game.city.neighborhood.lighting.spots.filter(func(spot): return spot.is_visible_in_tree())
+			print(id, " active street and shop lights at start ", lamps.size())
 		if not walker.toggle_bike(game.city, game.camera):
 			push_error("Cannot mount at " + id)
 			failed = true
