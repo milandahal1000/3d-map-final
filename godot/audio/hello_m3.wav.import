@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://uiqo1dnop8n5"
-path="res://.godot/imported/namaste_m3.wav-6de99b17d287ac4ceeb493424170038c.sample"
+path="res://.godot/imported/hello_m3.wav-3427c7cb771879c67319da0eb8db8ca3.sample"
 
 [deps]
 
-source_file="res://audio/namaste_m3.wav"
-dest_files=["res://.godot/imported/namaste_m3.wav-6de99b17d287ac4ceeb493424170038c.sample"]
+source_file="res://audio/hello_m3.wav"
+dest_files=["res://.godot/imported/hello_m3.wav-3427c7cb771879c67319da0eb8db8ca3.sample"]
 
 [params]
 

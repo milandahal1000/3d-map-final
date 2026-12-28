@@ -859,7 +859,7 @@ func _process(_delta):
 		elif crowd.offended and crowd.offended.actor.position.distance_to(here) < 26.:
 			action.text = lang("E   Apologise", "E   माफी माग्नुहोस्")
 		elif not game.walker.bike.visible and crowd.neighbour(here):
-			action.text = lang("E   Namaste", "E   नमस्ते")
+			action.text = lang("E   Say hello", "E   नमस्ते")
 	if dial:
 		var bike = game.walker.bike
 		var record = "%.1f m   ·   " % bike.wheelie if bike.wheelie > 0. else ""

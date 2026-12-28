@@ -126,7 +126,7 @@ mkdir -p build
 
 Close the game before replacing map tiles. The first two building commands export the actual bridge paths from Godot and prepare `build/playable_*.json` for the shop and mesh generators. Rebuild the [modern layer](modern.md) separately after a terrain change.
 
-Regenerate the bridge trim with `.venv/bin/python scripts/bake_bridge_trim.py`. For the voice and footstep clips, install eSpeak NG with the Nepali voice and run `.venv/bin/python scripts/people_sounds.py`. Run `.tools/godot --headless --path godot --import` after either change.
+Regenerate the bridge trim with `.venv/bin/python scripts/bake_bridge_trim.py`. For the voice and footstep clips, install eSpeak NG with the US English voice (`en-us`) and run `.venv/bin/python scripts/people_sounds.py`. Run `.tools/godot --headless --path godot --import` after either change.
 
 The street detail bake reads the processed building and road layers, the lane and footpath graphs, and the destinations, signals and transit stops. It produced 44,069 pole positions, 13,003 shopfront candidates and 137,682 candidates for planting, benches and bins. These are illustrative placements. At load time the game skips steep shop thresholds, bench sites and planter bases. Soft planting has no collider. Low removes some of this foliage while retaining the same physical obstacles.
 

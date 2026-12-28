@@ -242,7 +242,7 @@ func interact(body):
 		person.actor.greeting = 1.4
 		person.look = 1.65
 		person.pause = 1.7
-		say(person, "Namaste!", "नमस्ते!", 1.9)
+		say(person, "Hello!", "नमस्ते!", 1.9)
 	else:
 		return
 	if not body.bike.visible:

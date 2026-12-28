@@ -17,7 +17,7 @@ func _initialize():
 			failed = true
 			push_error("Missing runtime data " + file)
 	for file in ["welcome.tscn", "main.tscn", "map/bridge_trim.png", "map/valley_plan.png",
-			"map/sites_cover.png", "audio/namaste_f3.wav", "audio/step0.wav"]:
+			"map/sites_cover.png", "audio/hello_f3.wav", "audio/step0.wav"]:
 		if not ResourceLoader.exists("res://" + file):
 			failed = true
 			push_error("Missing resource " + file)

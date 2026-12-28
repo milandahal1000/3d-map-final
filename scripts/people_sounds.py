@@ -12,10 +12,10 @@ from scipy.signal import butter, sosfilt
 OUT = Path(__file__).resolve().parents[1] / 'godot' / 'audio'
 RATE = 22050
 LINES = {
-    "namaste": ("नमस्ते!", 150),
-    "slow": ("बिस्तारै!", 162),
-    "careful": ("हेरेर चलाउनुहोस्!", 183),
-    "thanks": ("धन्यवाद। बिस्तारै जानुहोला।", 168),
+    "hello": ("Hello!", 150),
+    "slow": ("Slow down!", 162),
+    "careful": ("Watch out!", 170),
+    "thanks": ("Thanks. Please go slowly.", 168),
 }
 
 
@@ -26,7 +26,7 @@ def save(name, audio):
 
 
 def voice(variant, text, speed):
-    raw = subprocess.check_output(['espeak-ng', '-D', '--stdout', '-v', 'ne+' + variant,
+    raw = subprocess.check_output(['espeak-ng', '-D', '--stdout', '-v', 'en-us+' + variant,
                                    '-s', str(speed), '-z', text])
     # Streaming WAV headers use an open-ended frame count.
     with wave.open(io.BytesIO(raw)) as clip:

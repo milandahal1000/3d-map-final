@@ -28,7 +28,11 @@ func run():
 	friend.actor.position.z = -2.
 	crowd.interact(walker)
 	await physics_frame
-	check(sound.voice.playing and sound.voice.stream in sound.LINES["Namaste!"], "Audible greeting")
+	check(crowd.speech == ["Hello!", "नमस्ते!"], "Greeting captions in both languages")
+	check(sound.voice.playing and sound.voice.stream in sound.LINES["Hello!"], "English greeting")
+	crowd.say(friend, "Slow down!", "बिस्तारै!", 1.45)
+	await physics_frame
+	check(sound.voice.stream in sound.LINES["Slow down!"], "Warning before impact")
 	crowd.hit(friend, Vector2(0, 4))
 	await physics_frame
 	check(sound.voice.stream in sound.LINES["Watch out!"], "Warning on impact")
@@ -39,6 +43,7 @@ func run():
 	await physics_frame
 	check(sound.voice.stream in sound.LINES["Thanks. Please go slowly."], "Spoken reply")
 	for pair in sound.LINES.values():
+		check(pair.size() == 2 and pair[0] != pair[1], "Two distinct voices per line")
 		for clip in pair:
 			check(clip.get_length() > .3 and clip.loop_mode == 0 and not clip.stereo, "Mono voice clip")
 	for i in 60:
