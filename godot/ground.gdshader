@@ -138,6 +138,7 @@ vec4 land_data(int source, vec2 uv, vec4 gradient) {
 #include "res://water.gdshaderinc"
 
 #include "res://street_probe.gdshaderinc"
+#include "res://valley_haze.gdshaderinc"
 
 void vertex(){
     world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
@@ -274,14 +275,35 @@ void fragment() {
     float coursing=min(1.,2.2*abs(fract(block.x*.34)-.5));
     base-=square*step(.88,roads.r)*fade*(.125*(1.-smoothstep(.01,.052,coursing)));
     base*=1.-.63*occlusion;
-    vec3 hills=mix(vec3(.51,.53,.36),vec3(.27,.396,.347),smoothstep(18.,240.,world.y));
-    hills+=.10*(noise(p*.006)-.5);
+    // Contours follow the same elevation cache on both terrain meshes.
+    // Keep the old map masks in charge of roads, planted areas and water.
+    float wild=(1.-smoothstep(.02,.14,roads.r))*(1.-step(.12,roads.b))*(1.-roads.g);
+    float rural=0.;
     if(south || northern) {
-        float wild=(1.-smoothstep(.02,.14,roads.r))*(1.-step(.12,roads.b))*(1.-roads.g);
-        float fields=northern ? smoothstep(7200.,13000.,length(p-vec2(2800.,0.))) : smoothstep(5100.,11500.,p.y);
-        base=mix(base,hills+stain*.82+.17*grit,wild*fields);
+        rural=northern ? smoothstep(7200.,13000.,length(p-vec2(2800.,0.))) : smoothstep(5100.,11500.,p.y);
     }
-    base=mix(base,hills,border);
+    float highland=smoothstep(48.,188.,world.y);
+    float country=max(border,wild*max(rural,highland));
+    if(country>.001 && wave_scale==0.){
+        float grade=1.-abs(dot(NORMAL,mat3(VIEW_MATRIX)[1]));
+        float grove=noise(p*.0041);
+        float rows=noise(p*.021+vec2(2.,-9.));
+        float patch=smoothstep(.24,.76,.68*grove+.32*rows);
+        float forest=smoothstep(.007,.060,grade+.049*(grove-.51)+.052*smoothstep(290.,670.,world.y));
+        vec3 trees=mix(vec3(.14,.263,.222),vec3(.306,.421,.243),rows);
+        vec3 fields=mix(vec3(.36,.448,.209),vec3(.657,.546,.312),patch);
+        // Suppress narrow terraces when their projected width falls below a pixel.
+        float contour=fract(world.y*.104+.23*grove);
+        float shelf=(1.-smoothstep(.05,.19,contour))*(1.-smoothstep(950.,3600.,d));
+        fields*=1.-.27*shelf;
+        vec3 hills=mix(fields,trees,forest);
+        hills=mix(hills,vec3(.424,.409,.348),smoothstep(.165,.34,grade));
+        hills*=.78+.24*grove+.10*rows;
+        // Cool the high slopes gradually as the view crosses more of the valley.
+        float far_slope=smoothstep(1800.,9700.,d)*highland;
+        hills=mix(hills,hills*vec3(.56,.78,1.)+vec3(.0,.012,.084),far_slope);
+        base=mix(base,hills+stain*.52+.15*grit,country);
+    }
     base+=(hash(floor(p*148.))-.5)*.054*(1.-smoothstep(5.,50.,d));
     if(electricity>0. && edge<.5){
         EMISSION=base*vec3(1.25,.75,.32)*texture(streetlights,UV).r*electricity;
@@ -371,4 +393,5 @@ void fragment() {
             EMISSION+=wet_sky.rgb*rings*(.53*roads.b*monsoon+.23*puddle);
         }
     }
+    valley_haze(world.y,d,monsoon,ALBEDO,EMISSION);
 }

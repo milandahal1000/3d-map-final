@@ -13,6 +13,7 @@ varying vec3 world;
 varying vec2 roof_uv;
 varying vec2 wall_uv;
 #include "res://street_probe.gdshaderinc"
+#include "res://valley_haze.gdshaderinc"
 
 void vertex(){
     world=VERTEX;
@@ -309,4 +310,5 @@ void fragment(){
         ROUGHNESS=mix(ROUGHNESS,.21,fine);
         SPECULAR=mix(SPECULAR,.42,fine);
     }
+    valley_haze(world.y,d,monsoon,ALBEDO,EMISSION);
 }

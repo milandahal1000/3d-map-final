@@ -258,7 +258,9 @@ func light():
 	env.glow_bloom = lerpf(.056, .013, day)
 	env.fog_height_density = lerpf(.00065, .0019, rain)
 	sun.shadow_blur = lerpf(1.55, 2.5, rain)
-	env.fog_density = lerpf(.00098, .0024, rain)
+	# Keep successive ridges readable on clear days. Rain still obscures
+	# the horizon and the lower valley keeps its layer of ground haze.
+	env.fog_density = lerpf(.000153, .0024, rain)
 	var haze = Color("f0c29d").lerp(Color("b5bfc5"), minf(high * 1.6, 1.))
 	env.fog_light_color = Color("283756").lerp(haze.lerp(Color("b4bbc5"), rain), day)
 	var sky = env.sky.sky_material
@@ -287,6 +289,8 @@ func light():
 		surface.set_shader_parameter("probe_horizon", horizon)
 		surface.set_shader_parameter("probe_zenith", zenith)
 		surface.set_shader_parameter("probe_day", day)
+	for surface in [city.ground, city.facade]:
+		surface.set_shader_parameter("basin_light", env.fog_light_color)
 	city.ground.set_shader_parameter("sky_high", zenith)
 	city.ground.set_shader_parameter("monsoon", rain)
 	city.ground.set_shader_parameter("wet_sky", horizon)

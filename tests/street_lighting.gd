@@ -43,6 +43,11 @@ func run():
 	check(active(lighting).is_empty(), "Daylight should disable spotlights")
 	game.set_physics_process(false)
 	game.walker.hide()
+	var clear_density = game.env.fog_density
+	# The city and terrain need the same haze at their common boundary.
+	for surface in [game.city.ground, game.city.facade]:
+		check(surface.get_shader_parameter("basin_light") == game.env.fog_light_color,
+				"Daytime valley haze colour")
 	game.hour = 20.
 	game.light()
 	# Look across the road at the nearest pole and the footpath below it.
@@ -81,6 +86,10 @@ func run():
 	game.walker.hide()
 	game.rain = 1.
 	game.light()
+	check(game.env.fog_density > clear_density * 5., "Heavy rain should obscure distant ridges")
+	for surface in [game.city.ground, game.city.facade]:
+		check(surface.get_shader_parameter("basin_light") == game.env.fog_light_color,
+				"Valley haze after changing weather and hour")
 	p = game.walker.position
 	game.camera.look_at_from_position(p + Vector3.UP * 1.6, p + Vector3(9., 1., 2.4))
 	# Freeze weather animation while comparing the same patch of asphalt.
