@@ -1,7 +1,11 @@
 extends Node3D
 
 const Parts = preload("res://shapes.gd")
-const Kit = preload("res://valley_kit.gd")
+const Traffic = preload("res://traffic.gd")
+const RIDERLESS = {
+	Traffic.BIKE: preload("res://models/motorbike_empty.glb"),
+	Traffic.SCOOTER: preload("res://models/scooter_empty.glb"),
+}
 const LABELS = ["On foot","Bicycle","Motorbike","Car"]
 const LENGTH = [0.,.89,.98,1.85]
 const WIDTH = [.28,.33,.38,.83]
@@ -10,6 +14,7 @@ const AXLE = [0.,.62,.655,1.13]
 var vehicles = []
 var parked = {}
 var shells = {}
+var meshes = {}
 var cockpit = []
 var beam := SpotLight3D.new()
 var night := false
@@ -21,6 +26,8 @@ var car_paint := ShaderMaterial.new()
 
 class Vehicle:
 	var kind: int
+	var traffic_kind := -1
+	var paint := Color(.13,.45,.49)
 	var at: Vector2
 	var yaw: float
 	var fallen := false
@@ -34,11 +41,26 @@ class Vehicle:
 	var braking := false
 	var travel := 0.
 
+	func label():
+		return Traffic.NAMES[traffic_kind] if traffic_kind>=0 else LABELS[kind]
+
+	func half_length():
+		return Traffic.HALF_LENGTH[traffic_kind] if traffic_kind>=0 else LENGTH[kind]
+
+	func half_width():
+		return Traffic.HALF_WIDTH[traffic_kind] if traffic_kind>=0 else WIDTH[kind]
+
+	func axle():
+		return Traffic.AXLE[traffic_kind] if traffic_kind>=0 else AXLE[kind]
+
+	func wheel_radius():
+		return Traffic.WHEEL_RADIUS[traffic_kind] if traffic_kind>=0 else [1.,.34,.31,.275][kind]
+
 	func direction():
 		return Vector2(-sin(yaw),-cos(yaw))
 
 	func distance(to: Vector2):
-		var reach = direction()*(LENGTH[kind]-WIDTH[kind])
+		var reach = direction()*(half_length()-half_width())
 		return Geometry2D.get_closest_point_to_segment(to,at-reach,at+reach).distance_to(to)
 
 
@@ -53,7 +75,7 @@ func build(world):
 			car.yaw = station.z
 			car.at = Vector2(station.x,station.y)+u*(k-2)*5.3
 			vehicles.append(car)
-	for k in [1,2,3]:
+	for k in [1,2]:
 		var body = Node3D.new()
 		if k==1:
 			bicycle(body)
@@ -63,23 +85,8 @@ func build(world):
 			body.add_child(bike)
 			bike.get_node("front").position.y = .31
 			bike.get_node("rear").position.y = .31
-		else:
-			var model = preload("res://models/traffic/hatchback.glb").instantiate()
-			var shell = MultiMeshInstance3D.new()
-			shell.name = "car"
-			shell.multimesh = MultiMesh.new()
-			shell.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-			shell.multimesh.use_custom_data = true
-			shell.multimesh.use_colors = true
-			shell.multimesh.mesh = model.get_child(0).mesh
-			model.free()
-			shell.multimesh.instance_count = 1
-			shell.multimesh.set_instance_transform(0,Transform3D.IDENTITY)
-			shell.multimesh.set_instance_color(0,Color.WHITE)
-			shell.multimesh.set_instance_custom_data(0,Color("297578"))
-			shell.material_override = car_paint
-			body.add_child(shell)
 		shells[k] = body
+	for k in [1,2,3]:
 		var view = interior(k)
 		add_child(view)
 		cockpit.append(view)
@@ -97,6 +104,43 @@ func _exit_tree():
 		shape.free()
 
 
+func take(agent):
+	var car = Vehicle.new()
+	car.kind = 2 if agent.kind in RIDERLESS else 3
+	car.traffic_kind = agent.kind
+	car.paint = agent.color
+	car.at = agent.point
+	car.yaw = atan2(-agent.forward.x,-agent.forward.y)
+	car.turns = -agent.phase
+	car.moved = true
+	vehicles.append(car)
+	refresh(car.at,true)
+	return car
+
+
+func make_body(car):
+	if car.traffic_kind<0 and car.kind<3:
+		return shells[car.kind].duplicate()
+	var model = car.traffic_kind if car.traffic_kind>=0 else Traffic.HATCHBACK
+	if not meshes.has(model):
+		var source = RIDERLESS.get(model,Traffic.MODELS[model]).instantiate()
+		meshes[model] = source.get_child(0).mesh
+		source.free()
+	var body = Node3D.new()
+	var shell = MultiMeshInstance3D.new()
+	shell.name = "car"
+	shell.multimesh = MultiMesh.new()
+	shell.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	shell.multimesh.use_custom_data = true
+	shell.multimesh.use_colors = true
+	shell.multimesh.mesh = meshes[model]
+	shell.multimesh.instance_count = 1
+	shell.multimesh.set_instance_transform(0,Transform3D.IDENTITY)
+	shell.material_override = car_paint
+	body.add_child(shell)
+	return body
+
+
 func refresh(p: Vector2,force := false):
 	if not force and p.distance_squared_to(cached)<35.:
 		return
@@ -104,17 +148,7 @@ func refresh(p: Vector2,force := false):
 	for car in vehicles:
 		if car.at.distance_squared_to(p)<180.*180. or car==active:
 			if not car.body:
-				car.body = shells[car.kind].duplicate()
-				if car.kind==3:
-					var box = car.body.get_node("car")
-					var shell = box.multimesh.mesh
-					box.multimesh = MultiMesh.new()
-					box.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-					box.multimesh.use_custom_data = true
-					box.multimesh.use_colors = true
-					box.multimesh.mesh = shell
-					box.multimesh.instance_count = 1
-					box.multimesh.set_instance_transform(0,Transform3D.IDENTITY)
+				car.body = make_body(car)
 				add_child(car.body)
 				parked[car] = true
 				pose(car,0.,false)
@@ -139,6 +173,12 @@ func drive(car,dt: float,gas: float,hand: float,brake: bool,wet: float):
 	var kind = car.kind
 	var accel = [0.,2.4,6.9,4.9][kind]
 	var cap = SPEED[kind]
+	if car.traffic_kind==Traffic.BUS:
+		cap = 18.
+		accel = 2.6
+	elif car.traffic_kind in [Traffic.SCOOTER,Traffic.TEMPO]:
+		cap = 16.
+		accel = 3.6
 	var target = gas*cap if gas>0. else gas*[0.,1.6,2.8,4.8][kind]
 	car.braking = brake or target*car.speed<0.
 	if car.braking:
@@ -153,12 +193,12 @@ func drive(car,dt: float,gas: float,hand: float,brake: bool,wet: float):
 	var before = car.speed
 	car.speed = move_toward(car.speed,target,accel*dt)
 	car.steer = move_toward(car.steer,hand,dt*(3.6 if kind==3 else 5.))
-	var turn = car.steer*clampf(car.speed/(AXLE[kind]*3.6),-1.58,1.58)
+	var turn = car.steer*clampf(car.speed/(car.axle()*3.6),-1.58,1.58)
 	turn /= 1.+pow(car.speed/cap,2.)*.92+wet*.13
 	car.yaw += turn*dt
 	car.lean = move_toward(car.lean,turn*(.032 if kind==3 else .28)*smoothstep(0.,6.,absf(car.speed)),dt*1.5)
 	car.pitch = lerpf(car.pitch,clampf((car.speed-before)/dt*.004,-.04,.04),1.-exp(-8.*dt))
-	car.turns -= car.speed*dt/[1.,.34,.31,.275][kind]
+	car.turns -= car.speed*dt/car.wheel_radius()
 	car.travel += absf(car.speed)*dt
 	return car.direction()*car.speed*dt
 
@@ -166,8 +206,8 @@ func drive(car,dt: float,gas: float,hand: float,brake: bool,wet: float):
 func pose(car,dt,fp):
 	var k = car.kind
 	var p = tiles.point(car.at)
-	var axle = car.direction()*AXLE[k]
-	var incline = atan2(tiles.ground(car.at+axle)-tiles.ground(car.at-axle),2.*AXLE[k])
+	var axle = car.direction()*car.axle()
+	var incline = atan2(tiles.ground(car.at+axle)-tiles.ground(car.at-axle),2.*car.axle())
 	var spring = .012*sin(car.travel*1.64)*minf(1.,absf(car.speed)*.15)
 	car.body.position = p+Vector3.UP*(.29 if car.fallen else spring)
 	car.body.basis = Basis(Vector3.UP,car.yaw)*Basis(Vector3.RIGHT,incline+car.pitch)*Basis(Vector3.BACK,1.51 if car.fallen else car.lean)
@@ -177,17 +217,19 @@ func pose(car,dt,fp):
 		car.body.get_node("front").basis = Basis(Vector3.UP,car.steer*.24)*spin
 		car.body.get_node("rear").basis = spin
 		car.body.get_node("crank").rotation.x = car.turns*.36
-	elif k==2:
+	elif k==2 and car.traffic_kind<0:
 		car.body.get_node("motor/front").basis = Basis(Vector3.UP,car.steer*.23)*spin
 		car.body.get_node("motor/rear").basis = spin
 	else:
 		var mesh = car.body.get_node("car").multimesh
 		mesh.set_instance_color(0,Color(1,1,1,fposmod(-car.turns/TAU,1.)))
-		mesh.set_instance_custom_data(0,Color(.13,.45,.49,float(car.braking)))
+		mesh.set_instance_custom_data(0,Color(car.paint,float(car.braking)))
+		var cabin = Traffic.CABINS.get(car.traffic_kind,Vector4.ZERO) if car==active else Vector4.ZERO
+		car.body.get_node("car").set_instance_shader_parameter("cabin",cabin)
 	if car!=active:
 		return
 	beam.visible = night and k>=2
-	beam.transform = Transform3D(Basis(Vector3.UP,car.yaw)*Basis(Vector3.RIGHT,-.11),p+Vector3.UP*.81+Vector3(car.direction().x,0,car.direction().y)*LENGTH[k])
+	beam.transform = Transform3D(Basis(Vector3.UP,car.yaw)*Basis(Vector3.RIGHT,-.11),p+Vector3.UP*.81+Vector3(car.direction().x,0,car.direction().y)*car.half_length())
 	if fp:
 		var view = cockpit[k-1]
 		view.position = p+Vector3.UP*(eye(k)+spring*.42)+Basis(Vector3.UP,car.yaw)*seat(k)
@@ -199,10 +241,16 @@ func pose(car,dt,fp):
 
 
 func eye(k):
+	if k==3 and active and active.traffic_kind>=0:
+		var cabin = Traffic.CABINS[active.traffic_kind]
+		return cabin.y+cabin.z*.55
 	return [1.61,1.49,1.5,1.22][k]
 
 
 func seat(k):
+	if k==3 and active and active.traffic_kind>=0:
+		var cabin = Traffic.CABINS[active.traffic_kind]
+		return Vector3(cabin.x*.51,0,cabin.w)
 	return Vector3(.36,0,.17) if k==3 else Vector3(0,0,.14)
 
 

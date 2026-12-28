@@ -136,7 +136,100 @@ func run():
 			game.relocate(game.hud.coord(key))
 			await physics_frame
 			check(city.pages.size()>=5 and city.pages.size()<=25,"Map at "+key)
+	game.start()
+	await physics_frame
+	check_theft()
 	game.menu(1)
 	OS.delay_msec(220)
 	print("Checks ",checks," failures ",failures)
 	quit(int(failures>0))
+
+
+func check_theft():
+	var traffic = game.traffic
+	var fleet = game.fleet
+	traffic.vehicles.clear()
+	var place = Vector2(2848.86,1762.62)
+	var forward = Vector2(.968,.25).normalized()
+	var side = Vector2(-forward.y,forward.x)
+	var key = InputEventKey.new()
+	key.keycode = KEY_F
+	key.pressed = true
+	for k in traffic.MODELS.size():
+		var agent = traffic.Driver.new()
+		agent.kind = k
+		agent.point = place
+		agent.forward = forward
+		agent.phase = 2.4
+		agent.color = Color("cb993a")
+		traffic.vehicles.append(agent)
+		traffic.draw_cars()
+		var tag = traffic.NAMES[k]
+		var before = fleet.vehicles.size()
+		if k==traffic.BUS:
+			game.relocate(place-forward*5.)
+			check(game.theft_target()==null,"Cannot take the bus from the rear")
+		game.relocate(agent.cab()+side*(traffic.HALF_WIDTH[k]+.73))
+		agent.speed = 8.
+		check(game.theft_target()==null,"Fast vehicles pass by "+tag)
+		agent.speed = 1.5
+		game.base_y += 8.
+		check(game.theft_target()==null,"Cannot steal from an overpass "+tag)
+		game.base_y -= 8.
+		game.air = .5
+		check(game.theft_target()==null,"Cannot steal mid jump "+tag)
+		game.air = 0.
+		check(game.theft_target()==agent,"Driver in reach "+tag)
+		game.sound.advance(.05,game,false)
+		game.automated = false
+		game._unhandled_input(key)
+		game.automated = true
+		var car = fleet.active
+		check(car and car.traffic_kind==k,"Take over "+tag)
+		if not car:
+			break
+		check(traffic.vehicles.is_empty() and traffic.batches[k].visible_instance_count==0,"NPC removed "+tag)
+		check(car.label()==tag and car.paint==agent.color and car.at==place and car.direction().is_equal_approx(forward),"Identity and pose "+tag)
+		check(car.half_length()==traffic.HALF_LENGTH[k] and car.half_width()==traffic.HALF_WIDTH[k],"Collision size "+tag)
+		check(car.moved and car.speed==0. and car.turns==-agent.phase,"Transfer at rest "+tag)
+		if k==0:
+			check(game.crowd.saying=="Hey! That's my ride!" and game.speech.speaker.active,"Driver protests on the footpath")
+		game.steal()
+		check(fleet.vehicles.size()==before+1 and fleet.active==car,"Single transfer "+tag)
+		game.sound.advance(.05,game,false)
+		check(game.sound.rider.stream==game.sound.SOUNDS[k] and not game.sound.voices.has(agent),"Engine transfer "+tag)
+		if k in [traffic.SCOOTER,traffic.BIKE]:
+			check(car.body.get_node("car").multimesh.mesh.get_aabb().end.y<1.4 and game.player.visible,"Only the player rides "+tag)
+		game.change_view()
+		check(fleet.cockpit[car.kind-1].visible and not car.body.visible,"First person "+tag)
+		game.change_view()
+		check(car.body.visible and not fleet.cockpit[car.kind-1].visible,"Chase view "+tag)
+		for j in 15:
+			game.move(1./60.,1.,.2,false,false)
+		check(car.at.distance_to(place)>.04,"Drive away "+tag)
+		for j in 30:
+			game.move(1./60.,0.,0.,true,false)
+		game.interact()
+		check(not fleet.active and car.body.visible,"Exit "+tag)
+		if fleet.active:
+			break
+		var parked = car.at
+		check(traffic.spawn_blocked(parked),"No respawn on top of "+tag)
+		check(not game.fits(parked-forward*(car.half_length()-.2),0.,0),"Parked body blocks walking "+tag)
+		var following = traffic.Driver.new()
+		following.lane = traffic.Lane.new([0.,0.,0.,-60.,7.,1,1,0])
+		following.forward = forward
+		following.point = parked-forward*(car.half_length()+2.5)
+		traffic.decide(following,parked+side*8.)
+		check(following.target==0.,"Traffic stops behind "+tag)
+		game.relocate(game.START+Vector2(310,0))
+		check(not car.body,"Stolen vehicle unloads "+tag)
+		game.relocate(parked+side*(car.half_width()+.76))
+		game.interact()
+		check(fleet.active==car and car.at==parked,"Re-enter after streaming "+tag)
+		if fleet.active:
+			game.interact()
+		# Return the road to its original state for the next model.
+		fleet.vehicles.erase(car)
+		fleet.parked.erase(car)
+		car.body.queue_free()

@@ -32,7 +32,7 @@ func sync(game):
 		put(game.player.position-Vector3.UP*game.air,Basis.IDENTITY,.5,.49)
 	for car in game.fleet.parked:
 		if car.at.distance_to(game.here)<56.:
-			put(game.tiles.point(car.at),Basis(Vector3.UP,car.yaw),game.fleet.WIDTH[car.kind]*1.46,game.fleet.LENGTH[car.kind]*1.27)
+			put(game.tiles.point(car.at),Basis(Vector3.UP,car.yaw),car.half_width()*1.46,car.half_length()*1.27)
 	for agent in game.traffic.vehicles:
 		if agent.point.distance_to(game.here)<56.:
 			var heading = Basis(Vector3.UP,atan2(-agent.forward.x,-agent.forward.y))

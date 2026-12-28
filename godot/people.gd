@@ -26,6 +26,18 @@ class Walker:
 	var pause := 0.
 	var returning := false
 
+	func place(start,finish,p,world):
+		a = start
+		b = finish
+		at = p
+		active = true
+		fall = null
+		pause = 0.
+		returning = false
+		actor.reset()
+		actor.position = world.point(at)
+		actor.show()
+
 
 func _ready():
 	for i in 14:
@@ -69,18 +81,45 @@ func fill(here):
 			var p = sites.pop_front()
 			if p[1] in used or p[2] in used:
 				continue
-			w.a = p[1]
-			w.b = p[2]
-			w.at = w.a.lerp(w.b,.25+.1*(w.actor.appearance%6))
-			w.active = true
-			w.fall = null
-			w.returning = false
-			w.actor.reset()
-			w.actor.show()
-			w.actor.position = world.point(w.at)
+			w.place(p[1],p[2],p[1].lerp(p[2],.25+.1*(w.actor.appearance%6)),world)
 			used.append(w.a)
 			used.append(w.b)
 			break
+
+
+func displaced_driver(agent):
+	# Reuse a pedestrian slot and place the driver on the closest walkable path.
+	var cab = agent.cab()
+	var slot = null
+	for w in walkers:
+		if not w.active:
+			slot = w
+			break
+		if w.fall or w.pause>0. or w==offended or w.at.distance_to(cab)<12.:
+			continue
+		if not slot or w.at.distance_to(cab)>slot.at.distance_to(cab):
+			slot = w
+	if not slot:
+		return
+	var distance = 24.
+	var path = []
+	for cell in world.street:
+		if (Vector2(cell)*128.+Vector2(64,64)).distance_to(cab)>120.:
+			continue
+		for row in world.street[cell].get("walk",[]):
+			var a = Vector2(row[0],row[1])
+			var b = Vector2(row[2],row[3])
+			var p = Geometry2D.get_closest_point_to_segment(cab,a,b)
+			var d = p.distance_to(cab)
+			if d<distance and not agent.contact(p,.55):
+				distance = d
+				path = [a,b,p]
+	if path.is_empty():
+		return
+	slot.place(path[0],path[1],path[2],world)
+	slot.pause = 2.5
+	slot.actor.rotation.y = atan2(slot.at.x-cab.x,slot.at.y-cab.y)
+	say(slot,"Hey! That's my ride!")
 
 
 func say(w,line):

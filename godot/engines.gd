@@ -45,7 +45,7 @@ func silence(speaker: AudioStreamPlayer3D):
 func motor(speaker: AudioStreamPlayer3D, kind: int, point: Vector3, revs: float, speed: float, rain: float, delta: float):
 	speaker.global_position = point + Vector3.UP * .55
 	speaker.volume_db = -17. + 4. * revs
-	if not speaker.playing:
+	if not speaker.playing or speaker.stream!=SOUNDS[kind]:
 		speaker.stream = SOUNDS[kind]
 		speaker.pitch_scale = revs
 		# Offset identical engines so their exhaust pulses don't line up.
@@ -82,7 +82,10 @@ func advance(dt,game,paused):
 		var revs = .8+speed*.035
 		if active.kind==3:
 			revs -= floor(speed/8.)*.14
-		motor(rider,Traffic.BIKE if active.kind==2 else Traffic.HATCHBACK,game.player.position,revs,speed,game.rain,dt)
+		var model = active.traffic_kind
+		if model<0:
+			model = Traffic.BIKE if active.kind==2 else Traffic.HATCHBACK
+		motor(rider,model,game.player.position,revs,speed,game.rain,dt)
 	else:
 		silence(rider)
 	var cars = game.traffic.vehicles

@@ -45,6 +45,7 @@ var frames := 0
 func _ready():
 	automated = "--test" in OS.get_cmdline_user_args()
 	traffic.world = tiles
+	traffic.fleet = fleet
 	crowd.world = tiles
 	sky.game = self
 	player.appearance = 2
@@ -145,6 +146,7 @@ func _unhandled_input(event):
 			return
 		match event.keycode:
 			KEY_E: interact()
+			KEY_F: steal()
 			KEY_C: change_view()
 			KEY_L: fleet.night = not fleet.night
 			KEY_N:
@@ -202,24 +204,87 @@ func fits(p: Vector2,yaw: float,k: int):
 	var key = Vector2i((p/128.).floor())
 	if not tiles.pages.has(key):
 		return false
-	var extent = Vector3(Fleet.WIDTH[k]*2.,1.22,maxf(.54,Fleet.LENGTH[k]*2.))
+	var car = fleet.active if k else null
+	var width = car.half_width() if car else Fleet.WIDTH[k]
+	var length = car.half_length() if car else Fleet.LENGTH[k]
+	var extent = Vector3(width*2.,1.22,maxf(.54,length*2.))
 	wall_query.shape.size = extent
 	wall_query.transform = Transform3D(Basis(Vector3.UP,yaw),tiles.point(p)+Vector3.UP*.8)
 	if get_world_3d().direct_space_state.intersect_shape(wall_query,1):
 		return false
+	var reach = Vector2(-sin(yaw),-cos(yaw))*maxf(0.,length-width)
 	for deck in tiles.bridge_list:
 		for post in deck.pylons:
-			if p.distance_to(post)<.43+Fleet.WIDTH[k] and base_y<deck.height-1.:
+			var nearest = Geometry2D.get_closest_point_to_segment(post,p-reach,p+reach) if car else p
+			if nearest.distance_to(post)<.43+width and base_y<deck.height-1.:
 				return false
 	for other in fleet.parked:
-		if other==fleet.active:
+		if other==fleet.active or other.at.distance_to(p)>length+width+other.half_length():
 			continue
-		if other.at.distance_squared_to(p)>23.:
+		if not car:
+			if other.distance(p)<width+other.half_width():
+				return false
 			continue
-		var reach = Vector2(-sin(yaw),-cos(yaw))*maxf(0.,Fleet.LENGTH[k]-Fleet.WIDTH[k])
-		if minf(other.distance(p),minf(other.distance(p+reach),other.distance(p-reach)))<Fleet.WIDTH[k]+Fleet.WIDTH[other.kind]:
+		var axis = other.direction()*(other.half_length()-other.half_width())
+		var points = Geometry2D.get_closest_points_between_segments(p-reach,p+reach,other.at-axis,other.at+axis)
+		if points[0].distance_to(points[1])<width+other.half_width():
 			return false
 	return true
+
+
+func in_reach(p: Vector2):
+	var target = tiles.point(p)
+	if absf(target.y-base_y)>1.25:
+		return false
+	var ray = PhysicsRayQueryParameters3D.create(player.position+Vector3.UP,target+Vector3.UP)
+	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+
+func theft_target():
+	if paused or intro>0. or fleet.active or fall or air>0. or vertical>0.:
+		return null
+	var best = 1.8
+	var nearest = null
+	for agent in traffic.vehicles:
+		if agent.speed>3. or agent.point.distance_squared_to(here)>49.:
+			continue
+		# Measure from the cab, so the back of a long bus is out of reach.
+		var cab = agent.cab()
+		var side = Vector2(-agent.forward.y,agent.forward.x)*traffic.HALF_WIDTH[agent.kind]
+		var distance = Geometry2D.get_closest_point_to_segment(here,cab-side,cab+side).distance_to(here)
+		if distance<best and in_reach(cab):
+			best = distance
+			nearest = agent
+	return nearest
+
+
+func steal():
+	if fleet.active or fall or paused or intro>0.:
+		return
+	var agent = theft_target()
+	if not agent:
+		message("Walk up to the driver of a stopped or slow vehicle")
+		return
+	traffic.vehicles.erase(agent)
+	traffic.draw_cars()
+	crowd.displaced_driver(agent)
+	enter(fleet.take(agent))
+	message(fleet.active.label()+"    /    C   Switch view     E   Exit when stopped")
+
+
+func enter(car):
+	fleet.active = car
+	car.fallen = false
+	car.speed = 0.
+	car.steer = 0.
+	car.braking = false
+	here = car.at
+	heading = car.yaw
+	base_y = tiles.ground(here)
+	swivel = 0.
+	player.position = tiles.point(here)
+	motion = Vector2.ZERO
+	look(0.,true)
 
 
 func interact():
@@ -234,30 +299,19 @@ func interact():
 			message("Stop before getting out")
 			return
 		var side = Vector2(-car.direction().y,car.direction().x)
-		for delta in [side,-side,-car.direction()*2.,car.direction()*2.]:
-			var p = car.at+delta*(Fleet.WIDTH[car.kind]+.79)
-			if fits(p,heading,0):
+		side *= car.half_width()+.79
+		var end = car.direction()*(car.half_length()+.79)
+		var door = car.at-car.direction()*fleet.seat(car.kind).z
+		for p in [door+side,door-side,car.at-end,car.at+end]:
+			if fits(p,heading,0) and not traffic.vehicles.any(func(v): return v.contact(p,.28)):
 				exit_at(p,false)
 				return
 		message("Leave more room to get out")
 		return
 	car = fleet.closest(here)
 	if car:
-		var ray = PhysicsRayQueryParameters3D.create(player.position+Vector3.UP,tiles.point(car.at)+Vector3.UP)
-		if get_world_3d().direct_space_state.intersect_ray(ray):
-			return
-		fleet.active = car
-		car.fallen = false
-		car.speed = 0.
-		car.steer = 0.
-		here = car.at
-		heading = car.yaw
-		base_y = tiles.ground(here)
-		swivel = 0.
-		player.position = tiles.point(here)
-		motion = Vector2.ZERO
-		fleet.pose(car,0.,first_person)
-		look(0.,true)
+		if in_reach(car.at):
+			enter(car)
 	elif crowd.talk(here):
 		player.greeting = 1.4
 	else:
@@ -340,11 +394,12 @@ func move(dt: float,gas: float,turn: float,brake: bool,sprint: bool):
 		var next = here+delta
 		var floor_y = tiles.ground(next) if car else tiles.stand(next,base_y)
 		var clear = absf(floor_y-base_y)<.67 and fits(next,heading,kind)
+		var width = car.half_width() if car else Fleet.WIDTH[0]
 		var nose = next
 		if car:
-			nose += car.direction()*signf(car.speed)*(Fleet.LENGTH[kind]-Fleet.WIDTH[kind])
+			nose += car.direction()*signf(car.speed)*(car.half_length()-width)
 		for agent in traffic.vehicles:
-			if agent.contact(nose,Fleet.WIDTH[kind]) or agent.contact(next,Fleet.WIDTH[kind]):
+			if agent.contact(nose,width) or agent.contact(next,width):
 				if (agent.point-here).dot(delta)>0.:
 					crash(agent)
 					return
@@ -352,7 +407,7 @@ func move(dt: float,gas: float,turn: float,brake: bool,sprint: bool):
 			here = next
 			base_y = floor_y
 			for w in crowd.walkers:
-				if w.active and not w.fall and w.at.distance_to(nose)<Fleet.WIDTH[kind]+.31 and absf(w.actor.position.y-base_y)<1.7:
+				if w.active and not w.fall and w.at.distance_to(nose)<width+.31 and absf(w.actor.position.y-base_y)<1.7:
 					crowd.hit(w,delta/dt)
 			if car:
 				car.at = here
@@ -387,7 +442,8 @@ func look(dt,snap := false):
 		camera.position = target+Basis(Vector3.UP,heading)*fleet.seat(k)
 		camera.rotation = Vector3(tilt,bearing,.07*car.lean if car else 0.)
 	else:
-		var offset = Basis(Vector3.UP,bearing)*Basis(Vector3.RIGHT,tilt-.084)*Vector3.BACK*(zoom+(.98 if k==3 else 0.))
+		var extra = maxf(.98,car.half_length()-.6) if k==3 else 0.
+		var offset = Basis(Vector3.UP,bearing)*Basis(Vector3.RIGHT,tilt-.084)*Vector3.BACK*(zoom+extra)
 		var dest = target+offset
 		var ray = PhysicsRayQueryParameters3D.create(target,dest)
 		var hit = get_world_3d().direct_space_state.intersect_ray(ray)

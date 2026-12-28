@@ -39,6 +39,7 @@ godot --path godot
 | Run on foot | Shift |
 | Jump or brake | Space |
 | Enter, exit at rest, pick up a fallen bike or talk | E |
+| Steal a stopped or slow vehicle while on foot | F |
 | First-person or third-person | C |
 | Look around and change follow distance | Mouse and wheel |
 | Horn or bell, headlights, mute | H, L, N |
@@ -47,6 +48,8 @@ godot --path godot
 | Fullscreen | F11 |
 
 Open the map to find parking areas, indicated by P. Drag to pan and scroll to zoom. Click to set a destination or search for a place. The arrow points directly towards the marker. Vehicles stay where you leave them during the session. Other drivers keep left and respond to traffic lights. The player has manual control.
+
+Walk up beside the driver of a vehicle in traffic. When the **F** prompt appears, press it to take over. A red light is a good opportunity. You can drive any of the nine traffic models, including the city bus and Safa tempo. Stop and press **E** to get out, then use **E** to get back in.
 
 ### Development
 
@@ -60,6 +63,7 @@ python scripts/extract.py
 python scripts/bake.py --output build/pilot
 python scripts/bake.py --city
 python scripts/details.py
+python scripts/riderless.py
 python tests/check_map.py
 godot --headless --path godot --import
 godot --headless --fixed-fps 60 --path godot -s ../tests/play.gd -- --test

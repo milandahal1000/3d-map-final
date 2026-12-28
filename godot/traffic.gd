@@ -11,6 +11,7 @@ const MODELS = [
 	preload("res://models/traffic/city_bus.glb"),
 	preload("res://models/traffic/safa_tempo.glb"),
 ]
+const NAMES = ["Hatchback", "Taxi", "Microbus", "Motorbike", "SUV", "Pickup", "Scooter", "City bus", "Safa tempo"]
 const PAINT = ["2b659d", "993e37", "c2c5c6", "46675d", "d9c9a9", "343741", "a94528",
 	"e7e1d8", "477781", "622f4a", "49526b", "cb993a", "4b423a", "83a3ad"]
 const HALF_LENGTH = [1.8, 1.8, 2.45, .97, 2.26, 2.26, .84, 4.24, 1.6]
@@ -45,6 +46,7 @@ var clock := 0.
 var previous := -1
 var think := 0.
 var world
+var fleet
 var serial := 0
 
 class Lane:
@@ -83,6 +85,9 @@ class Driver:
 	var phase := 0.
 	var stopped := 0.
 	var color: Color
+
+	func cab():
+		return point-forward*CABINS.get(kind,Vector4.ZERO).w
 
 	func contact(p: Vector2, radius: float):
 		var reach = forward*(HALF_LENGTH[kind]-HALF_WIDTH[kind]*.68)
@@ -176,6 +181,16 @@ func make_signal(lane,kit):
 			kit.box(world.point(p)+Vector3.UP*.029,Vector3(.36,.022,2.27),"f1eddf",basis)
 
 
+func spawn_blocked(p):
+	for agent in vehicles:
+		if agent.point.distance_squared_to(p)<121.:
+			return true
+	for car in fleet.parked:
+		if car.moved and car.at.distance_squared_to(p)<121.:
+			return true
+	return false
+
+
 func seed_local(here):
 	for lane_set in links.values():
 		if vehicles.size()>=LIMIT:
@@ -185,7 +200,7 @@ func seed_local(here):
 				continue
 			var p = lane.a.lerp(lane.b,.42)
 			var dist = p.distance_to(here)
-			if dist<13. or dist>95. or vehicles.any(func(v): return v.point.distance_to(p)<11.):
+			if dist<13. or dist>95. or spawn_blocked(p):
 				continue
 			var agent = Driver.new()
 			agent.kind = [BUS,TAXI,BIKE,TEMPO,MICROBUS,SUV,HATCHBACK,SCOOTER,PICKUP][serial%9] if lane.main else [BIKE,SCOOTER,HATCHBACK][serial%3]
@@ -241,6 +256,16 @@ func decide(car,here):
 		var ahead = gap.dot(car.forward)
 		if ahead>0. and ahead<25. and absf(gap.cross(car.forward))<HALF_WIDTH[car.kind]+HALF_WIDTH[other.kind]:
 			room = minf(room,ahead-HALF_LENGTH[car.kind]-HALF_LENGTH[other.kind]-1.4)
+	# Vehicles left in the street no longer have a lane or an AI driver.
+	for other in fleet.parked:
+		if not other.moved or other.at.distance_squared_to(car.point)>900.:
+			continue
+		var gap = other.at-car.point
+		var ahead = gap.dot(car.forward)
+		var along = other.direction()*(other.half_length()-other.half_width())
+		var lane_width = HALF_WIDTH[car.kind]+other.half_width()+absf(along.cross(car.forward))
+		if ahead>0. and absf(gap.cross(car.forward))<lane_width:
+			room = minf(room,ahead-HALF_LENGTH[car.kind]-other.half_width()-absf(along.dot(car.forward))-1.4)
 	var player = here-car.point
 	if player.dot(car.forward)>0. and absf(player.cross(car.forward))<HALF_WIDTH[car.kind]+.7:
 		room = minf(room,player.dot(car.forward)-HALF_LENGTH[car.kind]-2.7)

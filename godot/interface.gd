@@ -180,7 +180,7 @@ func draw_map():
 		if car.moved and car!=game.fleet.active:
 			var spot = project(car.at)
 			draw_circle(spot,6.,GOLD)
-			label(spot+Vector2(9,4),game.fleet.LABELS[car.kind],14,GOLD)
+			label(spot+Vector2(9,4),car.label(),14,GOLD)
 	var count = 0
 	var taken = []
 	for name_id in game.tiles.doc.places:
@@ -239,8 +239,8 @@ func draw_settings():
 	for i in 4:
 		label(Vector2(x+32,y+141+i*51),["Time","Weather","Graphics","Sound"][i],16,QUIET)
 		button(x+130,y+115+i*51,155,37,states[i],setting.bind(i))
-	for i in 8:
-		label(Vector2(x+330,y+132+i*28),["W A S D     Move or drive","Shift          Run","Space       Brake or jump","E                Enter, exit or talk","C                Switch camera","H / L          Horn or lights","M / X         Map or clear marker","Wheel       Camera distance"][i],15)
+	for i in 9:
+		label(Vector2(x+330,y+132+i*25),["W A S D     Move or drive","Shift          Run","Space       Brake or jump","E                Enter, exit or talk","F                Steal a slow vehicle","C                Switch camera","H / L          Horn or lights","M / X         Map or clear marker","Wheel       Camera distance"][i],15)
 	button(x+32,y+353,255,43,"Continue",game.menu.bind(0),true)
 	button(x+299,y+353,151,43,"City map",game.menu.bind(2))
 	button(x+462,y+353,148,43,"Quit",get_tree().quit)
@@ -272,14 +272,17 @@ func _draw():
 	var nearby = game.fleet.closest(game.here) if not car else null
 	var prompt = ""
 	if nearby:
-		prompt = "E    "+("Recover " if nearby.fallen else "Use ")+game.fleet.LABELS[nearby.kind]
+		prompt = "E    "+("Recover " if nearby.fallen else "Use ")+nearby.label()
 	elif not car and game.crowd.apology>0. and game.crowd.offended:
 		prompt = "E    Apologise"
 	elif not car:
 		for person in game.crowd.walkers:
 			if person.active and person.at.distance_to(game.here)<5.:
 				prompt = "E    Say hello"
-	if game.crowd.remaining>0.:
+	var target = game.theft_target()
+	if target:
+		prompt = "F    Steal "+game.traffic.NAMES[target.kind]+("      /      "+prompt if prompt else "")
+	elif game.crowd.remaining>0.:
 		prompt = game.crowd.saying
 	elif game.note_time>0.:
 		prompt = game.note
@@ -289,7 +292,7 @@ func _draw():
 		centered(w*.5,h-54,prompt,16)
 	if car:
 		box(w-198,h-120,176,96)
-		label(Vector2(w-178,h-91),game.fleet.LABELS[car.kind].to_upper(),13,MINT)
+		label(Vector2(w-178,h-91),car.label().to_upper(),13,MINT)
 		label(Vector2(w-178,h-46),"%02d"%roundi(absf(car.speed)*3.6),35)
 		label(Vector2(w-93,h-48),"km/h",15,QUIET)
 	if game.goal.is_finite():

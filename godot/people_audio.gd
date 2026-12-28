@@ -2,6 +2,7 @@ extends Node3D
 
 # Spoken lines stay in English in both subtitle languages.
 const LINES = {
+	"Hey! That's my ride!": [preload("res://audio/theft_m3.wav"), preload("res://audio/theft_f3.wav")],
 	"Hello!": [preload("res://audio/hello_m3.wav"), preload("res://audio/hello_f3.wav")],
 	"Slow down!": [preload("res://audio/slow_m3.wav"), preload("res://audio/slow_f3.wav")],
 	"Watch out!": [preload("res://audio/careful_m3.wav"), preload("res://audio/careful_f3.wav")],
