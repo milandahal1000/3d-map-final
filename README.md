@@ -81,7 +81,7 @@ Hold **W** to accelerate, **Shift** for extra speed and **A** or **D** to steer.
 
 If you walk, run or ride into a pedestrian, they fall in the direction of the impact. Higher speeds send them farther, until a wall, water or another vehicle stops them. They get up and rejoin their footpath.
 
-Hitting a vehicle knocks you down. A moving driver stops for at least four seconds and waits for the way to clear. After you get up, press **V** on open ground to ride again.
+Hitting a vehicle knocks you down. A moving driver stops for at least four seconds and waits for the way to clear. Your bike stays on its side at the crash site, even if you change stops. Follow the arrow and distance on foot or look for **Motorbike** on the map. Stand within 2.6 metres on open ground, face the direction you want to go and press **V** to pick it up and ride.
 
 ### Street traffic
 

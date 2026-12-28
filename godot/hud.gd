@@ -163,6 +163,10 @@ func description():
 
 
 func bike_hint():
+	if game.walker.fallen_bike and not game.walker.near_bike():
+		tips.text = lang("Return to the motorbike to pick it up.", "मोटरसाइकल उठाउन त्यसको नजिक जानुहोस्।")
+		tips.create_tween().tween_callback(refresh).set_delay(2.)
+		return
 	tips.text = lang("Stand on open ground to mount the motorbike.", "मोटरसाइकल चढ्न खुला ठाउँमा उभिनुहोस्।")
 	tips.create_tween().tween_callback(refresh).set_delay(2.)
 
@@ -843,7 +847,16 @@ func _process(_delta):
 				reply.text = lang(crowd.speech[0], crowd.speech[1])
 				dialogue.show()
 		action.text = ""
-		if crowd.offended and crowd.offended.actor.position.distance_to(here) < 26.:
+		if game.walker.fallen_bike and not game.walker.fall:
+			if game.walker.near_bike():
+				action.text = lang("V   Pick up and ride", "V   मोटरसाइकल उठाएर चढ्नुहोस्")
+			else:
+				var to_bike = game.walker.fallen_bike.global_position - here
+				var right = game.camera.basis.x
+				var angle = atan2(to_bike.dot(right), to_bike.dot(Vector3.UP.cross(right)))
+				var arrow = ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"][roundi(angle * 4. / PI)]
+				action.text = lang("%s   Motorbike   %.0f m", "%s   मोटरसाइकल   %.0f मि") % [arrow, to_bike.length()]
+		elif crowd.offended and crowd.offended.actor.position.distance_to(here) < 26.:
 			action.text = lang("E   Apologise", "E   माफी माग्नुहोस्")
 		elif not game.walker.bike.visible and crowd.neighbour(here):
 			action.text = lang("E   Namaste", "E   नमस्ते")

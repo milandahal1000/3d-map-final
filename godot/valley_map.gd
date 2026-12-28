@@ -221,6 +221,12 @@ func _draw():
 		draw_circle(target, 10., INK, true, -1., true)
 		draw_circle(target, 7., hud.GOLD, true, -1., true)
 		draw_circle(target, 3., INK)
+	if hud.game.walker.fallen_bike:
+		var bike = hud.game.walker.fallen_bike.global_position
+		var point = screen(Vector2(bike.x, bike.z))
+		draw_circle(point, 11., INK, true, -1., true)
+		draw_circle(point, 8., hud.GOLD, true, -1., true)
+		caption(point + Vector2.DOWN * 24., hud.lang("Motorbike", "मोटरसाइकल"), hud.TYPE, 15)
 	draw_circle(here, 7., PAPER, true, -1., true)
 	draw_circle(here, 5., PLAYER, true, -1., true)
 	if highlight.is_finite():

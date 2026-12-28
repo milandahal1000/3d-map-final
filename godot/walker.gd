@@ -10,9 +10,11 @@ const MAX_FALL_SPEED := 22.0
 const GROUND_ACCELERATION := 36.0
 const AIR_ACCELERATION := 15.0
 const FOLLOW_DISTANCE := 4.2
+const PICKUP_RANGE := 2.6
 
 var fall
 var fallen_bike: Node3D
+var dropping := false
 var impact_y: float
 var last_vehicle
 var feet := ShapeCast3D.new()
@@ -69,9 +71,9 @@ func _ready():
 
 
 func end_fall():
-	if fallen_bike:
-		fallen_bike.queue_free()
-		fallen_bike = null
+	if dropping:
+		set_lean(1.)
+		dropping = false
 	avatar.rig.helmet(false)
 	avatar.reset()
 	velocity = Vector3.ZERO
@@ -100,13 +102,31 @@ func dismount():
 	avatar.reset()
 
 
+func set_lean(amount: float):
+	fallen_bike.rotation.z = -1.37 * amount
+	fallen_bike.position.y = impact_y + .24 * amount
+
+
+func near_bike() -> bool:
+	return fallen_bike != null and position.distance_squared_to(fallen_bike.global_position) <= PICKUP_RANGE ** 2
+
+
 func toggle_bike(city, camera) -> bool:
 	if fall:
 		return false
 	if bike.visible:
 		dismount()
 		step_off = .35
-	elif grounded and bike.fits(city, position, camera.rotation.y):
+	elif grounded and (not fallen_bike or near_bike()) and bike.fits(city, position, camera.rotation.y):
+		if fallen_bike:
+			# Leave the bike down if a wall or railing separates it from the rider.
+			var ray = PhysicsRayQueryParameters3D.create(position + Vector3.UP,
+					fallen_bike.global_position + Vector3.UP * .45, 1)
+			if get_world_3d().direct_space_state.intersect_ray(ray):
+				return false
+			fallen_bike.hide()
+			fallen_bike.queue_free()
+			fallen_bike = null
 		buffered_ticks = 0
 		jump_held = false
 		grace_ticks = 0
@@ -209,11 +229,13 @@ func crash(car, motion: Vector2):
 	var push = away.normalized()
 	if bike.visible:
 		# The dropped bike stays where it struck the vehicle.
-		impact_y = position.y
+		impact_y = global_position.y
+		dropping = true
 		fallen_bike = bike.model.duplicate()
-		add_child(fallen_bike)
+		# Keep the wreck visible even while the player changes camera modes.
+		get_parent().add_child(fallen_bike)
 		fallen_bike.top_level = true
-		fallen_bike.global_transform = Transform3D(Basis(Vector3.UP, avatar.rotation.y), position)
+		fallen_bike.global_transform = Transform3D(Basis(Vector3.UP, avatar.rotation.y), global_position)
 		bike.hide()
 		bike.reset_pose()
 		bike.speed = 0.
@@ -268,10 +290,8 @@ func contacts(city, old: Vector3, motion: Vector2):
 func move(direction, camera, city, delta):
 	if fall:
 		fall.advance(avatar, delta)
-		if fallen_bike:
-			var lean = smoothstep(0., .4, fall.time)
-			fallen_bike.rotation.z = -1.37 * lean
-			fallen_bike.position.y = impact_y + .24 * lean
+		if dropping:
+			set_lean(smoothstep(0., .4, fall.time))
 		direction = Vector3(fall.velocity.x, 0., fall.velocity.y)
 	var planar = Vector2(velocity.x, velocity.z)
 	var target = Vector2(direction.x, direction.z)

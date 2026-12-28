@@ -140,6 +140,7 @@ func run():
 		body.bike.speed = 10.
 		body.move(Vector3.FORWARD * 10., camera, city, dt)
 		check(body.fall and body.fallen_bike and not body.bike.visible, "Rider thrown clear")
+		var impact = body.fallen_bike.global_position
 		check(not body.toggle_bike(city, camera), "Cannot remount while down")
 		traffic.last = start
 		traffic.refill = 10.
@@ -147,7 +148,16 @@ func run():
 			traffic.advance(dt, body.position, true)
 			body.move(Vector3.ZERO, camera, city, dt)
 		check(car.point == start and car.speed == 0., "Vehicle held during recovery")
-		check(not body.fall and not body.fallen_bike, "Recover on foot")
+		check(not body.fall and body.fallen_bike and not body.bike.visible, "Recover on foot")
+		body.place(10., 0., city, camera)
+		body.grounded = true
+		check(not body.toggle_bike(city, camera), "Cannot summon a crashed bike from afar")
+		check(body.fallen_bike.global_position.is_equal_approx(impact + Vector3.UP * .24),
+				"Bike stays at the crash after moving away")
+		body.place(1.9, 0., city, camera)
+		body.grounded = true
+		check(body.toggle_bike(city, camera) and not body.fallen_bike and body.bike.visible,
+				"Pick up and ride from nearby open ground")
 		for tick in 110:
 			traffic.advance(dt, Vector3(10, 0, 0), false)
 		check(car.stopped == 0. and car.speed > 0., "Driver resumes after hold")
