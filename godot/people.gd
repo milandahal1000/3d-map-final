@@ -1,7 +1,5 @@
 extends Node3D
 
-signal spoken(person,line: String)
-
 const OUTFITS = preload("res://models/crowd.res")
 const Pedestrian = preload("res://pedestrian.gd")
 const Impact = preload("res://impact.gd")
@@ -119,25 +117,24 @@ func displaced_driver(agent):
 	slot.place(path[0],path[1],path[2],world)
 	slot.pause = 2.5
 	slot.actor.rotation.y = atan2(slot.at.x-cab.x,slot.at.y-cab.y)
-	say(slot,"Hey! That's my ride!")
+	caption("Hey! That's my ride!")
 
 
-func say(w,line):
+func caption(line: String):
 	saying = line
 	remaining = 2.25
-	spoken.emit(w,line)
 
 
 func talk(here):
 	if offended and offended.active and apology>0. and offended.at.distance_to(here)<25.:
-		say(offended,"Thanks. Please go slowly.")
+		caption("Thanks. Please go slowly.")
 		offended = null
 		return true
 	for w in walkers:
 		if w.active and not w.fall and w.at.distance_to(here)<5.:
 			w.pause = 1.6
 			w.actor.greeting = 1.38
-			say(w,"Hello!")
+			caption("Hello!")
 			return true
 	return false
 
@@ -146,7 +143,7 @@ func hit(w,push):
 	offended = w
 	apology = 8.
 	w.fall = Impact.new(push,push.length())
-	say(w,"Watch out!")
+	caption("Watch out!")
 
 
 func advance(dt,here,velocity):
@@ -188,7 +185,7 @@ func advance(dt,here,velocity):
 				travel = 0.
 			if remaining<=0. and velocity.length()>4. and distance<9.:
 				if Geometry2D.get_closest_point_to_segment(w.at,here,here+velocity*.8).distance_to(w.at)<1.64:
-					say(w,"Slow down!")
+					caption("Slow down!")
 			var dir = goal-w.at
 			actor.rotation.y = rotate_toward(actor.rotation.y,atan2(-dir.x,-dir.y),dt*6.)
 			w.at = w.at.move_toward(goal,travel*dt)

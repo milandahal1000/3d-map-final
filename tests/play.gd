@@ -66,9 +66,15 @@ func run():
 	game.interact()
 	check(fleet.active==bike and not bike.fallen,"Recover parked bike")
 	game.interact()
-	var ped = game.crowd.walkers[0]
-	game.crowd.say(ped,"Hello!")
-	check(game.speech.voice.stream in game.speech.LINES["Hello!"],"English greeting")
+	var ped = game.crowd.walkers.filter(func(w): return w.active)[0]
+	var steps = game.footsteps
+	steps.set_audible(false)
+	steps.set_audible(true)
+	check(game.crowd.talk(ped.at) and game.crowd.saying=="Hello!","Greeting caption")
+	check(steps.get_children().all(func(s): return not s.playing),"Greeting stays silent")
+	var next_step = steps.feet[steps.cursor]
+	game.player.footstep.emit(2.)
+	check(next_step.stream in steps.STEPS and next_step.playing,"Footstep effects remain enabled")
 	game.crowd.hit(ped,Vector2(2,0))
 	var slow = ped.fall.velocity.length()
 	game.crowd.hit(ped,Vector2(14,0))
@@ -193,7 +199,7 @@ func check_theft():
 		check(car.half_length()==traffic.HALF_LENGTH[k] and car.half_width()==traffic.HALF_WIDTH[k],"Collision size "+tag)
 		check(car.moved and car.speed==0. and car.turns==-agent.phase,"Transfer at rest "+tag)
 		if k==0:
-			check(game.crowd.saying=="Hey! That's my ride!" and game.speech.speaker.active,"Driver protests on the footpath")
+			check(game.crowd.saying=="Hey! That's my ride!" and game.crowd.walkers.any(func(w): return w.active and w.pause>2.),"Driver protests on the footpath")
 		game.steal()
 		check(fleet.vehicles.size()==before+1 and fleet.active==car,"Single transfer "+tag)
 		game.sound.advance(.05,game,false)

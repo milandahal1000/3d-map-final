@@ -76,7 +76,7 @@ The data bake uses metres east and south of the UTM 45N projection of 85.3066° 
 
 ### Desktop exports
 
-Install the Godot 4.8 Linux and Windows release templates, then run `python scripts/desktop.py` on Linux. Set the `GODOT` environment variable to the absolute engine path if necessary. It writes both verified ZIPs to `build/`. The production map, English voices, vehicle sounds and generated materials are bundled.
+Install the Godot 4.8 Linux and Windows release templates, then run `python scripts/desktop.py` on Linux. Set the `GODOT` environment variable to the absolute engine path if necessary. It writes both verified ZIPs to `build/`. The production map, footsteps, vehicle sounds and generated materials are bundled. Character dialogue appears on screen only.
 
 ### Credits
 
@@ -84,4 +84,4 @@ Map database © [OpenStreetMap contributors](https://www.openstreetmap.org/copyr
 
 Terrain produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA. All rights reserved.
 
-[Godot Engine notices](docs/Godot-COPYRIGHT.txt) · [Noto fonts license](godot/fonts/OFL.txt) · English pedestrian speech generated using eSpeak NG.
+[Godot Engine notices](docs/Godot-COPYRIGHT.txt) · [Noto fonts license](godot/fonts/OFL.txt)

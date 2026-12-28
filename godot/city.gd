@@ -8,7 +8,7 @@ var tiles = preload("res://tiles.gd").new()
 var fleet = Fleet.new()
 var traffic = preload("res://traffic.gd").new()
 var crowd = preload("res://people.gd").new()
-var speech = preload("res://people_audio.gd").new()
+var footsteps = preload("res://people_audio.gd").new()
 var sound = preload("res://engines.gd").new()
 var contacts = preload("res://contacts.gd").new()
 var sky = preload("res://sky.gd").new()
@@ -50,11 +50,11 @@ func _ready():
 	sky.game = self
 	player.appearance = 2
 	player.outfit = crowd.OUTFITS.get_item_mesh(2)
-	for node in [tiles,player,fleet,traffic,camera,crowd,speech,sound,sky,horn,chain,contacts]:
+	for node in [tiles,player,fleet,traffic,camera,crowd,footsteps,sound,sky,horn,chain,contacts]:
 		add_child(node)
 	fleet.build(tiles)
-	speech.setup(crowd,player)
-	speech.advance(true)
+	footsteps.setup(crowd,player)
+	footsteps.set_audible(true)
 	chain.stream = preload("res://audio/chain.wav")
 	chain.volume_db = -16
 	horn.volume_db = -9
@@ -125,7 +125,7 @@ func _notification(what):
 		return
 	# Allow the audio thread to finish releasing its short positional clips.
 	sound.advance(.01,self,true)
-	speech.advance(false)
+	footsteps.set_audible(false)
 
 
 func _unhandled_input(event):
@@ -182,7 +182,7 @@ func menu(page):
 	paused = page!=0
 	hud.panel(page)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if paused else Input.MOUSE_MODE_CAPTURED
-	speech.advance(not paused and not sound.muted)
+	footsteps.set_audible(not paused and not sound.muted)
 	sound.advance(.01,self,paused)
 	if paused:
 		chain.stop()
@@ -472,7 +472,7 @@ func simulate(dt):
 	traffic.advance(dt,here)
 	traffic.draw_cars()
 	crowd.advance(dt,here,motion)
-	speech.advance(not sound.muted)
+	footsteps.set_audible(not sound.muted)
 	sound.advance(dt,self,false)
 	sky.track(dt)
 	contacts.sync(self)
