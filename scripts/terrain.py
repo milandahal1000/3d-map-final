@@ -6,6 +6,7 @@ import random
 from collections import Counter
 
 import city_data
+import footpaths
 import mapbox_earcut
 import numpy as np
 import rasterio
@@ -254,13 +255,20 @@ def paint(data, bounds=None):
         for layer, color in zip(layers, colors):
             layer.polygon(pos(row["outer"]), color)
     for row in sorted(data["roads"], key=lambda r: r["width_m"]):
-        points = pos(row["line"])
-        wide = row["width_m"] * SCALE
+        points = pos(footpaths.plaza_path(row))
+        wide = (1.5 if row["id"] == "way/197122576" else row["width_m"]) * SCALE
         road = row["tags"]["highway"] not in ("footway", "steps", "pedestrian", "living_street")
         if row["tags"].get("bridge", "no") == "no":
             layers[0].line(points, "#960000" if road else "#510000", round(wide + 1.6), joint="curve")
             layers[0].line(points, "#ff0000" if road else "#2a0000", round(wide), joint="curve")
         layers[1].line(points, "#fff6da", round(max(5, wide)), joint="curve")
+    if not bounds:
+        # The plinths in landmark_models extend past the mapped temple walls.
+        # Leave a stone margin on both sides of the narrow Durbar Square lane.
+        for x, n, yaw, size in [(-35.67, 45.75, -17.5, 24.93), (-23.24, 65.29, -22.24, 13.22)]:
+            r = size / 2 + .8
+            plinth = rotate(box(x-r, n-r, x+r, n+r), yaw)
+            layers[0].polygon(pos(plinth.exterior.coords), "black")
     for b in data["buildings"]:
         shadow.polygon(pos(b["outer"]), 200)
         layers[1].polygon(pos(b["outer"]), "#804638" if b["class"] == "temple_pagoda" else "#ab866e")
@@ -269,7 +277,7 @@ def paint(data, bounds=None):
             layers[1].polygon(pos(h), "#dec9a9")
     # Ink in the joints and at the edge of plinths, even on the low graphics preset.
     for row in data["roads"]:
-        points = pos(row["line"])
+        points = pos(footpaths.plaza_path(row))
         shadow.line(points, fill=58, width=round((row["width_m"] + 1.2) * SCALE), joint="curve")
         shadow.line(points, fill=0, width=round(row["width_m"] * SCALE), joint="curve")
     ao = Image.blend(

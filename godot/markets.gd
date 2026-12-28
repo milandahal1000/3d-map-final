@@ -6,7 +6,7 @@ const BRASS = Color("dda94a")
 const CLOTH = ["bd4037", "2b7679", "e9b345", "a13567", "378b54", "3a5397"]
 
 # East, south, footprint width and number of roofs.
-const ASAN_SHRINES = [[573.5, -389.8, 3.3, 3], [562.33, -399.23, 3.15, 2]]
+const ASAN_SHRINES = [[576.1, -390.6, 3.3, 3], [563.03, -399.83, 3.15, 2]]
 const PLINTH = .27
 const OVERHANG = .93
 const TIER_SCALE = .68
@@ -51,7 +51,7 @@ static func build(city):
 	# The Annapurna point sits on the edge of Siddhidas Marga. Set the base back from the lane.
 	for row in ASAN_SHRINES:
 		shrine(city, row[0], row[1], row[2], row[2], row[3])
-	shrine(city, 287.5, -235., 5., 12., 1)
+	shrine(city, 286.2, -236.7, 5., 12., 1)
 	for point in [[550, -392], [553, -392.5], [551, -389], [560, -384], [570.9, -392.5], [575, -394], [578, -394]]:
 		stall(city, point[0], point[1], false)
 	for point in [[302, -230], [305, -231], [304, -226], [301, -226], [291, -242.5], [293.8, -242], [283.2, -226]]:

@@ -23,6 +23,17 @@ MIN_LENGTH = 11
 FOOT = {"pedestrian", "footway", "path", "steps"}
 
 
+def plaza_path(road):
+    # The Vatsala steps project farther west than the surveyed temple walls.
+    # Bend the walk through the square while preserving both junctions.
+    if road["id"] == "way/197122576":
+        points = list(road["line"])
+        x, north = points[1]
+        points[1] = (x - 4.25, north)
+        return points
+    return road["line"]
+
+
 def pavements(layer):
     for area in layer["areas"]:
         if area["id"] == "way/184884797":
@@ -36,7 +47,7 @@ def pavements(layer):
             continue
         if tags.get("access", "yes") not in ("yes", "designated", "official", "permissive"):
             continue
-        line = LineString(road["line"])
+        line = LineString(plaza_path(road))
         if tags["highway"] in FOOT:
             yield line
         elif tags.get('bridge', 'no') == 'no':

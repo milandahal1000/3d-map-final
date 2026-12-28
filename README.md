@@ -404,8 +404,9 @@ uv pip install -r scripts/requirements.txt
 .venv/bin/python scripts/public_transport.py
 .venv/bin/python scripts/engines.py
 .venv/bin/python scripts/shop_signs.py
-.venv/bin/python -m unittest discover -s tests -v
 ```
+
+Finish with the [offline cache rebuild](docs/streaming.md#rebuilding-the-offline-cache) so the building setbacks, shop placements, terrain masks and footpaths match. Then run `.venv/bin/python -m unittest discover -s tests -v`.
 
 The optional sign generator uses Pillow with libraqm to shape Devanagari. The project includes the finished signs. Terrain generation also updates the app copy of the landmark records. Python builds the landmark studies directly as textured glTF assets. Import the project again after regeneration. The source includes no Blender scenes. See [the original specification](Kathmandu_Pre2015_3D_Spec.md) for the broader project.
 

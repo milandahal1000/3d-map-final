@@ -60,6 +60,19 @@ class FootpathsTest(unittest.TestCase):
                     self.assertGreater(footprint.distance(segments[j]), half_width + .2)
                 self.assertFalse(any(footprint.intersects(other) for other in parked[:i]))
 
+    def test_plinth_clearance(self):
+        # The steps and bell platform extend beyond the Vatsala wall polygon.
+        x, y, yaw, *_ = self.city["valley"]["bhaktapur"]["pin"]
+        base = box(-4.8, -4.8, 4.8, 4.8).union(box(-4, -10.6, 4, -4.8)).union(box(-5.1, -.68, -4.8, .68))
+        temple = translate(rotate(base, -yaw, origin=(0, 0)), x, -y)
+        paths = STRtree(self.paths)
+        self.assertGreater(temple.distance(self.paths[paths.nearest(temple)]), 1.2)
+        source = (MAP.parent / "markets.gd").read_text().split("const ASAN_SHRINES = ", 1)[1]
+        for x, z, width, _ in ast.literal_eval(source.splitlines()[0]):
+            r = width * .5
+            plinth = box(x-r, z-r, x+r, z+r)
+            self.assertGreater(plinth.distance(self.paths[paths.nearest(plinth)]), 1.1)
+
     def test_carriageways(self):
         tree = STRtree(self.paths)
         for name in ("extension", "bhaktapur", "lalitpur", "north"):

@@ -17,6 +17,7 @@ func setup(city):
 	)
 	var flames = row(flame, [[.013, .024, .015], [.024, .018, .03], [.018, 0., .047]])
 	var north = city.models.kal_bhairav[0].transform.rotated_local(Vector3.UP, PI)
+	var asan = city.Markets.ASAN_SHRINES[0]
 	var ledges = [
 		north.translated_local(Vector3(0, .66, .96)),
 		# Both dates retain these lower steps, below the damaged upper tiers.
@@ -25,7 +26,7 @@ func setup(city):
 		# West step between the two brass posts at the Asan shrine in markets.gd.
 		Transform3D(
 			Basis(Vector3.UP, -PI / 2.).scaled(Vector3.ONE * .8),
-			Vector3(573.5 - 1.56, city.height_at(573.5, -389.8) + .27, -389.8)
+			Vector3(asan[0] - 1.56, city.height_at(asan[0], asan[1]) + city.Markets.PLINTH, asan[1])
 		),
 	]
 	for bay in [73, 77]:

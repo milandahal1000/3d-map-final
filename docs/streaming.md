@@ -18,6 +18,8 @@ The game keeps shared materials, a coarse horizon, navigation and place indexes,
 
 The source maps retain the surveyed outlines. The playable map reserves the full road width plus 90 cm on each side, and the 1.3 m sidewalk plus 55 cm on each side. The bake includes the extended approaches to the bridges. Rounding corners and simplifying the new wall edges can use part of that margin. The district mesh test checks for at least 75 cm beyond the road and 40 cm beyond the sidewalk.
 
+The hand-built Vatsala temple has steps outside its surveyed footprint. The [painted walk and pedestrian route](../screenshots/vatsala-path.png) bend west together around the steps. The narrow lane in Kathmandu Durbar Square leaves a margin around the Maju Dega and Narayan temple platforms. At Asan and Indra Chowk the shrine bases sit back from the paths.
+
 When a street divides a lot, the largest connected piece supplies the new walls, collision geometry and roof. A trimmed lot needs at least 4 m² and room for a 1.3 m diameter circle. The city, north and Lalitpur catalogs record omitted IDs in `omitted_buildings`, with `omitted_details` for the detailed core. The historical map uses 133,069 footprints. The contemporary layer adds 24,322.
 
 The bake checks terrain vertices within the lot and intersections with the edges and diagonals of terrain cells. The first floor is 6 cm above the highest point. The foundation extends 8 cm below the lowest point to close seams. Both the foundation and the facade use one wall surface. The game streams the finished geometry and does no polygon cutting during a ride.
