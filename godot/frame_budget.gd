@@ -10,6 +10,7 @@ var frames := 0
 var elapsed := 0.
 var late := 0
 var fast_windows := 0
+var stalls := 0
 var last_usec := 0
 
 
@@ -19,6 +20,7 @@ func reset():
 	elapsed = 0.
 	late = 0
 	fast_windows = 0
+	stalls = 0
 	last_usec = 0
 
 
@@ -36,9 +38,19 @@ func update(view: Viewport, paused: bool):
 
 
 func sample(ms: float):
-	# A scene load or a window switch should not lower the next street's quality.
+	# Ignore isolated scene loads. A sustained run below 8 FPS previously
+	# discarded every sample, leaving Auto stuck at native resolution.
 	if ms > 120.:
+		stalls += 1
+		if stalls == 3:
+			level = maxi(0, level - 2)
+			stalls = 0
+			frames = 0
+			elapsed = 0.
+			late = 0
+			fast_windows = 0
 		return
+	stalls = 0
 	elapsed += ms
 	frames += 1
 	if ms > 33.334:
