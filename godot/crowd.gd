@@ -98,11 +98,12 @@ func draw_pavement(_tile, data: PackedByteArray):
 			var end_left = curb_point(p + side)
 			var end_right = curb_point(p - side)
 			if not city.rani_cut.has_point(p) and city.bridges.deck_height(p) == -INF:
-				vertices.append_array([left, right, end_left, end_left, right, end_right])
+				# Clockwise from above, so the renderer keeps the upward lighting normal.
+				vertices.append_array([left, end_left, right, end_left, end_right, right])
 				# Preserve the kerb and grate pattern around bends and at tile cuts.
 				var u = start.z + j * segment
 				var v = start.z + (j + 1) * segment
-				uv.append_array([Vector2(0,u), Vector2(1,u), Vector2(0,v), Vector2(0,v), Vector2(1,u), Vector2(1,v)])
+				uv.append_array([Vector2(0,u), Vector2(0,v), Vector2(1,u), Vector2(0,v), Vector2(1,v), Vector2(1,u)])
 			left = end_left
 			right = end_right
 	if vertices.is_empty():
