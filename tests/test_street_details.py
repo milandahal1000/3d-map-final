@@ -1,5 +1,6 @@
 """Check delivered street furniture in Godot coordinates, including tile edges."""
 from pathlib import Path
+import json
 import struct
 import unittest
 import zlib
@@ -45,6 +46,18 @@ class StreetDetails(unittest.TestCase):
         for segments, radius in [(walks, .73), (drives, 1.64)]:
             tree = geo.STRtree(geo.linestrings(segments))
             self.assertFalse(tree.query(poles, predicate="dwithin", distance=radius).size)
+
+    def test_destination_approaches(self):
+        # A direct walk into Dattatreya Square previously grazed a pole.
+        approaches = []
+        for filename in ("districts.json", "bhaktapur_walks.json", "lalitpur_walks.json"):
+            for row in json.loads((MAP / filename).read_text()):
+                route = geo.LineString([row["spawn"][:2], row["target"][:2]])
+                approaches.append(geo.LineString([route.coords[0], route.interpolate(20.)]))
+        routes = geo.STRtree(approaches)
+        for kind in ("utilities", "verges", "fronts"):
+            centers = geo.points(self.records(kind)[:, :2].astype(float))
+            self.assertFalse(routes.query(centers, predicate="dwithin", distance=1.20).size, kind)
 
     def test_verges(self):
         rows = self.records("verges").astype(float)

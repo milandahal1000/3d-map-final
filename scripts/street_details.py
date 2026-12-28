@@ -47,7 +47,19 @@ def walkways():
     paths = np.fromfile(MAP / "footpaths.bin", "<f4").reshape(-1, 4)
     xy = paths[:, :2] * [1, -1]
     segments = np.stack((xy[:-1], xy[1:]), axis=1)
-    return STRtree(geo.linestrings(segments[paths[:-1, 2] < paths[:-1, 3]]))
+    walks = list(geo.linestrings(segments[paths[:-1, 2] < paths[:-1, 3]]))
+    # The first steps from a map pin can cross an open square without an
+    # explicit footpath. Reserve the approach as well as the NPC routes.
+    entrances = [(r["spawn"], r["target"]) for name in
+                 ("districts", "bhaktapur_walks", "lalitpur_walks") for r in read(name)]
+    entrances.extend((r["spawn"], (r["pin"][0], -r["pin"][1]))
+                     for r in read("stream_city")["valley"].values())
+    for spawn, target in entrances:
+        start = np.array(spawn[:2]) * (1, -1)
+        delta = np.array(target[:2]) * (1, -1) - start
+        end = start + delta * (20. / max(20., np.linalg.norm(delta)))
+        walks.append(LineString([start, end]).buffer(.6))
+    return STRtree(walks)
 
 
 def occupied(city, layers):
