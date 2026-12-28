@@ -1,7 +1,7 @@
 extends SceneTree
 
 const Kit = preload("res://valley_kit.gd")
-const TYPES = ["PowerPole", "Chiya", "Kirana", "Dhaka", "Understory", "Marigolds", "Bench"]
+const TYPES = ["PowerPole", "RoadLamp", "Chiya", "Kirana", "Dhaka", "Understory", "Marigolds", "Bench"]
 var failures := 0
 var seen := {}
 
@@ -37,7 +37,7 @@ func inspect_tile(key, tile):
 			seen[id] = seen.get(id, 0) + mm.instance_count
 			if id == "PowerPole":
 				poles += mm.instance_count
-			if id != "Understory":
+			if id not in ["Understory", "RoadLamp"]:
 				solid += mm.instance_count
 			# The dummy renderer discards the per-instance transform buffer.
 			# test_street_details.py also checks every tile in the baked files.
@@ -68,7 +68,9 @@ func run():
 		var p = game.walker.position
 		var center = Vector2i((Vector2(p.x,p.z) / 80.).floor())
 		check(street.active.size() == 25, stop + " Medium window")
+		check(street.lighting.blocks.size() == street.active.size(), stop + " retained old lights")
 		for key in street.active:
+			check(street.lighting.blocks.has(key), stop + " missing light records")
 			var offset = (key - center).abs()
 			check(maxi(offset.x,offset.y) <= 2, stop + " loaded a distant tile")
 			inspect_tile(key, street.active[key])

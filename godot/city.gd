@@ -853,6 +853,7 @@ func lamp_glow(positions):
 
 
 func electricity(amount):
+	neighborhood.lighting.electricity(amount)
 	ground.set_shader_parameter("electricity", amount)
 	facade.set_shader_parameter("electricity", amount)
 	halos.visible = amount > 0.

@@ -23,6 +23,7 @@ var utilities = preload("res://tile_store.gd").new("utilities")
 var verges = preload("res://tile_store.gd").new("verges")
 var leaves := ShaderMaterial.new()
 var flowers := ShaderMaterial.new()
+var lighting = preload("res://street_lighting.gd").new()
 var wire := ShaderMaterial.new()
 var active := {}
 var last := Vector2i.MAX
@@ -31,6 +32,7 @@ var flags := ShaderMaterial.new()
 
 
 func _ready():
+	add_child(lighting)
 	flags.shader = preload("res://flags.gdshader")
 	wire.shader = preload("res://cable.gdshader")
 	leaves.shader = preload("res://verge.gdshader")
@@ -44,8 +46,9 @@ func stream(here: Vector2, modern: bool, detail: int):
 	if last == tile and previous == level:
 		return
 	if previous != level:
-		for node in active.values():
-			node.queue_free()
+		for key in active:
+			lighting.retire(key)
+			active[key].queue_free()
 		active.clear()
 	last = tile
 	previous = level
@@ -53,6 +56,7 @@ func stream(here: Vector2, modern: bool, detail: int):
 	var rect = Rect2i(tile - Vector2i.ONE * radius, Vector2i.ONE * (radius * 2 + 1))
 	for key in active.keys():
 		if not rect.has_point(key):
+			lighting.retire(key)
 			active[key].queue_free()
 			active.erase(key)
 	for x in range(rect.position.x, rect.end.x):
@@ -70,6 +74,7 @@ func block(key, modern, detail):
 	power_lines(key, parent, items, detail)
 	storefronts(key, parent, items, detail)
 	plant_verge(key, parent, items, detail)
+	lighting.register_block(key, parent, items, detail)
 	var rows = shops.read(key).to_float32_array()
 	for i in range(0, rows.size(), 6):
 		var kind = int(rows[i])
@@ -101,8 +106,10 @@ func block(key, modern, detail):
 		var batch = MultiMeshInstance3D.new()
 		batch.multimesh = mm
 		batch.visibility_range_end = [55., 92., 130., 178.][detail]
-		if id == "PowerPole":
+		if id in ["PowerPole", "RoadLamp"]:
 			batch.visibility_range_end = POLE_RANGE[detail]
+		if id == "RoadLamp" or id in STORES:
+			batch.material_override = lighting.fixtures
 		if id == "Flags":
 			batch.material_override = flags
 		if id in VERGES:
@@ -220,12 +227,15 @@ func power_lines(key, parent, items, detail):
 	var concrete = CylinderShape3D.new()
 	concrete.height = 7.68
 	concrete.radius = .14
-	for i in range(0, rows.size(), 6):
+	for i in range(0, rows.size(), 7):
 		var x = rows[i]
 		var z = rows[i+1]
 		var a = Vector3(x, city.terrain_height(x,z), z)
 		var basis = Basis(Vector3.UP, rows[i+2])
 		poles.append(Transform3D(basis, a))
+		if rows[i+6] != 0.:
+			var arm = basis if rows[i+6] > 0. else basis.rotated(Vector3.UP, PI)
+			items.get_or_add("RoadLamp", []).append(Transform3D(arm, a))
 		var col = CollisionShape3D.new()
 		col.shape = concrete
 		col.position = a + Vector3.UP * concrete.height * .5

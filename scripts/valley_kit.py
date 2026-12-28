@@ -343,6 +343,19 @@ for i in range(14):
     rod(coil(i*math.tau/14), coil((i+1)*math.tau/14), .038, "2c2824", 5)
 part("PowerPole")
 
+# Cyan is a mask for the powered glass in fixture.gdshader. The bent arm
+# points down local +X, towards the mapped lane on either side of the street.
+bulb = "00ffff"
+for y in (4.62, 4.89):
+    rod((0,y-.038,0), (0,y+.038,0), .142, iron, 10)
+rod((.08,4.86,0), (.95,5.17,0), .044, "707979")
+rod((.08,4.62,0), (.82,5.12,0), .022, iron)
+rod((.94,5.17,0), (1.45,5.17,0), .044, "707979")
+box(1.52,5.17,0,.68,.105,.285,"51555a")
+box(1.52,5.103,0,.72,.05,.32,"39383d")
+lathe((1.52,5.005,0),(1.52,5.082,0),[(0,.19),(.58,.29),(1,.314)],bulb,12,.42)
+part("RoadLamp")
+
 # Modular shop bays, pivot at the wall. Leave the sign face to Godot so
 # it can use the bilingual atlas and follow the neighbourhood power supply.
 def shopfront(name, dye):
@@ -373,6 +386,10 @@ def shopfront(name, dye):
         box(x,2.098,1.136,.224,.018,.01,yellow)
     for side in [-1,1]:
         rod((side*1.6,1.92,.19),(side*1.6,2.21,1.103),.023,iron,5)
+    box(.52,2.185,.83,1.88,.075,.125,"6e726e")
+    rod((-.32,2.124,.83),(1.36,2.124,.83),.039,bulb)
+    for x in [-.34,1.38]:
+        box(x,2.15,.83,.088,.17,.134,"cac9bd")
     if name == "Chiya":
         # Stacked momo steamers, tea urn with tap and rows of glasses.
         for j in range(4):

@@ -20,7 +20,7 @@ class StreetDetails(unittest.TestCase):
         for x, y, offset, length, size in struct.iter_unpack("<5i", raw[index:]):
             blob = zlib.decompress(raw[offset:offset+length])
             self.assertEqual(len(blob), size)
-            rows = np.frombuffer(blob, "<f4").reshape(-1, 6)
+            rows = np.frombuffer(blob, "<f4").reshape(-1, 7 if name == "utilities" else 6)
             self.assertTrue(np.all(np.floor(rows[:, :2].astype(float) / 80) == (x, y)))
             data.append(rows)
         return np.vstack(data)
@@ -29,12 +29,14 @@ class StreetDetails(unittest.TestCase):
         rows = self.records("utilities")
         poles = set(map(tuple, rows[:, :3]))
         self.assertEqual(len(rows), len(poles))
-        self.assertTrue(set(map(tuple, rows[:, 3:])) <= poles)
+        self.assertTrue(set(map(tuple, rows[:, 3:6])) <= poles)
+        self.assertEqual(set(rows[:, 6]), {-1, 0, 1})
         spans = np.linalg.norm(rows[:, :2] - rows[:, 3:5], axis=1)
         self.assertTrue(np.all((spans == 0) | ((spans >= 11.99) & (spans < 37.01))))
         self.assertGreater(np.count_nonzero(spans), 1000)
         for stop in [(-840, 637), (2758, 1749), (12761, 4315)]:
-            self.assertTrue(np.any(np.linalg.norm(rows[:, :2]-stop, axis=1) < 90))
+            nearby = rows[np.linalg.norm(rows[:, :2]-stop, axis=1) < 90]
+            self.assertTrue(np.any(nearby[:, 6]))
 
     def test_clearance(self):
         poles = geo.points(self.records("utilities")[:, :2].astype(float))

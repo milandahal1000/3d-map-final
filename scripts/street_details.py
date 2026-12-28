@@ -4,7 +4,7 @@ Geometry tests use GIS easting/northing. The 80 m tile records use Godot
 easting/south and radians, as in shop_windows.py.
 """
 from collections import defaultdict
-from math import atan2, floor
+from math import atan2, cos, floor, sin
 from pathlib import Path
 import json
 import zlib
@@ -99,7 +99,7 @@ def utilities(city, roads, lines, walls, paths):
         return not any(point.distance(old) < 9 for i in range(x-1, x+2) for j in range(y-1, y+2)
                        for old in placed.get((i, j), ()))
 
-    def write(run):
+    def write(run, centerline, lit):
         if len(run) < 2:
             return
         poles = []
@@ -109,8 +109,16 @@ def utilities(city, roads, lines, walls, paths):
             # bisector, including where a span leaves the pole's tile.
             poles.append((p.x, -p.y, atan2(b.x-a.x, a.y-b.y)))
             placed[floor(p.x/9), floor(p.y/9)].append(p)
-        for p, other in zip(poles, poles[1:] + poles[-1:]):
-            groups[cell(p[0], -p[1])].append((*p, *other))
+        for point, p, other in zip(run, poles, poles[1:] + poles[-1:]):
+            # A seventh field selects the street side of the crossarm. The
+            # head projects 1.52 m over the carriageway, below the cables.
+            lamp = 0
+            if lit and walls.query(point, predicate="dwithin", distance=24.).size:
+                road = centerline.interpolate(centerline.project(point))
+                dot = (road.x-point.x)*cos(p[2]) + (road.y-point.y)*sin(p[2])
+                if abs(dot) > .85 * point.distance(road):
+                    lamp = 1 if dot > 0 else -1
+            groups[cell(p[0], -p[1])].append((*p, *other, lamp))
 
     for i, road in enumerate(roads):
         tags = road["tags"]
@@ -123,6 +131,8 @@ def utilities(city, roads, lines, walls, paths):
         if line.length < 23:
             continue
         for side in ([1, -1] if width[i] >= 5.5 else [1]):
+            # Light one side on ordinary streets and both sides of broad avenues.
+            lit = (side == 1 or width[i] >= 7.) and tags.get("lit") != "no"
             for edge in geo.get_parts(line.offset_curve(side * (width[i] + .26), quad_segs=3)):
                 run = []
                 for distance in np.arange(6 if side == 1 else 12, edge.length-4, 22.):
@@ -132,10 +142,10 @@ def utilities(city, roads, lines, walls, paths):
                     if run:
                         span = LineString([run[-1], point])
                         if not 12 < span.length < 37 or walls.query(span, predicate="dwithin", distance=.57).size:
-                            write(run)
+                            write(run, line, lit)
                             run = []
                     run.append(point)
-                write(run)
+                write(run, line, lit)
     return groups
 
 
