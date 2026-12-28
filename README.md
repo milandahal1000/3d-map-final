@@ -105,6 +105,16 @@ Vehicle shapes and colours draw on [Clean Energy Nepal’s Kathmandu Valley publ
 
 Follow the river at **Pashupatinath** to the arched footbridges. At [Bijeshowri Bridge](screenshots/bijeshowri-bridge.png), [traffic and lane markings](screenshots/bridge-traffic.png) follow the same curved deck you can walk or ride across. At road crossings, the upper deck has raised approaches and the street below remains open to vehicles. The arches and railings are illustrative. Rani Pokhari retains its separate 21-span landmark model.
 
+### Phase 19 street lighting
+
+Press **M** and visit **Kalimati**. Open **Settings**, select **Night 20:00** and turn on **Monsoon**. Look along the kerb for pools of light, then turn towards [Sajha Stores](screenshots/phase19-shop.png) to see the strip light under its awning. Toggle **Load shedding** to compare the [powered street](screenshots/phase19-rain.png) with [the same view during an outage](screenshots/phase19-outage.png). Vehicle lights stay on.
+
+Try **New Baneshwor** on Medium or higher. Walk towards the lamps to see their reflections shift with your viewpoint. In daylight, look near the feet of benches, at the bottom of walls and under vehicles for softer contact shadows.
+
+![Streetlights reflected on a wet road in New Baneshwor](screenshots/phase19-road.png)
+
+The new lamps and their positions are illustrative. See the [night ride results](docs/VERIFICATION.md#motorbike-frame-times) and [how nearby lighting works](docs/streaming.md#nearby-lighting).
+
 ### Phase 18 streets and shopfronts
 
 In **Kalimati**, look for [Sajha Stores](screenshots/phase18-shop.png) behind the [bench and footpath](screenshots/phase18-seat.png). At dusk, turn up the rain to see water collect along the seams of patched asphalt. Look along the kerb for the slotted drains.
@@ -113,7 +123,7 @@ In [New Baneshwor](screenshots/phase18-road.png), follow the overhead cables pas
 
 ![Motorbike and bus on a wet street in Kalimati at dusk](screenshots/phase18-dusk.png)
 
-See the [Colab GPU and laptop measurements](docs/VERIFICATION.md#motorbike-frame-times) for the three test rides.
+See the [Colab GPU and laptop measurements](docs/VERIFICATION.md#phase-18-on-google-colab-and-intel-iris-xe) for the three test rides.
 
 ### Phase 17 street detail and evening lighting
 
@@ -307,6 +317,8 @@ godot --headless --fixed-fps 60 --path godot --script ../tests/transit.gd
 godot --path godot --script ../tests/signals.gd
 godot --path godot --script ../tests/vehicle_lights.gd
 godot --path godot --script ../tests/streetscape.gd
+godot --path godot --script ../tests/contact_shade.gd
+godot --path godot --script ../tests/street_lighting.gd
 godot --headless --fixed-fps 60 --path godot --script ../tests/jump.gd
 godot --headless --fixed-fps 60 --path godot --script ../tests/scene.gd
 ```

@@ -2,6 +2,40 @@
 
 ## Motorbike frame times
 
+### Phase 19 street lighting
+
+Google Colab and the local laptop ran [the Phase 19 build](https://github.com/milandahal1000/3d-map-final/commit/9a2d6fee1cef5cb201e1d9fe3e6a9d4eb8002e4d) on Medium at 1280 × 720 with VSync disabled. Godot 4.8 reported the NVIDIA Tesla T4 through VirtualGL and EGL on Colab and Intel Iris Xe through Mesa locally. The [raw output](phase19-results.txt) includes frame times, distances and resolution changes.
+
+Each number below is the average FPS over a 6.5-second ride, starting from rest after warm-up. The standard rides use late afternoon rain in Kalimati, midday sun at Tundikhel and dry afternoon light in New Baneshwor. The new night test sets 20:00, full rain and power on for all three routes. Four nearby street or shop spotlights were active at the start in Kalimati and New Baneshwor. Tundikhel started with none of the new spotlights in range.
+
+| GPU | Route | Native | Auto | Native at night |
+|---|---|---:|---:|---:|
+| Colab T4 | Kalimati | 81.5 | 88.0 | 86.7 |
+| Colab T4 | Tundikhel | 107.5 | 107.9 | 117.0 |
+| Colab T4 | New Baneshwor | 107.2 | 103.4 | 105.2 |
+| Intel Iris Xe | Kalimati | 57.3 | 56.6 | 69.8 |
+| Intel Iris Xe | Tundikhel | 59.8 | 59.4 | 67.6 |
+| Intel Iris Xe | New Baneshwor | 63.3 | 63.8 | 80.5 |
+
+In the standard test, all 1,927 native T4 frames finished within 33.3 ms. One of 1,947 Auto frames took 34.6 ms. All 2,344 standard frames on the laptop stayed within budget. Short runs exclude startup and jumps between stops. Laptop clock speeds and shared GPU runtime conditions can vary.
+
+The first night run had two frames over budget on the T4 and one on the laptop. At the same point in New Baneshwor, about 29 metres into the ride, one frame took 107.8 ms on the T4 and 90.0 ms on the laptop. A local shader cache file appeared at the time of the hitch. This suggests a first-use compilation cost, though the timing alone cannot establish the cause.
+
+The repeat night rides passed the same spot without a hitch. The longest New Baneshwor frame took 18.3 ms on the T4 and 19.0 ms on Intel. Across all three repeat routes, two of 2,126 T4 frames exceeded 33.3 ms, both at Tundikhel, and none of 1,444 Intel frames did.
+
+At 20:00 in full rain, the T4 also rendered all 54 destinations in walk mode on Medium with Auto resolution. The median of the stationary averages was 135.6 FPS. Chamati had the lowest average at 70.1 FPS and Lele the highest at 193.9 FPS. Each sample lasted 1.8 seconds after 20 warm-up frames, excluding travel and loading.
+
+The [Kalimati street](../screenshots/phase19-rain.png) and [power cut](../screenshots/phase19-outage.png) use the same camera position. The [shop counter](../screenshots/phase19-shop.png) and [New Baneshwor in rain](../screenshots/phase19-road.png) show the tube lighting and reflected lamp streaks. Godot rendered these on the T4 with the HUD hidden, separately from the benchmarks.
+
+For the night rides, run the following command on a graphical desktop. The two smaller tests compare rendered frames with and without contact shading, nearby lighting and wet reflections. They also check the lighting limits and power controls. On a configured Colab runtime, use the VirtualGL prefix and display options described below.
+
+```sh
+.tools/godot --path godot --disable-vsync --resolution 1280x720 --script ../tests/ride_performance.gd -- --native --monsoon-night
+.tools/godot --path godot --disable-vsync --resolution 1280x720 --script ../tests/contact_shade.gd
+.tools/godot --path godot --disable-vsync --resolution 1280x720 --script ../tests/street_lighting.gd
+.tools/godot --path godot --disable-vsync --resolution 1280x720 --script ../tests/performance.gd -- night rain --walk all
+```
+
 ### Phase 18 on Google Colab and Intel Iris Xe
 
 Both machines ran [the same game build](https://github.com/milandahal1000/3d-map-final/commit/d605caae3e1c177b5df8dfecffef6f4ee766a46a) in Godot 4.8 at 1280 × 720 on Medium with VSync disabled. Each ride lasts 6.5 seconds after warm-up and covers 78–79 metres with traffic, collisions, weather, HUD and streaming active. Native locks 3D resolution at 100%. Auto allows it to change. The p95 column gives the time within which 95% of native frames finished.

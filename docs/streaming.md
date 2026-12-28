@@ -14,6 +14,16 @@ The start screen opens without creating the world. After you choose a starting p
 
 The game keeps shared materials, a coarse horizon, navigation and place indexes, building and water masks, and some fixed market and utility objects in memory. Opening the map uses a valley overview with street lines for the visible area. These shared resources and nearby collision meshes still take time to initialise.
 
+## Nearby lighting
+
+The Phase 19 bake selects 12,759 of the existing 44,069 pole positions for lamps. It skips roads marked unlit, checks for nearby buildings or mapped obstacles, and points each bracket towards the centreline. The seventh float in each utility record gives the side of the pole for the arm. Zero leaves the pole bare. The two three-float poses before it still give the cable endpoints.
+
+Each 80 m street tile registers its lamps and shop tubes as it loads. The game removes the light records with the tile. Medium can cast light from four nearby fixtures at once, High from six and Ultra from seven. Shop tubes compete for these slots within 24 m and streetlights within 48 m. The game fades a light as it approaches the distance of the first excluded fixture. Warm reflections use these same positions and fade weights on rainy roads.
+
+Low keeps the visible bulbs and halos but skips these spotlights and reflections. Load shedding switches off all three across the presets. The rider's headlamp and vehicle lights run independently.
+
+The Compatibility renderer uses a separate depth pass to darken nearby surface junctions. It samples eight points per pixel on Medium, twelve on High and sixteen on Ultra. The effect fades from 15 to 36 metres of view depth and switches off on Low. It can only use surfaces visible to the camera.
+
 ## Street and sky assets
 
 [Open the notebook in Colab](https://colab.research.google.com/github/milandahal1000/3d-map-final/blob/main/notebooks/Kathmandu_Colab.ipynb) or [read its source](../notebooks/Kathmandu_Colab.ipynb). Choose a GPU runtime and run the cells in order. The notebook checks out the public main branch in a temporary directory. It checks the downloaded Godot executable against the tested 4.8 build and installs the Blender Python module in that directory. It leaves your local checkout and Drive alone.
