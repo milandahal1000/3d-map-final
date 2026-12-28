@@ -40,6 +40,7 @@ var street_key := Vector2i.MAX
 const Store = preload("res://tile_store.gd")
 const StreamWindow = preload("res://stream_window.gd")
 @onready var land_store = Store.new("terrain")
+@onready var occluder_store = Store.new("occluders")
 @onready var block_store = Store.new("blocks")
 @onready var neighborhood = preload("res://neighborhood.gd").new()
 var land = StreamWindow.new()
@@ -397,12 +398,25 @@ func install_block(key, bytes):
 	return parent
 
 
+func add_occluder(key: Vector2i, body: StaticBody3D):
+	if not get_viewport().use_occlusion_culling or not occluder_store.index.has(key):
+		return
+	var vertices = occluder_store.read(key).to_vector3_array()
+	var indices = PackedInt32Array(range(vertices.size()))
+	var proxy = OccluderInstance3D.new()
+	var walls = ArrayOccluder3D.new()
+	walls.set_arrays(vertices, indices)
+	proxy.occluder = walls
+	body.add_child(proxy)
+
+
 func update_walls(key, parent):
 	var distance = (Vector2(key) * 104. + Vector2(52, 52)).distance_to(last_floor)
 	var body = parent.get_node_or_null("Walls")
 	if distance < 240. and not body:
 		body = collider(parent.get_meta("walls"))
 		body.name = "Walls"
+		add_occluder(key, body)
 		parent.add_child(body)
 	elif distance > 310. and body:
 		body.free()
