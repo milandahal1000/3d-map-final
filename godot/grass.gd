@@ -8,6 +8,7 @@ var mask: PackedByteArray
 var origin: Vector2i
 var stride: int
 var active := {}
+var spare: Array[MultiMeshInstance3D] = []
 var last := Vector2i.MAX
 var last_lod := Vector2.INF
 var dense: ArrayMesh
@@ -56,8 +57,9 @@ func blades(count):
 			tool.set_normal((Vector3.UP + bend * 2.).normalized())
 			tool.set_uv2(point)
 			tool.set_uv(Vector2.ZERO)
-			if count == OUTER:
-				# A single triangle keeps the same projected area beyond 8 m.
+			if count == OUTER or i >= OUTER:
+				# Keep the main clumps bent close up. Filler blades and the far
+				# patches use one triangle with a similar projected area.
 				tool.add_vertex(base - width * 1.25)
 				tool.add_vertex(base + width * 1.25)
 				tool.set_uv(Vector2(1., 0.))
@@ -79,6 +81,23 @@ func blades(count):
 	return tool.commit()
 
 
+func acquire() -> MultiMeshInstance3D:
+	if spare:
+		return spare.pop_back()
+	var node = MultiMeshInstance3D.new()
+	var mm = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.use_colors = true
+	mm.mesh = sparse
+	mm.instance_count = SIDE * SIDE
+	node.multimesh = mm
+	node.material_override = material
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+	return node
+
+
 func make_tile(tile: Vector2i):
 	var positions = []
 	var city = get_parent()
@@ -91,34 +110,32 @@ func make_tile(tile: Vector2i):
 			continue
 		for i in SIDE:
 			if row & (128 >> i):
-				positions.append(origin + tile * SIDE + Vector2i(i, j))
+				var p = origin + tile * SIDE + Vector2i(i, j)
+				if city.bridges.deck_height(Vector2(p) + Vector2(.5, .5)) == -INF:
+					positions.append(p)
 	if positions.is_empty():
 		return null
-	var mm = MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_custom_data = true
-	# Compatibility multiplies blade reach (COLOR.b) by the instance colour.
-	mm.use_colors = true
-	mm.mesh = sparse
-	mm.instance_count = positions.size()
+	var node = acquire()
+	var mm = node.multimesh
+	mm.visible_instance_count = positions.size()
 	var rng = RandomNumberGenerator.new()
 	rng.seed = hash(tile)
+	var bounds := AABB()
 	for i in positions.size():
 		var p = positions[i]
-		var y = city.height_at(p.x, p.y)
-		var dx = city.height_at(p.x + 1, p.y) - y
-		var dz = city.height_at(p.x, p.y + 1) - y
-		var twist = city.height_at(p.x + 1, p.y + 1) - y - dx - dz
+		var y = city.terrain_height(p.x, p.y)
+		var dx = city.terrain_height(p.x + 1, p.y) - y
+		var dz = city.terrain_height(p.x, p.y + 1) - y
+		var twist = city.terrain_height(p.x + 1, p.y + 1) - y - dx - dz
 		var slope = Basis(Vector3(1., dx, 0.), Vector3.UP, Vector3(0., dz, 1.))
-		mm.set_instance_transform(i, Transform3D(slope, Vector3(p.x, y, p.y)))
+		var point = Vector3(p.x, y, p.y)
+		bounds = bounds.expand(point) if i else AABB(point, Vector3.ZERO)
+		mm.set_instance_transform(i, Transform3D(slope, point))
 		var turn = TURNS[rng.randi() % 4]
 		mm.set_instance_custom_data(i, Color(turn.x, turn.y, twist, rng.randf()))
 		mm.set_instance_color(i, Color.WHITE)
-	var node = MultiMeshInstance3D.new()
-	node.multimesh = mm
-	node.material_override = material
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(node)
+	# Recycled slots past visible_instance_count must not expand the culling box.
+	mm.custom_aabb = bounds.expand(bounds.end + Vector3.ONE).grow(.28)
 	return node
 
 
@@ -141,7 +158,8 @@ func _process(_delta):
 		for tile in active.keys():
 			if not around.has_point(tile):
 				if active[tile]:
-					active[tile].queue_free()
+					active[tile].hide()
+					spare.append(active[tile])
 				active.erase(tile)
 		for j in range(-3, 4):
 			for i in range(-3, 4):

@@ -11,6 +11,19 @@ void vertex() {
     mat2 footprint = mat2(MODEL_MATRIX[0].xz, MODEL_MATRIX[2].xz);
     vec2 lean = inverse(footprint) * WIND * MODEL_MATRIX[1].y;
     float sway = gust(MODEL_MATRIX[3].xz);
+    bool card = UV2.x > 2.5;
+    if (card) {
+        float width = length(footprint[0]);
+        float height = MODEL_MATRIX[1].y;
+        vec3 lateral = INV_VIEW_MATRIX[0].xyz * (VERTEX.x * width);
+        if (UV2.x < 3.5) {
+            vec3 vertical = INV_VIEW_MATRIX[1].xyz * ((VERTEX.y - .655) * height);
+            VERTEX = vec3(0.,.655,0.) + inverse(mat3(MODEL_MATRIX)) * (lateral + vertical);
+        } else {
+            VERTEX.xz = inverse(footprint) * lateral.xz;
+        }
+        NORMAL = vec3(0., 1., 0.);
+    }
     float flutter = UV2.x == 1. ? sin(nature_time * 5.8 + VERTEX.x * 7. + INSTANCE_CUSTOM.r * TAU) * (1. - UV.y) : 0.;
     VERTEX.xz *= 1. + (INSTANCE_CUSTOM.b - .5) * (h - .65);
     VERTEX.x += h * h * ((INSTANCE_CUSTOM.a - .5) * .19 + .014 * flutter * (.52 + sway));
@@ -20,7 +33,7 @@ void vertex() {
     vec2 tile = vec2(1.);
     light_factor = vec3(UV2.y);
     bloom = 0.;
-    if(UV2.x > .5) {
+    if(UV2.x > .5 && UV2.x < 3.5) {
         if(UV2.x < 1.5) {
             tile = vec2(spring ? 1. : 0., 0.);
         } else {
@@ -38,7 +51,7 @@ void fragment() {
     vec3 c = mix(texel.rgb, texel.g * vec3(1.21, .94, 1.54), bloom);
     ALBEDO = c * light_factor * (1. - .17 * rainfall_strength);
     if (UV2.x > .5) {
-        if (!FRONT_FACING) NORMAL = -NORMAL;
+        if (!FRONT_FACING && UV2.x < 2.5) NORMAL = -NORMAL;
         BACKLIGHT = ALBEDO * .23;
     }
     ROUGHNESS = .89 - .29 * rainfall_strength;

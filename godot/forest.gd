@@ -1,8 +1,8 @@
 extends RefCounted
 
 # Metre-high prototypes. UV2 carries the surface type and local light exposure.
-enum { BARK, SPRAY, CROWN }
-const LOD_END = [118., 315., 1050.]
+enum { BARK, SPRAY, CROWN, CANOPY_CARD, TRUNK_CARD }
+const LOD_END = [94., 268., 1050.]
 var mesh := SurfaceTool.new()
 var material := ShaderMaterial.new()
 var levels := []
@@ -50,11 +50,13 @@ func leaves(base: Vector3, reach: Vector3, side: Vector3, kind: int, exposure: f
 func build_tree(lod: int):
 	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
 	if lod == 2:
-		limb(Vector3.DOWN * .05, Vector3.UP * .6, .03, .011, 3)
-		for side in [Vector3.RIGHT, Vector3.BACK]:
-			leaves(Vector3.UP * .22, Vector3.UP * .87, side * .54, CROWN, 1.1)
-		leaves(Vector3.UP * .73 + Vector3.FORWARD * .53, Vector3.BACK * 1.06, Vector3.RIGHT * .53, CROWN, 1.1)
-		return mesh.commit()
+		# Camera-facing impostor. The canopy can tilt towards an aerial view.
+		leaves(Vector3.DOWN * .05, Vector3.UP * .57, Vector3.RIGHT * .022, TRUNK_CARD, .83)
+		leaves(Vector3.UP * .22, Vector3.UP * .87, Vector3.RIGHT * .54, CANOPY_CARD, 1.1)
+		mesh.index()
+		var card = mesh.commit()
+		card.custom_aabb = AABB(Vector3(-.66, -.08, -.66), Vector3(1.32, 1.38, 1.32))
+		return card
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 2071
 	var trunk = Vector3.DOWN * .06
@@ -140,10 +142,13 @@ func stream_mapped(city, here):
 			rng.seed = hash(key)
 			var group = []
 			for p in mapped.read(key).to_vector3_array():
-				group.append(tree(Vector3(p.x, city.height_at(p.x, p.y), p.y), p.z, rng))
+				var y = city.terrain_height(p.x, p.y)
+				if city.bridges.deck_height(Vector2(p.x, p.y)) == -INF:
+					group.append(tree(Vector3(p.x, y, p.y), p.z, rng))
 			var parent = Node3D.new()
 			city.add_child(parent)
-			add_group(parent, group)
+			if group:
+				add_group(parent, group)
 			local[key] = parent
 
 
@@ -158,6 +163,20 @@ func tree(origin: Vector3, height: float, rng: RandomNumberGenerator):
 
 
 func add_group(parent, group: Array, far := 1050.):
+	# One buffer of transform rows and tint per grove, shared by all LOD uploads.
+	var data := PackedFloat32Array()
+	data.resize(group.size() * 16)
+	for i in group.size():
+		var pose: Transform3D = group[i][0]
+		for row in 3:
+			var k = i * 16 + row * 4
+			data[k] = pose.basis.x[row]
+			data[k + 1] = pose.basis.y[row]
+			data[k + 2] = pose.basis.z[row]
+			data[k + 3] = pose.origin[row]
+		var color: Color = group[i][1]
+		for j in 4:
+			data[i * 16 + 12 + j] = color[j]
 	for lod in levels.size():
 		var node = MultiMeshInstance3D.new()
 		var mm = MultiMesh.new()
@@ -165,9 +184,9 @@ func add_group(parent, group: Array, far := 1050.):
 		mm.use_custom_data = true
 		mm.mesh = levels[lod]
 		mm.instance_count = group.size()
-		for i in group.size():
-			mm.set_instance_transform(i, group[i][0])
-			mm.set_instance_custom_data(i, group[i][1])
+		mm.buffer = data
+		if lod == 2:
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.multimesh = mm
 		node.material_override = material
 		node.visibility_range_begin = LOD_END[lod - 1] if lod else 0.
@@ -210,7 +229,8 @@ func grove(city, tile: Vector2i, origin: Vector2):
 					var x = origin.x + (column * 8 + bit) * 8 + rng.randf_range(1., 7.)
 					var z = origin.y + row * 8 + rng.randf_range(1., 7.)
 					var p = Vector3(x, city.terrain_height(x, z), z)
-					group.append(tree(p, rng.randf_range(6., 14.), rng))
+					if city.bridges.deck_height(Vector2(p.x, p.z)) == -INF:
+						group.append(tree(p, rng.randf_range(6., 14.), rng))
 	if group.is_empty():
 		return null
 	var parent = Node3D.new()
