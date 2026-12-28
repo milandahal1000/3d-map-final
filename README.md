@@ -107,7 +107,7 @@ Follow the river at **Pashupatinath** to the arched footbridges. At [Bijeshowri 
 
 ### Phase 22 skybridges and crash recovery
 
-Walk up the [stairs](screenshots/phase22-stairs.png) on either side of a pedestrian overpass. Use **W** as you would on a slope. Each flight has handrails and a rest landing. The shortest measured gap under the overhead crossings was 6.92 metres.
+Walk up the [stairs](screenshots/phase22-stairs.png) on either side of a pedestrian overpass. Use **W** as you would on a slope. Each flight has handrails and a rest landing. Concrete pillars support the deck at the top of each stairway and at intervals along longer spans. Three overpasses extend farther across the road to keep pillars clear of junctions and service lanes. The shortest measured gap under the overhead crossings was 6.92 metres.
 
 ![A city bus beneath a pedestrian overpass in a staged Godot view](screenshots/phase22-bus.png)
 

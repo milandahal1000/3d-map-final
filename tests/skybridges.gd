@@ -50,6 +50,21 @@ func inspect(deck, path, mesh):
 	obstacle.free()
 
 
+# Check the column under the top of each stairway at two heights.
+func check_pillar(deck, path: Curve2D, end: int):
+	var d = path.get_baked_length() - spans.STAIRS if end else spans.STAIRS
+	var p = path.sample_baked(d)
+	var dir = path.sample_baked(d - .25).direction_to(path.sample_baked(d + .25))
+	var side = Vector3(dir.y, 0., -dir.x)
+	var ground = city.terrain_height(p.x, p.y)
+	for height in [.9, 5.6]:
+		var center = Vector3(p.x, ground + height, p.y)
+		var ray = PhysicsRayQueryParameters3D.create(center + side * 1.3, center)
+		var hit = root.world_3d.direct_space_state.intersect_ray(ray)
+		check(hit and absf(hit.position.distance_to(center) - .425) < .04,
+				"%s missing pillar collision at end %d, %.1f m" % [deck.id, end, height])
+
+
 func run():
 	city.grid = JSON.parse_string(FileAccess.get_file_as_string("res://map/stream_city.json")).grid
 	city.load_grid(JSON.parse_string(FileAccess.get_file_as_string("res://map/lalitpur.json")).grid,
@@ -72,6 +87,8 @@ func run():
 			inspect(deck, path, mesh)
 		if not deck.foot:
 			continue
+		var obstacle = city.collider(spans.collision)
+		root.add_child(obstacle)
 		for end in 2:
 			var raised = deck.get("raised", [false,false])[end]
 			var p = path.sample_baked(path.get_baked_length() if end else 0.)
@@ -79,6 +96,7 @@ func run():
 			check(absf(spans.deck_height(p) - expected) < .03, deck.id + " landing continuity")
 			if raised:
 				continue
+			check_pillar(deck, path, end)
 			flights += 1
 			var prev = spans.deck_height(p)
 			for i in range(1, 101):
@@ -87,6 +105,7 @@ func run():
 				var y = spans.deck_height(q)
 				check(y >= prev - .005 and y - prev < .135, deck.id + " walkable slope")
 				prev = y
+		obstacle.free()
 		if deck.id == "way/112449571":
 			sample = [path, spans.collision.duplicate()]
 	check(crossings > 25 and flights >= 24, "Expected the full set of overpasses")

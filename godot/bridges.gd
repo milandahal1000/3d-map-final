@@ -6,6 +6,13 @@ const CLEARANCE := 7.5
 const STAIRS := 14.4
 const LANDING := 1.2
 const APPROACH := STAIRS + 1.0
+# Additional metres needed at the two free ends to clear side roads that
+# run past the ends of the mapped span. Shared elevated junctions stay open.
+const SIDE_ROAD_OFFSETS = {
+	"way/112448812": Vector2(2.75, 5.5),
+	"way/188440142": Vector2(8.75, 6.75),
+	"way/219847705": Vector2(7.25, 5.0),
+}
 const STONE := Color("a38b74")
 const COPING := Color("d7c4a4")
 const RAIL := Color("35494b")
@@ -108,15 +115,21 @@ func pier(city, left: Vector3, right: Vector3):
 
 # Short mapped spans can end inside the carriageway below. Continue the
 # approaches beyond its edges before lowering the deck to ground level.
+func approach_extension(deck, end: int, gap: float) -> float:
+	if deck.get("raised", [false, false])[end]:
+		return 0.
+	var ramp = APPROACH if deck.foot else 22.
+	return maxf(0., ramp - gap) + SIDE_ROAD_OFFSETS.get(deck.id, Vector2.ZERO)[end]
+
+
 func span_path(deck) -> Curve2D:
 	var path = Curve2D.new()
 	for pair in deck.path:
 		path.add_point(Vector2(pair[0], pair[1]))
 	if deck.under or deck.has("raised"):
-		var ramp = APPROACH if deck.foot else 22.
 		var length = path.get_baked_length()
-		var start = maxf(0., ramp - (deck.under[0] if deck.under else length))
-		var end = maxf(0., ramp - (length - deck.under[1] if deck.under else length))
+		var start = approach_extension(deck, 0, deck.under[0] if deck.under else length)
+		var end = approach_extension(deck, 1, length - deck.under[1] if deck.under else length)
 		var last = path.point_count - 1
 		# The south exit at Ratna Park turns along the pavement. Extending
 		# the overpass straight ahead would descend inside way/146198722.
@@ -125,20 +138,18 @@ func span_path(deck) -> Curve2D:
 			path.set_point_position(last, turn)
 			path.add_point(turn + Vector2(1., .465).normalized() * STAIRS)
 			return path
-		if end > 0. and not deck.get("raised", [false, false])[1]:
+		if end > 0.:
 			var b = path.get_point_position(last)
 			path.add_point(b + path.get_point_position(last - 1).direction_to(b) * end)
-		if start > 0. and not deck.get("raised", [false, false])[0]:
+		if start > 0.:
 			var a = path.get_point_position(0)
 			path.add_point(a + path.get_point_position(1).direction_to(a) * start, Vector2.ZERO, Vector2.ZERO, 0)
 	return path
 
 
 func clearance_zone(deck) -> Vector2:
-	var start = maxf(0., (APPROACH if deck.foot else 22.) - deck.under[0])
+	var start = approach_extension(deck, 0, deck.under[0])
 	var raised = deck.get("raised", [false, false])
-	if raised[0]:
-		start = 0.
 	var low = 0. if raised[0] else deck.under[0] + start
 	var high = span_path(deck).get_baked_length() if raised[1] else deck.under[1] + start
 	return Vector2(low, high)
@@ -192,12 +203,53 @@ func flight(city, start: Vector2, end: Vector2, side: Vector3):
 		prev = next
 
 
+func pillar(city, center: Vector3, side: Vector3):
+	var floor_y = city.terrain_height(center.x, center.z)
+	var foot = Vector3(center.x, floor_y, center.z)
+	var across = side.normalized()
+	var along = across.cross(Vector3.UP)
+	var up = Vector3.UP
+	var height = center.y - floor_y
+	# Octagonal concrete shaft with a buried footing, two bands at road
+	# level and a flared head. Collision follows the same sides as the mesh.
+	var concrete = Color("b2a896")
+	var base = Color("70695e")
+	var yellow = Color("e3aa47")
+	var heights = [-.45, .26, .4, .63, .82, 1.01, 1.20, height - 1.63, height - .90]
+	var radii = [.62, .62, .46, .46, .46, .46, .46, .46, .51]
+	var colors = [base, STONE, RAIL, yellow, RAIL, yellow, concrete, STONE]
+	var prev := PackedVector3Array()
+	for ring in heights.size():
+		var row := PackedVector3Array()
+		var width = side.length() * .78 if ring == heights.size() - 1 else radii[ring]
+		for j in 8:
+			var angle = (j + .5) * TAU / 8.
+			row.append(foot + up * heights[ring] + across * (cos(angle) * width)
+					+ along * (sin(angle) * radii[ring]))
+		if ring:
+			for j in 8:
+				var a = prev[j - 1]
+				var b = prev[j]
+				var c = row[j]
+				var d = row[j - 1]
+				quad(a, b, c, d, colors[ring - 1])
+				collision.append_array([a, b, c, a, c, d])
+		prev = row
+	var cap = center - up * .92
+	beam(cap - side * .94, cap + side * .94, along * .51, up * .33, COPING)
+	for sign in [-1., 1.]:
+		var pad = cap + side * (sign * .61) + up * .33
+		beam(pad - across * .23, pad + across * .23, along * .21, up * .16, RAIL)
+
+
 func skybridge(city, path: Curve2D, deck, raised: Array):
 	var length = path.get_baked_length()
 	var radius = deck.width * .5 + .16
 	var first = 0. if raised[0] else STAIRS
 	var last = length if raised[1] else length - STAIRS
 	var steps = ceili(last - first)
+	var bays = ceili((last - first) / 18.)
+	var zone = clearance_zone(deck) if deck.under else Vector2.INF
 	var prev := Vector3.ZERO
 	var old_side := Vector3.ZERO
 	for i in range(steps + 1):
@@ -212,6 +264,13 @@ func skybridge(city, path: Curve2D, deck, raised: Array):
 			flight(city, path.sample_baked(0.), p, side)
 		if i == steps and not raised[1]:
 			flight(city, path.sample_baked(length), p, -side)
+		# Place columns on the exact deck rows. Do not put one in the
+		# carriageway or duplicate it at a branching walkway over a junction.
+		var end_pier = (i == 0 and not raised[0]) or (i == steps and not raised[1])
+		var bay = roundi(t * bays)
+		var interior = bay > 0 and bay < bays and i == roundi(float(bay) * steps / bays)
+		if end_pier or (interior and (d < zone.x - 1. or d > zone.y + 1.)):
+			pillar(city, center, side)
 		if i:
 			var a = prev + old_side
 			var b = center + side
