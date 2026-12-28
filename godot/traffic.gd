@@ -16,6 +16,7 @@ const PAINT = ["2b659d", "993e37", "c2c5c6", "46675d", "d9c9a9", "343741", "a945
 const HALF_LENGTH = [1.8, 1.8, 2.45, .97, 2.26, 2.26, .84, 4.24, 1.6]
 const HALF_WIDTH = [.8, .8, .9, .4, .94, .94, .38, 1.2, .72]
 const AXLE = [1.13, 1.13, 1.505, .655, 1.34, 1.34, .61, 2.54, .95]
+const WHEEL_RADIUS = [.275, .275, .33, .31, .356, .356, .226, .455, .274]
 enum { HATCHBACK, TAXI, MICROBUS, BIKE, SUV, PICKUP, SCOOTER, BUS, TEMPO }
 # Glass half-width, sill height, opening height and driver's seat Z in mesh space.
 const CABINS = {
@@ -60,6 +61,9 @@ class Driver:
 	var approach := {}
 	var bars: Array[Vector2] = []
 	var travelled := 0.
+	# Signal look-ahead periodically resets travelled. Keep rolling phase
+	# independent so crossing a lane boundary cannot reset a visible wheel.
+	var turns := 0.
 	var stop_at := INF
 	var pace: float
 	var stopped := 0.
@@ -408,6 +412,7 @@ func advance(delta: float, focus: Vector3, walk: bool):
 		car.speed = move_toward(car.speed, target, (6. if target < car.speed else 2.3) * delta)
 		car.speed = minf(minf(car.speed, row.z), maxf(0., room) / delta)
 		var travel = car.speed * delta
+		car.turns = fposmod(car.turns + travel / (TAU * WHEEL_RADIUS[car.kind]), 1.)
 		car.clearance -= travel
 		car.travelled += travel
 		var next = lanes.row(int(row.w))
@@ -443,6 +448,8 @@ func present(focus: Vector3):
 		var k = car.kind
 		var batch = batches[k]
 		batch.set_instance_custom_data(counts[k], car.paint)
+		# Vertex alpha carries rolling phase. Custom alpha remains the brake light.
+		batch.set_instance_color(counts[k], Color(1., 1., 1., car.turns))
 		var pose = road_pose(car)
 		batch.set_instance_transform(counts[k], pose)
 		get_parent().contacts.vehicle(pose, k, car.paint.a, offset.length_squared())

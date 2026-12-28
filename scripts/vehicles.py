@@ -90,7 +90,9 @@ def car(name):
     yield hull([ring(0.21, w - 0.047, -length + 0.07, length - 0.07), sill], BLACK)
     yield hull([sill, belt, bottom], paint)
     yield hull([bottom, upper], GLASS)
-    yield hull([upper, crown, ring(2.04 if van else 1.443, w - 0.245, top + 0.21, rear - 0.195)], roof)
+    yield hull(
+        [upper, crown, ring(2.04 if van else roof_y + 0.108, w - 0.245, top + 0.21, rear - 0.195)], roof
+    )
     if taxi:
         yield from taxi_sign()
     if name == "suv":
@@ -130,6 +132,16 @@ def car(name):
         yield box((s * w, 0.545, 0), (0.031, 0.052, 2 * length - 0.22), BLACK)
         for z in [-1.09, -0.83] if van else [0.163] if name == "pickup" else [0.163, 0.935]:
             yield box((s * (w + 0.003), window_y - 0.107, z), (0.036, 0.039, 0.147), BLACK)
+            yield box((s * (w + 0.02), window_y - 0.106, z), (0.012, 0.014, 0.117), CHROME)
+        if not van:
+            # Pressed bonnet seams follow the slope from the lamps to the windshield.
+            yield rod(
+                (s * (w - 0.244), lamp_y + 0.087, -length),
+                (s * (w - 0.149), window_y, front),
+                0.004,
+                STEEL,
+                5,
+            )
         if van:
             yield box((s * w, 0.837, 0), (0.014, 0.145, 4.5), BLUE)
             yield box((s * w, 0.724, 0), (0.014, 0.041, 4.5), GOLD)
@@ -149,13 +161,7 @@ def car(name):
                 for t in np.linspace(0, pi, 11)
             ]
             yield hull([arch, np.array(arch) + [s * 0.018, 0, 0]], RUBBER)
-            for x1, x2, r, color in [
-                (-0.205, 0.046, 1.0, "29282b"),
-                (0.046, 0.054, 0.64, CHROME),
-                (0.054, 0.055, 0.50, STEEL),
-                (0.055, 0.067, 0.26, CHROME),
-            ]:
-                yield rod((s * (w + x1), radius, z), (s * (w + x2), radius, z), radius * r, color, 16)
+            yield from wheel(s * (w - 0.046), z, radius)
 
         # Both ends have a wraparound bumper and a recessed registration plate.
         yield hull(
@@ -170,20 +176,70 @@ def car(name):
             yield box((x, 0.398, s * (length + 0.059)), (0.022, 0.048, 0.004), IVORY)
         for end, color in [(-1, HEADLIGHT), (1, TAILLIGHT)]:
             yield box((s * (w - 0.249), lamp_y, end * length), (0.31, 0.16, 0.057), BLACK)
-            yield box((s * (w - 0.275), lamp_y, end * (length + 0.015)), (0.238, 0.128, 0.042), color)
             yield box((s * (w - 0.126), lamp_y, end * (length + 0.015)), (0.051, 0.128, 0.042), AMBER)
-    yield box((0, lamp_y, -length), (2 * w - 0.779, 0.153, 0.045), BLACK)
-    for dy in [-0.038, 0.033]:
-        yield box((0, lamp_y + dy, -length - 0.025), (2 * w - 0.791, 0.017, 0.009), CHROME)
+            x = s * (w - 0.275)
+            if end == 1:
+                yield box((x, lamp_y + 0.018, length + 0.015), (0.238, 0.091, 0.042), color)
+                yield box((x, lamp_y - 0.047, length + 0.015), (0.238, 0.028, 0.042), IVORY)
+            else:
+                yield box((x, lamp_y, -length - 0.018), (0.238, 0.128, 0.031), STEEL)
+                for offset, size in [(-0.058, 0.045), (0.049, 0.056)]:
+                    u = x + s * offset
+                    yield rod(
+                        (u, lamp_y, -length - 0.031), (u, lamp_y, -length - 0.039), size + 0.006, CHROME, 12
+                    )
+                    yield rod((u, lamp_y, -length - 0.038), (u, lamp_y, -length - 0.042), size, color, 12)
+        # Lower air intakes and fog lamp surrounds sit inside the bumper.
+        x = s * (w - 0.189)
+        yield box((x, 0.38, -length - 0.042), (0.211, 0.114, 0.022), RUBBER)
+        yield rod((x, 0.38, -length - 0.05), (x, 0.38, -length - 0.057), 0.049, STEEL, 12)
+        yield rod((x, 0.38, -length - 0.055), (x, 0.38, -length - 0.06), 0.035, IVORY, 12)
+
+    grille = 2 * w - 0.814
+    height = lamp_y - 0.42
+    yield box((0, lamp_y + 0.066 - height / 2, -length), (grille, height, 0.045), RUBBER)
+    for i, dy in enumerate(np.arange(0.057, 0.07 - height, -0.045)):
+        trim = CHROME if i in (0, 2) else STEEL
+        yield box((0, lamp_y + dy, -length - 0.025), (grille, 0.013, 0.011), trim)
+    yield rod((0, lamp_y, -length - 0.029), (0, lamp_y, -length - 0.041), 0.059, CHROME, 16)
+    yield rod((0, lamp_y, -length - 0.04), (0, lamp_y, -length - 0.043), 0.045, BLACK, 16)
     yield box((0, lamp_y, length), (0.41, 0.058, 0.035), BLACK)
     yield box((0, roof_y - 0.017, rear), (0.31, 0.041, 0.042), TAILLIGHT)
 
 
+def rotating(parts, r, z):
+    # The traffic mesh stays in one draw. Its UV channel stores the axle in
+    # local metres. Trimesh flips V on glTF export, so compensate here.
+    for mesh, color in parts:
+        mesh.metadata["pivot"] = (r, 1.0 - z)
+        yield mesh, color
+
+
+def wheel_parts(x, z, r):
+    half = 0.061 if not x else 0.13 if r > 0.4 else 0.102
+    axle = [[0, 0, 1, x], [1, 0, 0, r], [0, 1, 0, z], [0, 0, 0, 1]]
+    # Rounded shoulder, flat tread and recessed face of a pressed wheel.
+    section = np.array([[0.58, -1], [0.88, -1], [1, -0.73], [1, 0.73], [0.88, 1], [0.58, 1], [0.58, -1]]) * [
+        r,
+        half,
+    ]
+    yield tm.creation.revolve(section, sections=20, transform=axle), "25262a"
+    yield rod((x - half, r, z), (x + half, r, z), r * 0.62, CHROME, 20)
+    for side in [-1, 1] if not x else [np.sign(x)]:
+        at = x + side * half
+        yield rod((at, r, z), (at + side * 0.006, r, z), r * 0.53, "353941", 20)
+        for i in range(6):
+            angle = i * tau / 6
+            center = (at + side * 0.011, r + r * 0.35 * cos(angle), z + r * 0.35 * sin(angle))
+            spoke, color = box((0, 0, 0), (0.013, 0.391 * r, 0.138 * r), CHROME)
+            spoke.apply_transform(tm.transformations.rotation_matrix(angle, [1, 0, 0]))
+            yield spoke.apply_translation(center), color
+        yield rod((at, r, z), (at + side * 0.021, r, z), r * 0.214, STEEL, 12)
+        yield rod((at, r, z), (at + side * 0.025, r, z), r * 0.129, CHROME, 10)
+
+
 def wheel(x, z, r):
-    yield rod((x - 0.11, r, z), (x + 0.11, r, z), r, RUBBER, 16)
-    for side in [-1, 1]:
-        for out, size, color in [(0.12, 0.65, CHROME), (0.13, 0.5, STEEL), (0.14, 0.23, CHROME)]:
-            yield rod((x, r, z), (x + side * out, r, z), r * size, color, 12)
+    yield from rotating(wheel_parts(x, z, r), r, z)
 
 
 def rider(scooter=False):
@@ -203,7 +259,10 @@ def rider(scooter=False):
             yield rod((s * 0.18, 1.02, -0.46), (s * 0.31, 1.21, -0.46), 0.011, BLACK)
             yield box((s * 0.31, 1.21, -0.46), (0.114, 0.075, 0.048), BLACK)
     else:
-        yield from bike_parts(parked=False)
+        wheels = {}
+        yield from bike_parts(parked=False, wheels=wheels)
+        for name, z in [("front", -0.655), ("rear", 0.655)]:
+            yield from rotating(wheels[name], 0.31, z)
     jacket, denim = ("396c70" if scooter else "ab532a"), "29374d"
 
     # Elliptical cross sections from hips up to the shoulders, helmet and visor.
@@ -216,6 +275,7 @@ def rider(scooter=False):
         jacket,
     )
     yield hull([oval(1.18, 0.105, 0.208, 0.146), oval(1.21, 0.098, 0.211, 0.145)], IVORY)
+    yield rod((0, 0.93, 0.04), (0, 1.265, -0.055), 0.006, STEEL)
     yield rod((0, 1.31, 0.054), (0, 1.456, 0.003), 0.097, BLACK)
     yield hull(
         [
@@ -224,10 +284,14 @@ def rider(scooter=False):
             oval(1.654, 0.012, 0.112, 0.119),
             oval(1.697, 0.012, 0.058, 0.064),
         ],
-        BLACK,
+        "2c415d",
     )
+    yield hull([oval(1.406, -0.012, 0.126, 0.154), oval(1.438, -0.02, 0.131, 0.158)], BLACK)
     yield hull([oval(1.483, -0.066, 0.134, 0.121), oval(1.567, -0.056, 0.145, 0.136)], "57768c")
     for s in [-1, 1]:
+        yield rod((s * 0.122, 1.527, -0.03), (s * 0.15, 1.527, -0.03), 0.023, BLACK)
+        yield rod((s * 0.149, 1.527, -0.03), (s * 0.152, 1.527, -0.03), 0.013, CHROME)
+        yield rod((s * 0.232, 1.184, 0.006), (s * 0.246, 1.157, -0.011), 0.08, IVORY)
         knee, foot = (s * 0.211, 0.639, -0.15), (s * 0.20, 0.354, 0.079)
         elbow, hand = (s * 0.279, 1.082, -0.063), (s * 0.312, 1.068, -0.36)
         yield rod((s * 0.109, 0.886, 0.207), knee, 0.092, denim)
@@ -242,7 +306,10 @@ def rider(scooter=False):
 def export(name, parts):
     meshes, colors = zip(*parts)
     mesh = tm.util.concatenate(meshes)
-    mesh.visual = TextureVisuals(material=PBRMaterial(metallicFactor=0.115, roughnessFactor=0.44))
+    pivots = np.repeat(
+        [m.metadata.get("pivot", (0.0, 1.0)) for m in meshes], [len(m.vertices) for m in meshes], axis=0
+    )
+    mesh.visual = TextureVisuals(uv=pivots, material=PBRMaterial(metallicFactor=0.115, roughnessFactor=0.44))
     mesh.visual.vertex_attributes["color"] = np.repeat(
         [colour(c) for c in colors], [len(m.vertices) for m in meshes], axis=0
     ).astype(np.uint8)

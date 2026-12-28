@@ -38,7 +38,7 @@ def bus():
         for z in [-3.97, -3., -2., -1., 0., 1., 2., 3., 4.]:
             yield box((s * 1.1, 2., z), (.08, 1.22, .085), BLACK if abs(z) < 3.5 else GREEN)
         for z in [-2.54, 2.54]:
-            yield from wheel(s * 1., z, .455)
+            yield from wheel(s * 1.04, z, .455)
             yield box((s * 1.108, .965, z), (.055, .078, 1.15), DARK)
         for z in [-3.6, -1.35, 1.3, 3.57]:
             yield box((s * 1.119, .59, z), (.05, .087, .158), AMBER)
@@ -78,7 +78,7 @@ def tempo():
     yield from wheel(0., -.995, .274)
     yield box((0, .595, -1.02), (.41, .132, .64), GREEN)
     for s in (-1, 1):
-        yield from wheel(s * .564, .91, .273)
+        yield from wheel(s * .62, .91, .274)
         yield rod((s * .093, .28, -.995), (s * .093, .81, -.89), .032, STEEL)
         for z in (-1.19, -.48, .14, .78, 1.37):
             yield box((s * .662, 1.37, z), (.062, .839, .073), IVORY)

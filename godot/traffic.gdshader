@@ -14,6 +14,16 @@ varying flat float cabin_seed;
 #include "res://street_probe.gdshaderinc"
 
 void vertex() {
+	// The axle is parallel to local X. Only rolling parts carry a pivot.
+	// The front of every vehicle points down -Z, so the angle is negative.
+	if (UV.x > .1) {
+		float angle = -TAU * COLOR.a;
+		vec2 cs = vec2(cos(angle), sin(angle));
+		mat2 spin = mat2(cs, vec2(-cs.y, cs.x));
+		VERTEX.yz = UV + spin * (VERTEX.yz - UV);
+		NORMAL.yz = spin * NORMAL.yz;
+	}
+	COLOR.a = 1.;
 	// The generated glTFs use these linear vertex colours for paint, glass and lamps.
 	vec3 code = round(COLOR.rgb * 255.);
 	bool paint = code == vec3(5., 34., 104.) || code == vec3(124., 6., 6.);
@@ -42,6 +52,13 @@ void vertex() {
 	gloss = glass ? .16 : paint ? .29 : .54;
 	if (OUTPUT_IS_SRGB) COLOR.rgb = 1.055 * pow(COLOR.rgb, vec3(1. / 2.4)) - .055;
 	if (paint) COLOR.rgb = INSTANCE_CUSTOM.rgb;
+	// Reuse each rider's stable paint choice for jacket dye and helmet trim.
+	if (code == vec3(10., 38., 41.) || code == vec3(104., 22., 6.)) {
+		COLOR.rgb = mix(COLOR.rgb, INSTANCE_CUSTOM.gbr, .72);
+	} else if (code == vec3(6., 13., 28.)) {
+		COLOR.rgb = INSTANCE_CUSTOM.brg * .76;
+		gloss = .22;
+	}
 }
 
 // Intersect the view through any pane with a head and shoulders inside the cab.
