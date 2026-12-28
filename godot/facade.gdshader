@@ -78,7 +78,13 @@ void fragment(){
     float fine=1.-smoothstep(23.,82.,d);
     float grit=hash(floor(vec2(world.x+world.z,world.y-world.z)*50.))-.5;
     // Opaque building vertices store a stable palette seed in the spare alpha channel.
-    if(kind==-6.) {
+    if(kind>=1. && kind<=4. && UV.y<0.) {
+        // The exposed downhill foundation has no shop windows or doors.
+        vec2 stone=wall_uv*vec2(4.,9.);
+        stone.x+=.5*mod(floor(stone.y),2.);
+        c=mix(c,vec3(.40,.37,.33),.76)*tile_tint(stone,COLOR.a,0.,.52);
+        c*=1.-.23*fine*step(.94,max(fract(stone.x),fract(stone.y)));
+    } else if(kind==-6.) {
         c*=tile_tint(vec2(world.x+world.z,world.y)*1.6,COLOR.a,0.,.31);
     } else if(kind==-4.) {
         vec2 slab=UV*1.6;

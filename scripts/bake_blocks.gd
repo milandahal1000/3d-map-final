@@ -4,20 +4,40 @@ extends SceneTree
 # independent render and collision faces. No scene instances are serialized.
 func _initialize():
 	var city = preload("res://city.gd").new()
+	# Share the game's extended approaches and bends with the footprint bake.
+	var args = OS.get_cmdline_user_args()
+	if args and args[0] == "--paths":
+		var paths = []
+		for deck in JSON.parse_string(FileAccess.get_file_as_string("res://map/bridges.json")):
+			var curve = city.bridges.span_path(deck)
+			var points = []
+			for i in curve.point_count:
+				var p = curve.get_point_position(i)
+				points.append([p.x, -p.y])
+			paths.append([points, deck.width * .5 + (.16 if deck.foot else .62)])
+		var output = FileAccess.open(args[1], FileAccess.WRITE)
+		output.store_string(JSON.stringify(paths))
+		output.close()
+		finish(city)
+		return
 	var data = JSON.parse_string(FileAccess.get_file_as_string("res://map/city.json"))
 	city.grid = data.grid
 	city.load_grid(JSON.parse_string(FileAccess.get_file_as_string("res://map/lalitpur.json")).grid,
 		JSON.parse_string(FileAccess.get_file_as_string("res://map/north.json")).grid)
 	var replaced = {"way/194744621": true, "way/257438046": true}
-	data.buildings.append_array(data.district_details)
+	var path = ProjectSettings.globalize_path("res://").path_join("../build/playable_core.json")
+	var buildings = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not buildings:
+		push_error("Run scripts/building_sites.py before baking building meshes")
+		quit(1)
+		return
 	for key in data.valley:
 		city.landmarks[key] = data.valley[key].pin
-		data.buildings.append_array(data.valley[key].buildings)
 	for key in city.landmarks:
 		if key != "hanuman_dhoka":
 			replaced[city.landmarks[key][4]] = true
 	var groups = {}
-	for b in data.buildings:
+	for b in buildings:
 		var center = Vector2.ZERO
 		for i in b.outer.size() - 1:
 			center += Vector2(b.outer[i][0], -b.outer[i][1])
@@ -48,6 +68,10 @@ func _initialize():
 	file.store_32(offset)
 	file.close()
 	print("Baked ", groups.size(), " blocks")
+	finish(city)
+
+
+func finish(city):
 	city.bridges.free()
 	city.halos.free()
 	city.districts.free()

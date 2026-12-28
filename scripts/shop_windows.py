@@ -4,19 +4,21 @@ from math import atan2, floor, hypot
 import json
 import struct
 
-from stream_map import MAP, Tiles, read
+from shapely import Point, Polygon
+
+from stream_map import MAP, Tiles
 
 
 def build():
     groups = defaultdict(list)
-    data = read("city")
     hand_dressed = (MAP.parent / "markets.gd").read_text()
     seen = set()
 
-    def place(kind, x, z, height, yaw, width=1):
-        groups[floor(x/80), floor(z/80)].append((kind, x, z, height, yaw, width))
-
     def building(b, mapped):
+        def place(kind, x, z, height, yaw, width=1):
+            y = b["ground"][1] + .06 + height
+            groups[floor(x/80), floor(z/80)].append((kind, x, z, y, yaw, width))
+
         if b["id"] in seen or b["class"] not in ("newari_traditional", "rcc_modern"):
             return
         seen.add(b["id"])
@@ -29,7 +31,8 @@ def build():
         x, z = sum(a)/len(a), -sum(b0)/len(a)
         h = b["height_m"]
         if not wood and h > 5 and seed % 5 == 0 and "parts" not in b:
-            place(5, x, z, h, .17)
+            if Polygon(ring, b["holes"]).covers(Point(x, -z).buffer(1.35)):
+                place(5, x, z, h - (.34 if mapped else 0), .17)
         edges = b.get("street_facing_edges", [])
         if not edges and not mapped and seed % 3 == 0:
             edges = [max(range(len(ring)-1), key=lambda i: hypot(ring[i+1][0]-ring[i][0],ring[i+1][1]-ring[i][1]))]
@@ -56,14 +59,9 @@ def build():
                 if seed % 3 == 0:
                     place(4, xx, zz, 0, yaw)
 
-    for row in data["buildings"] + data["district_details"]:
-        building(row, True)
-    for site in data["valley"].values():
-        for row in site["buildings"]:
-            building(row, True)
-    for name in ("extension", "lalitpur", "bhaktapur", "north"):
-        for row in json.loads((MAP.parents[1] / f"data/processed/{name}.json").read_text())["buildings"]:
-            building(row, False)
+    for name in ("core", "city", "lalitpur", "north"):
+        for row in json.loads((MAP.parents[1] / f"build/playable_{name}.json").read_text()):
+            building(row, name == "core")
     store = Tiles("shops")
     for key in sorted(groups):
         store.put(key, b"".join(struct.pack("<6f", *row) for row in groups[key]))

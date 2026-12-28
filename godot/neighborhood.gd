@@ -82,7 +82,8 @@ func block(key, modern, detail):
 			continue
 		var x = rows[i+1]
 		var z = rows[i+2]
-		var pos = Vector3(x, city.terrain_height(x, z) + rows[i+3], z)
+		# Windows and rooftop fixtures use the wall's absolute floor datum.
+		var pos = Vector3(x, rows[i+3], z)
 		var basis = Basis(Vector3.UP, rows[i+4]).scaled_local(Vector3(rows[i+5], 1., 1.))
 		items.get_or_add(SHOPS[kind], []).append(Transform3D(basis, pos))
 	city.Markets.ornaments(city, key, items)

@@ -790,16 +790,16 @@ func vertex(a: Vector3, uv: Vector2):
 	batch.add_vertex(a)
 
 
-func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: Color, kind := 0, u := 1., v := 1., shop := false):
+func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: Color, kind := 0, u := 1., v := 1., shop := false, bottom := 0.):
 	batch.set_color(color)
 	batch.set_uv2(Vector2(kind, 1 if shop else 0))
 	batch.set_normal((c - a).cross(b - a).normalized())
-	vertex(a, Vector2.ZERO)
+	vertex(a, Vector2(0, bottom))
 	vertex(b, Vector2(0, v))
 	vertex(c, Vector2(u, v))
 	vertex(c, Vector2(u, v))
-	vertex(d, Vector2(u, 0))
-	vertex(a, Vector2.ZERO)
+	vertex(d, Vector2(u, bottom))
+	vertex(a, Vector2(0, bottom))
 
 
 func box(center: Vector3, half: Vector3, color: Color, kind := 0):
@@ -942,6 +942,7 @@ func balcony(a: Vector3, d: Vector3, tint: Color):
 
 func building(b: Dictionary, replaced: bool):
 	var low = INF
+	var high = -INF
 	var pivot = Vector3.ZERO
 	var rings = []
 	var flat = []
@@ -949,7 +950,10 @@ func building(b: Dictionary, replaced: bool):
 		var points = []
 		for i in ring.size() - 1:
 			var p = ring[i]
-			low = minf(low, height_at(p[0], -p[1]))
+			if not b.has("ground"):
+				var y = terrain_height(p[0], -p[1])
+				low = minf(low, y)
+				high = maxf(high, y)
 			points.append(Vector3(p[0], 0., -p[1]))
 		rings.append(points)
 		flat.append_array(points)
@@ -978,14 +982,19 @@ func building(b: Dictionary, replaced: bool):
 	# The opaque facade shader uses vertex alpha to match the roof and wall palettes.
 	tint.a = (1 + b.id.hash() % 254) / 255.
 	var pitched = simple and wood and not palace and h >= 2.5 and rings.size() == 1 and rings[0].size() <= 7
-	var top = low + base
+	# The cache includes hill crests between corners and inside the lot.
+	if b.has("ground"):
+		low = b.ground[0]
+		high = b.ground[1]
+	var floor_y = high + .06
+	var skirt = Vector3.UP * (low - .08)
+	var top = floor_y + base
 	if pitched:
 		top -= h * .54 if temple else 1.6
-	var skirt = Vector3.UP * (low - .48)
 	var ridge = Vector3.UP * top
 	# Keep the parapet at the mapped height and recess the usable roof.
 	var cap = ridge - Vector3.UP * .34 if terrace else ridge
-	var closing = Vector3.UP * (low + h + 2.)
+	var closing = Vector3.UP * (floor_y + h + 2.)
 	var axis = Vector3.ZERO
 	for r in rings:
 		for i in r.size():
@@ -1007,12 +1016,13 @@ func building(b: Dictionary, replaced: bool):
 			var street = r == rings[0] and b.street_facing_edges.has(float(i))
 			var shop = street and seed_id % 10 < 7
 			if terrace and street and wall_type == 2 and seed_id % 5 in [0, 2] and width >= 3.8 and width <= 16.:
-				var storey = (ridge - skirt) / b.levels
+				var storey = Vector3.UP * (top - floor_y) / b.levels
 				if b.levels > 1 and storey.y >= 2.8 and b.id not in Markets.FRONTS:
 					wall_type = BALCONY_WALL
 					for level in range(1, int(b.levels)):
-						var floor_pos = skirt + storey * level
+						var floor_pos = Vector3.UP * floor_y + storey * level
 						balcony(a + floor_pos, d + floor_pos, tint)
+			var levels = 2. if temple else float(b.levels)
 			quad(
 				a + skirt,
 				a + ridge,
@@ -1021,8 +1031,9 @@ func building(b: Dictionary, replaced: bool):
 				tint,
 				wall_type,
 				bays,
-				2. if temple else float(b.levels),
-				shop
+				levels,
+				shop,
+				levels * (skirt.y - floor_y) / (top - floor_y)
 			)
 			var normal = (d - a).cross(Vector3.UP).normalized()
 			if terrace:
@@ -1040,10 +1051,12 @@ func building(b: Dictionary, replaced: bool):
 			)
 	if replaced:
 		if b.id == "way/194744621":
-			preload("res://clock_tower.gd").build(self, pivot + Vector3.UP * low, tint.a)
+			preload("res://clock_tower.gd").build(self, pivot + Vector3.UP * floor_y, tint.a)
 		return
 	if b.id in Markets.FRONTS:
-		Markets.storefronts(self, rings[0], Markets.FRONTS[b.id])
+		var front = Markets.FRONTS[b.id].duplicate()
+		front[0] = int(b.get("wall_map", {}).get(str(front[0]), front[0]))
+		Markets.storefronts(self, rings[0], front)
 	if roof != "":
 		# The dated outline supplies the roof type. The division into walls and roof is estimated.
 		var dome = roof == "dome"
@@ -1056,15 +1069,15 @@ func building(b: Dictionary, replaced: bool):
 		upper_part({
 			"center": [pivot.x, -pivot.z], "profile": profile, "outer": b.outer, "faces": b.roof_faces,
 			"color": "f1e9d8" if dome else "775647"
-		}, low, tint.a, dome)
+		}, floor_y, tint.a, dome)
 		return
 	var roof_color = Color(ROOF[seed_id % ROOF.size()]) if wood else tint.darkened(.19)
 	roof_color.a = tint.a
 	if pitched:
 		var tiers = 2 if temple else 1
 		for tier in tiers:
-			var y = ridge + Vector3.UP * tier * (low + h - top) / tiers
-			cap = ridge + Vector3.UP * (tier + 1) * (low + h - top) / tiers
+			var y = ridge + Vector3.UP * tier * (floor_y + h - top) / tiers
+			cap = ridge + Vector3.UP * (tier + 1) * (floor_y + h - top) / tiers
 			for i in rings[0].size():
 				var a = rings[0][i] - pivot
 				var b2 = rings[0][i - 1] - pivot
@@ -1102,7 +1115,7 @@ func building(b: Dictionary, replaced: bool):
 			var delta = point - flat[0]
 			vertex(point + cap, Vector2(delta.dot(axis), delta.dot(across)))
 	for part in b.get("parts", []):
-		upper_part(part, low, tint.a)
+		upper_part(part, floor_y, tint.a)
 	if b.has("tank"):
 		tanks.append(Vector3(b.tank[0], cap.y, b.tank[1]))
 

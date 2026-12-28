@@ -483,15 +483,15 @@ func check_building_heights(game, map):
 	for b in detailed:
 		if not b.has("parts") and not b.has("roof_shape") and b.id not in ["way/328718189", "way/326385650"]:
 			continue
-		var low = INF
+		var high = -INF
 		for point in b.outer:
-			low = minf(low, model.height_at(point[0], -point[1]))
+			high = maxf(high, model.terrain_height(point[0], -point[1]))
 		model.building(b, false)
 		var geometry = model.batch.commit_to_arrays()
 		var peak = -INF
 		for v in geometry[Mesh.ARRAY_VERTEX]:
 			peak = maxf(peak, v.y)
-		check(absf(peak - low - b.height_m) < .001, b.id + " full height above terrain")
+		check(absf(peak - high - .06 - b.height_m) < .001, b.id + " full height above terrain")
 		model.blocks.clear()
 		count += 1
 	check(count == 44, "19 layered buildings, 23 shaped roofs, a low plinth and an unpitched temple")
@@ -896,7 +896,7 @@ func choose_pin(game, id):
 
 func check_lalitpur(game):
 	var city = game.city
-	check(city.count == 133246 and city.lalitpur.building_count == 13766, "district footprints counted once")
+	check(city.count == 133069 and city.lalitpur.building_count == 13758, "district footprints counted once")
 	check(game.stops.size() == 54 and game.lalitpur_walks.size() == 12, "district walk list")
 	game.hud.panel("map")
 	var atlas = game.hud.atlas
@@ -1040,7 +1040,7 @@ func run():
 		await check_streets(game)
 		await finish(game, "Street")
 		return
-	check(game.city.count == 133246 and game.city.models.size() == 18, "city loads")
+	check(game.city.count == 133069 and game.city.models.size() == 18, "city loads")
 	check(game.city.blocked(Vector2(870, -420)) and not game.city.blocked(Vector2(830, -428.55)), "pond and bridge")
 	check(game.sites.size() == 54 and game.stops.size() == 54, "all destinations")
 	check(game.city.blocked(Vector2(220, -685)), "Ikha Pokhari blocks walking")

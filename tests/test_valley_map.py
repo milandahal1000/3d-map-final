@@ -35,7 +35,10 @@ class ValleyMapTest(unittest.TestCase):
 
     def test_playable_land(self):
         data = json.loads(osm.OUTPUT.with_name("north.json").read_text())
-        self.assertEqual(len(data["buildings"]), sum(t[-1] for t in self.north["tiles"]))
+        omitted = set(self.north["omitted_buildings"])
+        self.assertEqual(len(omitted), 26)
+        self.assertTrue(omitted <= {b["id"] for b in data["buildings"]})
+        self.assertEqual(len(data["buildings"]), sum(t[-1] for t in self.north["tiles"]) + len(omitted))
         self.assertGreater(len(data["roads"]), 4900)
         self.assertTrue(all(p["id"] in self.plan["places"] for p in data["places"]))
         left, top, width, height = self.north["grid"]["region"]

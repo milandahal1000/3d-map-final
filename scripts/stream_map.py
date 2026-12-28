@@ -165,6 +165,7 @@ def catalog():
     city["detailed_count"] = len(city.pop("buildings")) + len(city.pop("district_details"))
     for site in city["valley"].values():
         city["detailed_count"] += len(site.pop("buildings"))
+    city["detailed_count"] -= len(city.get("omitted_details", []))
     groups("trees", ((x, -z, h) for x, z, h in city.pop("trees")), 110)
     (MAP / "stream_city.json").write_text(json.dumps(city, separators=(",", ":")))
 

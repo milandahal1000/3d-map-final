@@ -12,13 +12,15 @@ Walk or ride across **Kathmandu, Lalitpur and Bhaktapur** in one offline Godot w
 
 Press **M** to open one continuous map of **Kathmandu, Bhaktapur and Lalitpur districts**. It covers the city streets, the valleys between them and the rural hills. The reconstruction uses the 1 April 2015 district boundaries and street data. Buildings and roads are sparse in parts of the hills.
 
-| Area | Mapped land | Distinct building footprints | Tour stops |
+| Area | Mapped land | Surveyed building footprints | Tour stops |
 |---|---:|---:|---:|
 | [Kathmandu and Patan](docs/boundary.md) | 60.48 km² | 69,381 | 35 |
 | [Lalitpur outside the existing map](docs/lalitpur.md) | 385.58 km² | 13,766 | 12 |
 | [Bhaktapur city detail](docs/valley.md) | 10.40 km² | 2,770 | 7 |
 | [Remaining Kathmandu and Bhaktapur districts](docs/valley-map.md) | 471.84 km² | 47,329 | — |
 | **Total** | **928.29 km²** | **133,246** | **54** |
+
+The playable historic map contains **133,069** of those footprints. Where a [road or sidewalk](screenshots/kalimati-setback.png) crossed a building, the game trims its footprint to the available land. It leaves out 177 sites with too little space for a building. On slopes, a foundation supports the first floor above the highest ground on the lot.
 
 [![Kathmandu Valley and the district outlines](docs/valley-overview.png)](godot/map/valley_plan.png)
 

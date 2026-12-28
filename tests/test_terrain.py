@@ -122,7 +122,10 @@ class TerrainTest(unittest.TestCase):
         streamed = [r for r in records if r["id"] not in detailed]
         outlines = {Polygon(r["outer"], r["holes"]).normalize() for r in streamed}
         self.assertEqual(len(streamed) - len(outlines), 32)
-        self.assertEqual(count, len(outlines))
+        omitted = set(self.city["omitted_buildings"])
+        self.assertEqual(len(omitted), 107)
+        self.assertTrue(omitted <= {b["id"] for b in streamed})
+        self.assertEqual(count + len(omitted), len(outlines))
 
     def test_rooftop_tanks(self):
         detailed = self.city["buildings"] + self.city["district_details"]

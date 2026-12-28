@@ -5,12 +5,17 @@ from collections import defaultdict
 from itertools import pairwise
 from math import atan2, ceil, floor, pi
 
-import city_data
 import mapbox_earcut
 import numpy as np
-from osm import ROOT
 from PIL import Image, ImageDraw, ImageFilter
 from shapely import LineString, Polygon, union_all
+
+if __package__:
+    from . import city_data
+    from .osm import ROOT
+else:
+    import city_data
+    from osm import ROOT
 
 MAP = ROOT / "godot/map"
 BLOCK_SIZE = 360
@@ -212,9 +217,13 @@ def mesh(rows, grid, tanks):
         count += len(corners)
     xy = np.concatenate(footprints)
     roof = np.concatenate(faces).ravel()
-    heights = elevation(grid, xy)
-    low = np.minimum.reduceat(heights, offsets)
-    top = np.maximum(low + [r["height_m"] for r in rows], np.maximum.reduceat(heights, offsets) + 1.0)
+    if "ground" in rows[0]:
+        low, high = np.array([b["ground"] for b in rows]).T
+    else:
+        heights = elevation(grid, xy)
+        low, high = np.minimum.reduceat(heights, offsets), np.maximum.reduceat(heights, offsets)
+    floor = high + .06
+    top = floor + [r["height_m"] for r in rows]
     for row, seed, height in zip(rows, seeds, top):
         site = tank_site(row, seed)
         if site:
@@ -229,7 +238,7 @@ def mesh(rows, grid, tanks):
     points = np.column_stack([xy[:, 0], top[owner], -xy[:, 1]])
     end = points[edges]
     base, far = points.copy(), end.copy()
-    base[:, 1] = far[:, 1] = low[owner] - 0.48
+    base[:, 1] = far[:, 1] = low[owner] - .08
     # Six vertices per wall. Preserve the engine's clockwise front face convention.
     walls = np.stack([base, points, end, end, far, base], axis=1).reshape(-1, 3)
     xyz = np.vstack([walls, points[roof]])
@@ -246,6 +255,10 @@ def mesh(rows, grid, tanks):
         np.stack([np.maximum(1, np.floor(length / 2.5)), levels], axis=1)[:, None, :]
         * [[0, 0], [0, 1], [1, 1], [1, 1], [1, 0], [0, 0]]
     ).reshape(-1, 2)
+    # Negative V is a solid plinth in facade.gdshader. Keep all storeys
+    # above the uphill side without adding another wall or draw surface.
+    bottom = levels * (base[:, 1] - floor[owner]) / (top - floor)[owner]
+    uv[:len(walls)].reshape(-1, 6, 2)[:, [0, 4, 5], 1] = bottom[:, None]
     uv[len(walls) :] = np.concatenate(roof_uv)[roof]
     style = np.zeros_like(uv)
     style[: len(walls), 0] = np.where(brick[owner], 1, 2).repeat(6)

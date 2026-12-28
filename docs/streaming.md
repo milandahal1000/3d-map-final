@@ -14,6 +14,14 @@ The start screen opens without creating the world. After you choose a starting p
 
 The game keeps shared materials, a coarse horizon, navigation and place indexes, building and water masks, and some fixed market and utility objects in memory. Opening the map uses a valley overview with street lines for the visible area. These shared resources and nearby collision meshes still take time to initialise.
 
+## Building placement
+
+The source maps retain the surveyed outlines. The playable map reserves the full road width plus 90 cm on each side, and the 1.3 m sidewalk plus 55 cm on each side. The bake includes the extended approaches to the bridges. Rounding corners and simplifying the new wall edges can use part of that margin. The district mesh test checks for at least 75 cm beyond the road and 40 cm beyond the sidewalk.
+
+When a street divides a lot, the largest connected piece supplies the new walls, collision geometry and roof. A trimmed lot needs at least 4 m² and room for a 1.3 m diameter circle. The city, north and Lalitpur catalogs record omitted IDs in `omitted_buildings`, with `omitted_details` for the detailed core. The historical map uses 133,069 footprints. The contemporary layer adds 24,322.
+
+The bake checks terrain vertices within the lot and intersections with the edges and diagonals of terrain cells. The first floor is 6 cm above the highest point. The foundation extends 8 cm below the lowest point to close seams. Both the foundation and the facade use one wall surface. The game streams the finished geometry and does no polygon cutting during a ride.
+
 ## Street visibility and geometry
 
 The engine streams wall occluders with the nearby building collisions. The bake takes large vertical triangles from the opaque render mesh. Collision walls can extend above the roofs, so their faces would hide visible scenery. The 371 blocks with eligible walls share the same index format as the other map tiles.
@@ -97,6 +105,9 @@ To refresh the capture after changing buildings, run these commands from the rep
 The repository includes the generated files. These commands are for changes to the underlying GIS products or asset generators. Run them from the repository root with the project's Python environment, Blender and Godot 4.8.
 
 ```sh
+mkdir -p build
+.tools/godot --headless --path godot --script ../scripts/bake_blocks.gd -- --paths "$PWD/build/bridge_paths.json"
+.venv/bin/python scripts/building_sites.py
 .venv/bin/python scripts/stream_map.py
 .venv/bin/python scripts/shop_windows.py
 .venv/bin/python scripts/street_details.py
@@ -105,13 +116,16 @@ The repository includes the generated files. These commands are for changes to t
 .tools/godot --headless --path godot --script ../scripts/bake_cover.gd
 .tools/godot --headless --path godot --script ../scripts/bake_blocks.gd
 .tools/godot --headless --path godot --script ../scripts/bake_occluders.gd
+.venv/bin/python -m unittest tests.test_building_sites tests.test_footpaths
 .venv/bin/python -m unittest discover -s tests -p test_stream.py
 .venv/bin/python -m unittest discover -s tests -p test_street_details.py
 .tools/godot --path godot --script ../tests/streetscape.gd
 ```
 
+Close the game before replacing map tiles. The first two building commands export the actual bridge paths from Godot and prepare `build/playable_*.json` for the shop and mesh generators. Rebuild the [modern layer](modern.md) separately after a terrain change.
+
 Regenerate the bridge trim with `.venv/bin/python scripts/bake_bridge_trim.py`. For the voice and footstep clips, install eSpeak NG with the Nepali voice and run `.venv/bin/python scripts/people_sounds.py`. Run `.tools/godot --headless --path godot --import` after either change.
 
-The street detail bake reads the processed building and road layers, the lane and footpath graphs, and the destinations, signals and transit stops. It produced 44,069 pole positions, 13,113 shopfront candidates and 137,682 candidates for planting, benches and bins. These are illustrative placements. At load time the game skips steep shop thresholds, bench sites and planter bases. Soft planting has no collider. Low removes some of this foliage while retaining the same physical obstacles.
+The street detail bake reads the processed building and road layers, the lane and footpath graphs, and the destinations, signals and transit stops. It produced 44,069 pole positions, 13,003 shopfront candidates and 137,682 candidates for planting, benches and bins. These are illustrative placements. At load time the game skips steep shop thresholds, bench sites and planter bases. Soft planting has no collider. Low removes some of this foliage while retaining the same physical obstacles.
 
 The cover baker reads the original map masks from the source tree. It runs before export. Runtime players read the baked files. Each indexed file starts with `KTM1` and a little-endian 32-bit directory offset. Each directory row contains two coordinates, payload offset, compressed byte count and uncompressed byte count. The fixed-width signal stop table is a separate array.

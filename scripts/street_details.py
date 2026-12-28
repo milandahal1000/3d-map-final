@@ -210,6 +210,27 @@ def fronts(city, layers, roads, lines, walls, paths, poles):
     return groups
 
 
+def attached_fronts(groups):
+    """Drop displays whose supporting wall was cut back or omitted."""
+    boundaries = []
+    for name in ("city", "lalitpur", "north"):
+        for row in json.loads((ROOT / f"build/playable_{name}.json").read_text()):
+            boundaries.append(LineString(row["outer"]))
+    index = STRtree(boundaries)
+    attached = defaultdict(list)
+    for key, rows in groups.items():
+        for row in rows:
+            x, z, angle, scale = row[:4]
+            span = np.array([cos(angle), sin(angle)]) * (1.7 * scale)
+            middle = np.array([x, -z])
+            wall = LineString([middle - span, middle + span])
+            for i in index.query(wall, predicate="dwithin", distance=.02):
+                if index.geometries[i].buffer(.02).covers(wall):
+                    attached[key].append(row)
+                    break
+    return attached
+
+
 def verges(city, layers, roads, lines, walls, paths, poles, shops):
     # Place the long axis parallel to the street beyond the raised footpath.
     # Keep gaps around entrances, side streets, trees and public transport.
@@ -269,7 +290,7 @@ def build():
     paths = walkways()
     poles = utilities(city, roads, lines, walls, paths)
     save("utilities", poles)
-    shops = fronts(city, layers, roads, lines, walls, paths, poles)
+    shops = attached_fronts(fronts(city, layers, roads, lines, walls, paths, poles))
     save("fronts", shops)
     save("verges", verges(city, layers, roads, lines, walls, paths, poles, shops))
 

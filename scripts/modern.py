@@ -115,6 +115,10 @@ def build():
                 "levels": levels, "height_m": levels*3.1, "id": f"way/{way}",
                 "class": "contemporary",
             })
+    from building_sites import outlines as footprints, set_ground
+
+    buildings = [b for rows in groups.values() for b in rows]
+    set_ground(buildings, footprints(buildings), grid)
     tiles = []
     with (MAP / "modern_blocks.bin").open("wb") as stream:
         for key, rows in sorted(groups.items()):
