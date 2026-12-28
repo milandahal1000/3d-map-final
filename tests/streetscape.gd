@@ -43,6 +43,10 @@ func inspect_tile(key, tile):
 			# test_street_details.py also checks every tile in the baked files.
 			if DisplayServer.get_name() == "headless":
 				continue
+			var store = ["Chiya", "Kirana", "Dhaka"].find(id)
+			if store >= 0:
+				check(batch.get_instance_shader_parameter("store_kind") == float(store + 1),
+						id + " uses the right interior after streaming")
 			for i in mm.instance_count:
 				var p = mm.get_instance_transform(i).origin
 				check(Vector2i((Vector2(p.x,p.z) / 80.).floor()) == key, id + " in wrong tile")
