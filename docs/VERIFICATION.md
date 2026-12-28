@@ -2,6 +2,37 @@
 
 ## Motorbike frame times
 
+### Phase 20 pedestrians and traffic
+
+The [Colab build](https://github.com/milandahal1000/3d-map-final/commit/8a6ecb07276712d033710565d8bccb8d0a9283e0) ran on an NVIDIA Tesla T4 through VirtualGL and EGL. The [laptop build](https://github.com/milandahal1000/3d-map-final/commit/17a1764b13ed71dfdc2aa4e8f1cfd04f1d68ed26) also includes the final waistband and backpack adjustments and an extra signal test. The Colab runtime expired before the full repeat results could be retrieved. Colab returned HTTP 503 when allocating a replacement T4.
+
+Godot 4.8 rendered each ride on Medium at 1280 × 720 with VSync off. These are average FPS over 6.5 seconds per route after warm-up. The standard routes use afternoon rain in Kalimati, midday sun at Tundikhel and a dry afternoon in New Baneshwor. The night test uses full rain at 20:00 with the power on. [Recorded output](phase20-results.txt) includes frame times and actual rendering scales.
+
+| GPU | Route | Standard native | Standard Auto | Rainy night native |
+|---|---|---:|---:|---:|
+| Colab T4 | Kalimati | 98.8 | 95.6 | 112.4 |
+| Colab T4 | Tundikhel | 109.8 | 110.6 | 96.0 |
+| Colab T4 | New Baneshwor | 85.6 | 84.8 | 105.0 |
+| Intel Iris Xe | Kalimati | 52.8 | 54.9 | 64.6 |
+| Intel Iris Xe | Tundikhel | 55.4 | 54.7 | 63.8 |
+| Intel Iris Xe | New Baneshwor | 57.2 | 59.0 | 73.7 |
+
+All 5,844 T4 frames and all 2,392 native Intel frames in these rides finished within the 33.3 ms budget for 30 FPS. The Intel Auto pass overlapped a separate preview recording. On that pass 20 of 1,098 frames took longer than 33.3 ms, with a maximum of 45.5 ms.
+
+**Laptop repeat under reduced CPU speed.** A later Auto run without the preview recording measured only 5.9–7.0 FPS. All eight logical CPUs reported about 400 MHz under load on the Core i5-1135G7. Indexing the buildings took 22.8 seconds, up from 2.4 seconds. Kalimati and Tundikhel fell short of the required 70 metres. The repeat failed and is recorded separately in the output. The cause of the low clock speed is unknown.
+
+The T4 also rendered all 54 destinations in walk mode at night in full rain with Auto resolution. Stationary samples ran for 1.8 seconds after 20 warm-up frames. The median of the 54 averages was 136.65 FPS, ranging from 72.3 at Maitri Nagar to 197.2 at Lele. These samples exclude travel and loading.
+
+The [taxi](../screenshots/phase20-taxi.png) was captured on the T4. The [pedestrian group](../screenshots/phase20-crowd.png) and [four-second animation](../screenshots/phase20-walk.webp) were staged in Godot on Intel with the final clothing revision. The animation uses a fixed 24 FPS for playback.
+
+The wheel test checks all nine meshes, then compares rendered frames of a hatchback as the spokes turn and stop. The scene test follows braking at red and departure on green. The avatar test covers the 32 baked outfits, eyelids, gaze and foot placement. Run the first command on a graphical display.
+
+```sh
+.tools/godot --path godot --disable-vsync --resolution 1280x720 --script ../tests/traffic_wheels.gd
+.tools/godot --headless --fixed-fps 60 --path godot --script ../tests/avatar.gd
+.tools/godot --headless --fixed-fps 60 --path godot --script ../tests/scene.gd
+```
+
 ### Phase 19 street lighting
 
 Google Colab and the local laptop ran [the Phase 19 build](https://github.com/milandahal1000/3d-map-final/commit/9a2d6fee1cef5cb201e1d9fe3e6a9d4eb8002e4d) on Medium at 1280 × 720 with VSync disabled. Godot 4.8 reported the NVIDIA Tesla T4 through VirtualGL and EGL on Colab and Intel Iris Xe through Mesa locally. The [raw output](phase19-results.txt) includes frame times, distances and resolution changes.

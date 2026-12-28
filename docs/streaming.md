@@ -14,6 +14,12 @@ The start screen opens without creating the world. After you choose a starting p
 
 The game keeps shared materials, a coarse horizon, navigation and place indexes, building and water masks, and some fixed market and utility objects in memory. Opening the map uses a valley overview with street lines for the visible area. These shared resources and nearby collision meshes still take time to initialise.
 
+## Wheels and pedestrian motion
+
+Each vehicle type keeps one MultiMesh. The GLB generator stores the wheel centre in the UV channel of rotating vertices. Body vertices have a zero first coordinate. Each driver accumulates turns from distance travelled divided by tyre circumference. Instance colour alpha carries the fraction of a turn, leaving the custom data channels available for paint and brake lights. The vertex shader rotates the wheel positions and normals about the axle. When changing a tyre size, update both the model generator and `WHEEL_RADIUS` in `godot/traffic.gd`.
+
+Walkers adjust their stride for their scale along the direction of travel. During stance the ankle pivots from heel to toe. For nearby people the view direction of the head also depends on the angle to the player. The clothing shader reads rest coordinates in centimetres and the pattern number from the second UV channel. Checks, stripes and diamonds fade as they become too small to resolve.
+
 ## Nearby lighting
 
 The Phase 19 bake selects 12,759 of the existing 44,069 pole positions for lamps. It skips roads marked unlit, checks for nearby buildings or mapped obstacles, and points each bracket towards the centreline. The seventh float in each utility record gives the side of the pole for the arm. Zero leaves the pole bare. The two three-float poses before it still give the cable endpoints.
@@ -33,7 +39,7 @@ The tested runtime used a Tesla T4 with Python 3.13, PyTorch 2.14.1, Blender 5.2
 - The street data stores two slopes, brightness and a fourth channel for rainwater retention or plaster. The shader maps brickwork in metres and masks out the doors and window frames. Keep these textures linear and preserve their alpha channels.
 - The sky stores opacity and three lighting directions from a simulated cloud layer. The sun position and weather control the blend. The cloud shapes are fixed.
 - The two Asan shrines use illustrative timber brackets, bell rows, carved doors and finials. Small fixtures load with the neighbourhood around the player. The original footprint supplies the collision boundary.
-- The crowd uses one skinned mesh with two materials per outfit. The Phase 17 bake has 32 outfits and 230 additional index buffers for distance rendering. Curved surfaces share normals within each garment panel. The player still uses editable geometry, including the separate motorcycle helmet.
+- The crowd uses one skinned mesh with two materials per outfit. The Phase 20 bake has 32 outfits and 228 additional index buffers for distance rendering. Curved surfaces share normals within each garment panel. The player still uses editable geometry, including the separate motorcycle helmet.
 - The coarse skyline stays in memory as 35 sectors. Godot can skip drawing the ones outside the camera view. The Rani Pokhari surface switches between 320 × 240, 80 × 60 and 20 × 15 cells by distance.
 
 Download the ZIP before ending the runtime. It contains five generated files under `godot/map` and `godot/models`. To use a new bake, extract it into a matching checkout, keeping the existing import settings, then run `godot --headless --path godot --import`. The notebook does not push changes.

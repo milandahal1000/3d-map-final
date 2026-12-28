@@ -105,6 +105,16 @@ Vehicle shapes and colours draw on [Clean Energy Nepal’s Kathmandu Valley publ
 
 Follow the river at **Pashupatinath** to the arched footbridges. At [Bijeshowri Bridge](screenshots/bijeshowri-bridge.png), [traffic and lane markings](screenshots/bridge-traffic.png) follow the same curved deck you can walk or ride across. At road crossings, the upper deck has raised approaches and the street below remains open to vehicles. The arches and railings are illustrative. Rani Pokhari retains its separate 21-span landmark model.
 
+### Phase 20 pedestrians and traffic
+
+In **Kalimati**, watch people pass the shops. Pedestrians shift their weight, blink and glance at someone approaching. Their steps vary with their build and pace. Look for checked shirts, patterned kurtas, striped sweaters and different [faces and accessories](screenshots/phase20-crowd.png) across the 32 outfits.
+
+![Two pedestrians passing Sajha Stores in a staged four-second walking preview](screenshots/phase20-walk.webp)
+
+Watch a [taxi](screenshots/phase20-taxi.png) slow down at a signal. All nine NPC vehicle types now roll their wheels with the distance they travel and stop them when they brake to a halt. Cars have new grilles and light housings, and bike riders wear different helmet and jacket colours. The player still controls when to stop.
+
+See the [ride measurements and test limits](docs/VERIFICATION.md#phase-20-pedestrians-and-traffic).
+
 ### Phase 19 street lighting
 
 Press **M** and visit **Kalimati**. Open **Settings**, select **Night 20:00** and turn on **Monsoon**. Look along the kerb for pools of light, then turn towards [Sajha Stores](screenshots/phase19-shop.png) to see the strip light under its awning. Toggle **Load shedding** to compare the [powered street](screenshots/phase19-rain.png) with [the same view during an outage](screenshots/phase19-outage.png). Vehicle lights stay on.
