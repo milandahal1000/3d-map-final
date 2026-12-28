@@ -76,6 +76,11 @@ func run():
 		check(rig.get_node("Body").mesh.get_aabb().size.is_finite(), "Headwear geometry")
 	print(looks.size(), " distinct crowd outfits")
 	rig.set_appearance(0)
+	avatar.blink_in = 0.
+	avatar.update_blink(.07)
+	check(rig.get_bone_pose_scale(rig.eyes).y < .1, "Eyelids close")
+	avatar.update_blink(.12)
+	check(rig.get_bone_pose_scale(rig.eyes) == Vector3.ONE and avatar.blink_in > 2., "Eyes reopen")
 	check_motion(avatar)
 	check_rider(avatar)
 	print("Avatar test failures: ", failures)
@@ -94,7 +99,10 @@ func check_baked(rig, mesh, id):
 		for part in groups[surface]:
 			var source = rig.get_node(part).mesh.surface_get_arrays(0)
 			var size = source[Mesh.ARRAY_VERTEX].size()
-			for channel in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_COLOR, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]:
+			var channels = [Mesh.ARRAY_VERTEX, Mesh.ARRAY_COLOR, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]
+			if surface == 1:
+				channels.append_array([Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2])
+			for channel in channels:
 				var stride = 4 if channel in [Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS] else 1
 				var section = data[channel].slice(offset * stride, (offset + size) * stride)
 				check(section == source[channel], "Baked %d %s channel %d" % [id, part, channel])

@@ -26,6 +26,15 @@ var palette := 0
 var hips: int
 var chest: int
 var head: int
+var eyes: int
+var lashes: int
+var shaping_face := false
+var under_hat := false
+var face_width: float
+var chin_length: float
+var nose_depth: float
+enum { PLAIN, CHECK, DIAMOND, STRIPE }
+var print_id := PLAIN
 var arms: Array[Array] = []
 var legs: Array[Array] = []
 var surface := SurfaceTool.new()
@@ -60,6 +69,9 @@ func _init():
 		var knee = joint("Knee" + suffix, thigh, Vector3.DOWN * SEGMENT)
 		var ankle = joint("Ankle" + suffix, knee, Vector3.DOWN * SEGMENT)
 		legs.append([thigh, knee, ankle])
+	# Both channels share head space. Lids sweep down over the iris.
+	eyes = joint("Eyes", head, Vector3.ZERO)
+	lashes = joint("Lashes", head, Vector3.ZERO)
 	reset_bone_poses()
 	binding = create_skin_from_rest_transforms()
 	fabric.vertex_color_use_as_albedo = true
@@ -79,6 +91,14 @@ static func helmet_material():
 		enamel = ShaderMaterial.new()
 		enamel.shader = preload("res://helmet.gdshader")
 	return enamel
+
+
+func blink(amount: float):
+	# Collapse the visible eye to the lower lash line, leaving the brow fixed.
+	set_bone_pose_scale(eyes, Vector3(1., 1. - .96 * amount, 1.))
+	set_bone_pose_position(eyes, Vector3.UP * 11.02 * .96 * amount)
+	set_bone_pose_scale(lashes, Vector3(1., 1. - .56 * amount, 1.))
+	set_bone_pose_position(lashes, Vector3.UP * 10.69 * .56 * amount)
 
 
 func wear_baked(mesh: Mesh):
@@ -131,10 +151,25 @@ func triangle(color: Color, a: Vector3, b: Vector3, c: Vector3, tints := PackedF
 			# Share vertices across the bend so sleeves and trouser legs stay closed.
 			var weight = smoothstep(hinge - 8., hinge + 8., p.y)
 			surface.set_weights(PackedFloat32Array([weight, 1. - weight, 0., 0.]))
+		# Deform the portrait and its accessories together before skinning.
+		# Fade back to the original profile at the hairline and neck.
+		if shaping_face:
+			var front = 1. - smoothstep(-9., -5., p.z)
+			var bridge = (1. - smoothstep(1., 2.2, absf(p.x))) * (1. - smoothstep(1., 2.6, absf(p.y - 8.5)))
+			p.z -= front * bridge * nose_depth
+			if under_hat:
+				var tuck = smoothstep(13., 16., p.y)
+				p.x *= 1. - .10 * tuck
+				p.z *= 1. - .17 * tuck
+			p.x *= 1. + face_width * (1. - smoothstep(9., 18., p.y))
+			p.y -= chin_length * (1. - smoothstep(1., 9., p.y)) * front
+		if garment and absf(origin.x) == 20.:
+			# Slope the sleeve cap inwards to meet the shoulder.
+			p.x -= signf(origin.x) * 6. * smoothstep(-3., 6., p.y)
 		var point = origin + p
 		if garment:
 			surface.set_uv(Vector2(point.x, point.y))
-			surface.set_uv2(Vector2(point.z, 0.))
+			surface.set_uv2(Vector2(point.z, print_id))
 		surface.add_vertex(point)
 
 
@@ -177,7 +212,8 @@ func oval(color: Color, x, y, z, w, h, d):
 
 func band(color: Color, from: Vector3, to: Vector3, w, d):
 	var axis = (to - from).normalized()
-	var across = axis.cross(Vector3.BACK).normalized() * w * .5
+	var normal = Vector3.UP if absf(axis.z) > .99 else Vector3.BACK
+	var across = axis.cross(normal).normalized() * w * .5
 	var depth = axis.cross(across).normalized() * d * .5
 	var p = []
 	for end in [from, to]:
@@ -224,6 +260,7 @@ func portrait(skin: Color, style: int):
 		face_patch(lips, s, [[0, 5.12, -10.01], [2.62, 5.18, -9.26], [.72, 5.76, -9.72], [0, 5.6, -9.76]])
 		face_patch(lips.lightened(.08), s, [[0, 5.12, -10.01], [0, 4.49, -9.64], [1.37, 4.62, -9.6], [2.62, 5.18, -9.26]])
 		face_patch(lips.darkened(.43), s, [[0, 5.02, -10.06], [2.62, 5.19, -9.3], [0, 5.22, -10.07]])
+		attach(eyes)
 		# Cradle the iris between a tapered lid and the lower lash line.
 		face_patch(Color("e5cdb2"), s, [
 			[1.56, 11.22, -9.32], [2.96, 10.9, -9.29], [4.2, 11.03, -8.95],
@@ -232,16 +269,19 @@ func portrait(skin: Color, style: int):
 		oval(Color("321f1c"), s * 3.13, 11.48, -9.26, .66, .64, .21)
 		oval(Color("161214"), s * 3.13, 11.48, -9.43, .36, .38, .09)
 		oval(CREAM, s * 3.13 + .17, 11.65, -9.53, .11, .11, .04)
+		attach(head)
 		if style in [0, 2] and palette in [1, 3, 6]:
 			var beard = skin.lerp(hair, .78)
 			face_patch(beard, s, [[.08, 6.8, -9.85], [2.34, 6.35, -9.56],
 				[3.63, 4.83, -9.1], [1.42, 5.82, -9.74], [.18, 5.93, -9.92]])
 			face_patch(beard, s, [[0, 3.65, -9.64], [3.28, 3.91, -9.21],
 				[6.4, 6.61, -5.68], [5.16, 2.97, -6.62], [2.74, 1.1, -8.13], [0, .8, -8.7]])
+		attach(lashes)
 		face_patch(hair, s, [
 			[1.52, 11.22, -9.39], [2.67, 11.85, -9.48], [3.67, 11.92, -9.23],
 			[5.17, 11.53, -8.36], [3.75, 12.27, -9.26], [2.62, 12.17, -9.53]
 		])
+		attach(head)
 		face_patch(hair, s, [
 			[1.35, 13.01, -9.55], [3.92, 13.46, -9.43], [5.91, 13.11, -8.03],
 			[4.22, 14.05, -9.34], [1.4, 13.71, -9.74]
@@ -332,9 +372,17 @@ func set_appearance(seed_id: int):
 	shape(skin, [[46, 7, 7], [54, 5.8, 6, -.5], [64, 5.4, 6, -1.6]])
 	attach(head)
 	var hair = posmod(seed_id + floori(seed_id / 8.), 4)
+	face_width = (posmod(5 * seed_id + palette, 9) - 4) * .022
+	chin_length = (posmod(3 * seed_id + palette, 7) - 3) * .28
+	nose_depth = (posmod(seed_id + 3 * palette, 5) - 2) * .21
+	shaping_face = true
+	var choice = (palette + style * 2) % 6
+	under_hat = palette != 0 and choice in [0, 1]
 	portrait(skin, hair)
+	under_hat = false
 	if palette:
-		headwear(style, hair)
+		headwear(style, hair, choice)
+	shaping_face = false
 	for i in 2:
 		attach(arms[i][1])
 		var side = 1 - 2 * i
@@ -392,6 +440,13 @@ func dress(style: int):
 func tailor(style: int):
 	var color = PALETTES[palette][style]
 	var trim = [color.lightened(.23), GOLD, INK, color.darkened(.32)][style]
+	var pattern = PLAIN
+	if style == SHIRT and palette != 0:
+		pattern = CHECK if palette % 2 else STRIPE
+	elif style == KURTA and palette % 3 != 0:
+		pattern = DIAMOND
+	elif style == SWEATER and palette % 2:
+		pattern = STRIPE
 	var hem = [7., -6., -2., -4.][style]
 	attach(chest)
 	var torso = [[hem, 16, 11], [hem, 18.4, 13.5], [hem + 4, 18.5, 13.6], [19, 16, 11.5], [33, 19, 13, -1]]
@@ -400,7 +455,9 @@ func tailor(style: int):
 		shape(CREAM, [torso[-1], [35, 19.5, 13, -1]], 0., .78)
 		torso = [[35, 19.5, 13, -1]]
 	torso.append_array([[41, 20, 12.5, -.8], [47, 21, 11], [51, 17, 9.3], [54, 6, 6]])
+	print_id = pattern
 	shape(INK if style == JACKET else color, torso, 0., .78)
+	print_id = PLAIN
 	if style in [JACKET, SWEATER]:
 		shape(trim, [[hem - 2, 16.2, 11.8], [hem, 18.6, 13.8], [hem + 3, 18.8, 13.9]], 0., .76)
 	for i in 2:
@@ -411,7 +468,9 @@ func tailor(style: int):
 		if style != SHIRT:
 			sleeve.append_array([[cuff + 5, width + 1, width + 1.4], [-37, 5.9, 6.3], [-31, 5.7, 6.1]])
 		sleeve.append_array([[-25, 6, 6.5], [-10, 6.7, 7.2], [0, 7, 7.3], [4, 5.6, 6], [6, .2, .2]])
+		print_id = pattern
 		shape(color, sleeve)
+		print_id = PLAIN
 		shape(trim, [[cuff - 2, width - 1, width], [cuff - 1, width + .3, width + .7],
 			[cuff + 3, width + 1, width + 1.5], [cuff + 3.3, width, width]])
 		if style == JACKET:
@@ -425,7 +484,9 @@ func tailor(style: int):
 			attach(hips, legs[i][0])
 			hinge = -5.
 			var x = (2 * i - 1) * 9.
+			print_id = pattern
 			shape(color, [[-34, 11.4, 13.7], [-16, 10.8, 13.3], [-5, 10., 13.3], [4, 9, 12]], x, .65)
+			print_id = PLAIN
 			shape(GOLD, [[-33, 11.6, 14], [-31, 11.5, 13.9]], x, .65)
 	attach(chest)
 	match style:
@@ -507,9 +568,8 @@ func shawl():
 		previous = row
 
 
-func headwear(style: int, hair: int):
+func headwear(style: int, hair: int, choice: int):
 	attach(head)
-	var choice = (palette + style * 2) % 6
 	if choice == 0:
 		# Two-tone patterned topi with a folded crown.
 		shape(INK, [[15, 9, 11], [17, 9.8, 12], [26, 8.4, 10], [28, 1, 9]], 0., .76)
@@ -553,8 +613,11 @@ func accessories(style: int):
 				band(INK, Vector3(x, 51, -9), Vector3(x, 51, 15), 4., 4.)
 				band(INK, Vector3(x, 51, -9), Vector3(x, 18, -12), 4., 3.)
 		1:
-			for z in [-14., 14.]:
-				band(LEATHER, Vector3(-13, 50, z * .7), Vector3(17, 5, z), 3.1, 3.)
+			var strap = [Vector3(17, 9, -13), Vector3(9, 20, -11.6),
+				Vector3(-1, 34, -15.7), Vector3(-8, 44, -13), Vector3(-13, 51, -8),
+				Vector3(-13, 53, 1), Vector3(-13, 50, 9), Vector3(0, 31, 14), Vector3(17, 6, 8)]
+			for i in range(1, strap.size()):
+				band(LEATHER, strap[i - 1], strap[i], 3.1, 1.8)
 			shape(LEATHER, [[-5, 7, 5, -9], [14, 8, 6, -9], [16, 7, 4, -9]], 17., .53)
 			oval(GOLD, 17., 9., -15., 1.4, 1.4, .6)
 		2:
@@ -564,6 +627,10 @@ func accessories(style: int):
 			shape(accent, [[5, 18.5, 14], [17, 18, 13], [36, 20.5, 15, -1],
 				[46, 20.6, 13], [52, 13, 8]], 0., .78)
 			for side in [-1, 1]:
-				band(INK, Vector3(side * 11, 50, -8), Vector3(0, 32, -16), 2., 2.)
+				var lapel = Vector3(side * 6, 43, -14.25)
+				band(INK, Vector3(side * 11, 50, -8), lapel, 2., 1.8)
+				band(INK, lapel, Vector3(0, 32, -16), 2., 1.8)
+			band(INK, Vector3(0, 32, -16), Vector3(0, 17, -13.3), 2., 1.)
+			band(INK, Vector3(0, 17, -13.3), Vector3(0, 5, -14.2), 2., 1.)
 			for i in 4:
-				oval(GOLD, 0., 10. + i * 6., -14. + minf(0., 1. - i), .8, .8, .65)
+				oval(GOLD, 0., 10. + i * 6., -[14.35, 13.95, 14.8, 15.9][i], .8, .8, .65)

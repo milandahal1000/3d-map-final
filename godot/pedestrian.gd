@@ -15,6 +15,8 @@ var appearance := -1
 var outfit: Mesh
 var phase := 0.
 var breath := 0.
+var blink_in := 0.
+var blink_period := 0.
 var motion := 0.
 var run := 0.
 var air := 0.
@@ -35,7 +37,20 @@ func _ready():
 		rig.wear_baked(outfit)
 	else:
 		rig.set_appearance(appearance)
+	blink_period = 3. + posmod(appearance * 7, 13) * .19
+	blink_in = .7 + posmod(appearance * 5, 17) * .14
 	animate(0., 0., true, 0.)
+
+
+func update_blink(delta: float):
+	blink_in -= delta
+	if blink_in <= 0.:
+		var t = -blink_in
+		if t >= .18:
+			rig.blink(0.)
+			blink_in = blink_period + .52 * sin(breath)
+		else:
+			rig.blink(smoothstep(0., .065, t) * (1. - smoothstep(.074, .18, t)))
 
 
 func rotate_joint(index: int, angles: Vector3):
@@ -82,6 +97,7 @@ func animate(delta: float, speed: float, grounded: bool, vertical_speed: float):
 			lead = 1. if phase > .5 else -1.
 	state_time += delta
 	breath += delta * 2.1
+	update_blink(delta)
 	var blend = delta / BLEND_TIME
 	motion = move_toward(motion, smoothstep(.1, 1.5, speed), blend)
 	run = move_toward(run, smoothstep(2., 5., speed), blend)
@@ -148,6 +164,7 @@ func plant(i: int, down: float, z: float, pitch: float):
 func ride(delta: float, speed: float, mount := 0., lift := 0.):
 	state = State.RIDE
 	breath += delta * 2.1
+	update_blink(delta)
 	# Match the saddle, grips and foot pegs in scripts/motorbike.py, in centimetres.
 	var swing = sin(mount * PI)
 	var hips = Vector3(-18. * mount, 90 + 9. * swing, 20 - mount * 14.)
