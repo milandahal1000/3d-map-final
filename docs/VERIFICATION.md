@@ -1,6 +1,39 @@
-# Desktop verification
+# Desktop and Google Colab verification
 
 ## Motorbike frame times
+
+### Phase 18 on Google Colab and Intel Iris Xe
+
+Both machines ran [the same game build](https://github.com/milandahal1000/3d-map-final/commit/d605caae3e1c177b5df8dfecffef6f4ee766a46a) in Godot 4.8 at 1280 × 720 on Medium with VSync disabled. Each ride lasts 6.5 seconds after warm-up and covers 78–79 metres with traffic, collisions, weather, HUD and streaming active. Native locks 3D resolution at 100%. Auto allows it to change. The p95 column gives the time within which 95% of native frames finished.
+
+| Renderer | Ride | Native FPS | Native p95 | Auto FPS | Auto 3D scale |
+|---|---|---:|---:|---:|---:|
+| Colab Tesla T4 | Kalimati in rain | 75.8 | 19.9 ms | 67.8 | 90–100% |
+| Colab Tesla T4 | Tundikhel at midday | 122.3 | 12.6 ms | 127.7 | 100% |
+| Colab Tesla T4 | New Baneshwor in late afternoon | 101.4 | 16.9 ms | 89.5 | 90–100% |
+| Intel Iris Xe | Kalimati in rain | 69.4 | 15.8 ms | 69.3 | 100% |
+| Intel Iris Xe | Tundikhel at midday | 72.4 | 15.7 ms | 72.8 | 100% |
+| Intel Iris Xe | New Baneshwor in late afternoon | 78.5 | 16.7 ms | 79.8 | 100% |
+
+On the T4, one of 1,949 native frames and three of 1,853 Auto frames took longer than 33.3 ms. All four occurred in rainy Kalimati. The longest took 40.9 ms. On Intel, all 1,433 native frames and 1,444 Auto frames finished within 33.3 ms. These samples exclude startup and teleport time. Other routes, clock speeds and machines can produce different results.
+
+The Colab test ran separately from the asset notebook. Xvfb provided the window, and VirtualGL 3.1.4 sent the OpenGL work to the Tesla T4 through EGL. Godot reported NVIDIA driver 580.82.07. The test used dummy audio and let the mixer release its loops after timing. On a GPU runtime with the display, NVIDIA EGL libraries and VirtualGL configured, run the following from the imported checkout. Confirm the NVIDIA device in Godot's log.
+
+```sh
+vglrun -d egl0 -c proxy godot --display-driver x11 --rendering-driver opengl3 --audio-driver Dummy --disable-vsync --resolution 1280x720 --path godot --script ../tests/ride_performance.gd -- --native
+```
+
+Omit `-- --native` for Auto. The [test output](phase18-results.txt) includes the renderer, frame counts and timings. The [street test](../tests/streetscape.gd) checked the loaded cells, collisions and instance positions at Kalimati, Patan, Jagati and New Baneshwor. Both GPUs passed that test and the vehicle lights, traffic signals and street reflection checks.
+
+The T4 also rendered all 54 destinations in walk mode on Medium with Auto resolution. After 20 warm-up frames, the test sampled each stationary view for 1.8 seconds at 08:30 in dry weather. The median of the 54 averages was 127.1 FPS. New Baneshwor had the lowest average at 71.4 FPS and Gotikhel the highest at 195.8 FPS. This separate check measures rendering after each map jump and excludes the wait for the destination to load.
+
+```sh
+vglrun -d egl0 -c proxy godot --display-driver x11 --rendering-driver opengl3 --audio-driver Dummy --disable-vsync --resolution 1280x720 --path godot --script ../tests/performance.gd -- --walk all
+```
+
+The T4 captured [Kalimati in rain](../screenshots/phase18-dusk.png), [a grocery counter](../screenshots/phase18-shop.png), [the footpath](../screenshots/phase18-seat.png) and [New Baneshwor](../screenshots/phase18-road.png) using the in-game camera repositioned with the HUD hidden. These captures were separate from the timed rides.
+
+### Phase 17 on Intel Iris Xe
 
 Two local Phase 17 passes at 1280 × 720 used Godot 4.8, OpenGL compatibility mode, Mesa 26.3.2 and Intel Iris Xe graphics. Each ride starts from rest and uses the regular acceleration and boost controls for 6.5 seconds. The HUD, traffic, collisions and map streaming stay active. The rides covered 72–79 metres. The test excludes startup, teleporting and the warm-up before each ride.
 

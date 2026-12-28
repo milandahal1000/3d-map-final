@@ -1,0 +1,127 @@
+Colab T4 | ride_performance.gd | Native
+d605caae3e1c177b5df8dfecffef6f4ee766a46a
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 580.82.07 - Compatibility - Using Device: NVIDIA - Tesla T4
+
+Indexed 133246 buildings and 18 landmarks in 3301 ms
+Window (1280, 720)   3D scale 100–100%
+kalimati 78.8 m, 75.8 FPS, p50 13.5 p95 19.9 p99 23.9 max 34.2 ms, 1/493 above 33.3 ms
+Window (1280, 720)   3D scale 100–100%
+tundikhel 78.5 m, 122.3 FPS, p50 8.3 p95 12.6 p99 18.0 max 25.0 ms, 0/796 above 33.3 ms
+Window (1280, 720)   3D scale 100–100%
+new_baneshwor 78.8 m, 101.4 FPS, p50 9.4 p95 16.9 p99 19.6 max 20.9 ms, 0/660 above 33.3 ms
+exit_code=0
+
+Colab T4 | ride_performance.gd | Auto
+d605caae3e1c177b5df8dfecffef6f4ee766a46a
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 580.82.07 - Compatibility - Using Device: NVIDIA - Tesla T4
+
+Indexed 133246 buildings and 18 landmarks in 3228 ms
+Window (1280, 720)   3D scale 90–100%
+kalimati 78.8 m, 67.8 FPS, p50 14.3 p95 23.1 p99 30.0 max 40.9 ms, 3/441 above 33.3 ms
+Window (1280, 720)   3D scale 100–100%
+tundikhel 78.5 m, 127.7 FPS, p50 6.9 p95 11.2 p99 16.2 max 26.7 ms, 0/830 above 33.3 ms
+Window (1280, 720)   3D scale 90–100%
+new_baneshwor 78.8 m, 89.5 FPS, p50 10.4 p95 17.9 p99 21.4 max 24.8 ms, 0/582 above 33.3 ms
+exit_code=0
+
+Local Intel Iris Xe | ride_performance.gd | Native
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+OpenGL API 4.6 (Core Profile) Mesa 26.3.2 - Compatibility - Using Device: Intel - Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2)
+
+Indexed 133246 buildings and 18 landmarks in 2112 ms
+Window (1280, 720)   3D scale 100–100%
+kalimati 78.5 m, 69.4 FPS, p50 14.3 p95 15.8 p99 17.2 max 22.0 ms, 0/451 above 33.3 ms
+Window (1280, 720)   3D scale 100–100%
+tundikhel 78.8 m, 72.4 FPS, p50 13.7 p95 15.7 p99 18.1 max 20.8 ms, 0/471 above 33.3 ms
+Window (1280, 720)   3D scale 100–100%
+new_baneshwor 78.8 m, 78.5 FPS, p50 11.9 p95 16.7 p99 17.3 max 17.6 ms, 0/511 above 33.3 ms
+
+Local Intel Iris Xe | ride_performance.gd | Auto
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+OpenGL API 4.6 (Core Profile) Mesa 26.3.2 - Compatibility - Using Device: Intel - Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2)
+
+Indexed 133246 buildings and 18 landmarks in 2110 ms
+Window (1280, 720)   3D scale 100–100%
+kalimati 78.5 m, 69.3 FPS, p50 14.3 p95 16.1 p99 18.5 max 23.7 ms, 0/451 above 33.3 ms
+Window (1280, 720)   3D scale 100–100%
+tundikhel 78.5 m, 72.8 FPS, p50 13.5 p95 15.8 p99 18.4 max 21.2 ms, 0/474 above 33.3 ms
+Window (1280, 720)   3D scale 100–100%
+new_baneshwor 78.3 m, 79.8 FPS, p50 11.8 p95 16.4 p99 16.9 max 18.2 ms, 0/519 above 33.3 ms
+
+Colab T4 | streetscape.gd
+d605caae3e1c177b5df8dfecffef6f4ee766a46a
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 580.82.07 - Compatibility - Using Device: NVIDIA - Tesla T4
+
+Indexed 133246 buildings and 18 landmarks in 4328 ms
+kalimati street tiles 25
+patan street tiles 25
+jagati street tiles 25
+new_baneshwor street tiles 25
+Street instances { "PowerPole": 207, "Bench": 48, "Understory": 241, "Marigolds": 111, "Dhaka": 25, "Kirana": 22, "Chiya": 31 } failures = 0
+exit_code=0
+
+Colab T4 | performance.gd -- --walk all
+d605caae3e1c177b5df8dfecffef6f4ee766a46a
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 580.82.07 - Compatibility - Using Device: NVIDIA - Tesla T4
+
+Indexed 133246 buildings and 18 landmarks in 3211 ms
+Viewport (1280, 720) hour 8.5 rain 0.0 rebuilt false
+Medium kasthamandap 92.2 FPS, 390 draws, 499088 primitives, 212820870 texture bytes
+Medium maju_dega 95.8 FPS, 489 draws, 714443 primitives, 213083014 texture bytes
+Medium trailokya 108.8 FPS, 408 draws, 660454 primitives, 213083014 texture bytes
+Medium narayan 138.7 FPS, 450 draws, 637115 primitives, 213083014 texture bytes
+Medium jagannath 156.4 FPS, 501 draws, 598127 primitives, 216769414 texture bytes
+Medium kal_bhairav 151.0 FPS, 486 draws, 870759 primitives, 216769414 texture bytes
+Medium taleju 160.6 FPS, 436 draws, 518989 primitives, 216769414 texture bytes
+Medium hanuman_dhoka 123.1 FPS, 517 draws, 811021 primitives, 216769414 texture bytes
+Medium basantapur_tower 91.8 FPS, 556 draws, 715722 primitives, 216769414 texture bytes
+Medium gaddi_baithak 93.3 FPS, 591 draws, 851472 primitives, 216769414 texture bytes
+Medium kumari_ghar 150.3 FPS, 431 draws, 609414 primitives, 216769414 texture bytes
+Medium dharahara 150.7 FPS, 409 draws, 514675 primitives, 216769414 texture bytes
+Medium sundhara 115.8 FPS, 768 draws, 972071 primitives, 218664582 texture bytes
+Medium rani_pokhari 120.5 FPS, 540 draws, 1462056 primitives, 259926189 texture bytes
+Medium ratna_park 88.3 FPS, 517 draws, 1208964 primitives, 218664582 texture bytes
+Medium tundikhel 83.9 FPS, 543 draws, 956551 primitives, 218664582 texture bytes
+Medium indra_chowk 116.9 FPS, 477 draws, 682110 primitives, 214978182 texture bytes
+Medium asan 135.8 FPS, 517 draws, 764053 primitives, 218664582 texture bytes
+Medium thamel 145.1 FPS, 724 draws, 779473 primitives, 248515881 texture bytes
+Medium chamati 112.8 FPS, 491 draws, 998954 primitives, 233611218 texture bytes
+Medium chabahil 105.0 FPS, 303 draws, 424518 primitives, 232562646 texture bytes
+Medium sinamangal 79.5 FPS, 514 draws, 651237 primitives, 228876246 texture bytes
+Medium kalimati 109.3 FPS, 672 draws, 707754 primitives, 241999794 texture bytes
+Medium swayambhu 151.1 FPS, 359 draws, 909282 primitives, 235795748 texture bytes
+Medium maharajgunj 179.3 FPS, 289 draws, 384674 primitives, 234747176 texture bytes
+Medium kamal_pokhari 108.6 FPS, 766 draws, 962933 primitives, 235533605 texture bytes
+Medium new_baneshwor 71.4 FPS, 388 draws, 586229 primitives, 232413224 texture bytes
+Medium pulchowk 122.0 FPS, 358 draws, 412323 primitives, 235271462 texture bytes
+Medium tusal 147.7 FPS, 382 draws, 401341 primitives, 236057891 texture bytes
+Medium maitri_nagar 118.5 FPS, 528 draws, 802552 primitives, 234747176 texture bytes
+Medium kot_devi 159.8 FPS, 304 draws, 324345 primitives, 234747176 texture bytes
+Medium pashupatinath 127.4 FPS, 442 draws, 639773 primitives, 234747176 texture bytes
+Medium siddha_pokhari 85.7 FPS, 420 draws, 328311 primitives, 220449977 texture bytes
+Medium taumadhi 114.8 FPS, 337 draws, 513721 primitives, 220449977 texture bytes
+Medium dattatreya 149.1 FPS, 324 draws, 596639 primitives, 220449977 texture bytes
+Medium kamal_binayak 132.7 FPS, 455 draws, 1015560 primitives, 220449977 texture bytes
+Medium suryabinayak 152.2 FPS, 278 draws, 291742 primitives, 220449977 texture bytes
+Medium jagati 146.0 FPS, 329 draws, 375467 primitives, 220449977 texture bytes
+Medium lubhu 106.6 FPS, 276 draws, 267336 primitives, 243536054 texture bytes
+Medium khokana 102.9 FPS, 280 draws, 339019 primitives, 243536054 texture bytes
+Medium harisiddhi 154.8 FPS, 297 draws, 279019 primitives, 243536054 texture bytes
+Medium bungamati 171.8 FPS, 294 draws, 372132 primitives, 243536054 texture bytes
+Medium chapagaon 175.8 FPS, 314 draws, 423165 primitives, 243536054 texture bytes
+Medium godawari 179.2 FPS, 296 draws, 490212 primitives, 243536054 texture bytes
+Medium chaughare 138.4 FPS, 275 draws, 2201448 primitives, 243536054 texture bytes
+Medium lele 126.8 FPS, 281 draws, 815967 primitives, 243536054 texture bytes
+Medium dalchoki 116.2 FPS, 295 draws, 704932 primitives, 243536054 texture bytes
+Medium bukhel 185.5 FPS, 277 draws, 931234 primitives, 243536054 texture bytes
+Medium gotikhel 195.8 FPS, 277 draws, 528948 primitives, 243536054 texture bytes
+Medium gadhi 182.0 FPS, 260 draws, 538254 primitives, 243536054 texture bytes
+Medium patan 174.4 FPS, 303 draws, 529502 primitives, 192566039 texture bytes
+Medium bhaktapur 100.8 FPS, 371 draws, 545321 primitives, 193090325 texture bytes
+Medium swayambhunath 78.3 FPS, 508 draws, 2871699 primitives, 187770389 texture bytes
+Medium boudha 166.8 FPS, 327 draws, 675125 primitives, 189666068 texture bytes
+exit_code=0

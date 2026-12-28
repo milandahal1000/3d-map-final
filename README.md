@@ -105,6 +105,16 @@ Vehicle shapes and colours draw on [Clean Energy Nepal’s Kathmandu Valley publ
 
 Follow the river at **Pashupatinath** to the arched footbridges. At [Bijeshowri Bridge](screenshots/bijeshowri-bridge.png), [traffic and lane markings](screenshots/bridge-traffic.png) follow the same curved deck you can walk or ride across. At road crossings, the upper deck has raised approaches and the street below remains open to vehicles. The arches and railings are illustrative. Rani Pokhari retains its separate 21-span landmark model.
 
+### Phase 18 streets and shopfronts
+
+In **Kalimati**, look for [Sajha Stores](screenshots/phase18-shop.png) behind the [bench and footpath](screenshots/phase18-seat.png). At dusk, turn up the rain to see water collect along the seams of patched asphalt. Look along the kerb for the slotted drains.
+
+In [New Baneshwor](screenshots/phase18-road.png), follow the overhead cables past the marigold planters. The tea shops have urns and momo steamers, and the textile stalls display folded fabrics. The shops and street furniture are illustrative. Their placement follows mapped roads and buildings. Only nearby blocks load as you move.
+
+![Motorbike and bus on a wet street in Kalimati at dusk](screenshots/phase18-dusk.png)
+
+See the [Colab GPU and laptop measurements](docs/VERIFICATION.md#motorbike-frame-times) for the three test rides.
+
 ### Phase 17 street detail and evening lighting
 
 Try **Kalimati** around **18:30** with rain turned up. Ride past [lit windows](screenshots/kalimati-windows.png) and watch the curtains move against the room behind them as your viewpoint changes. Look for locking rails on the shop shutters and brass handles on the doors.
@@ -296,6 +306,7 @@ godot --headless --fixed-fps 60 --path godot --script ../tests/impacts.gd
 godot --headless --fixed-fps 60 --path godot --script ../tests/transit.gd
 godot --path godot --script ../tests/signals.gd
 godot --path godot --script ../tests/vehicle_lights.gd
+godot --path godot --script ../tests/streetscape.gd
 godot --headless --fixed-fps 60 --path godot --script ../tests/jump.gd
 godot --headless --fixed-fps 60 --path godot --script ../tests/scene.gd
 ```

@@ -9,6 +9,7 @@ The start screen opens without creating the world. After you choose a starting p
 - Each map mask keeps one small overview and at most nine full-resolution pages. Neighbouring pages share an eight-pixel border on both sides. The shader uses the overview until the requested page is available. The six source layers use at most 60 texture layers in total.
 - The traffic and footpath graphs retain their original row IDs. A small page cache follows links across cells. Spawn records, markings, signals, trees and bridge decks use local spatial indexes. NPC positions and interactions advance in physics time. The game uploads vehicle poses and animates walking skeletons once per rendered frame.
 - Sidewalks use 100 m cells and road markings use 112 m cells. Each keeps a five-by-five window. A jump loads the inner nine cells immediately. During a ride, overlapping cells stay in the scene and workers decompress the newly exposed outer cells. The sidewalk index stores the footpath row, first subdivision and total subdivision count for each strip. Adjacent strips share endpoint positions and texture coordinates.
+- Shops, poles, cables and roadside planting use 80 m cells. Low keeps nine cells, Medium and High keep 25, and Ultra keeps 49. The game reads compressed records for those cells and batches repeated models by type. Each span of cable belongs to its starting pole. Moving away releases the tile, including its collision shapes.
 - The [modern overlay](modern.md) opens only while Modern is selected. Landmark models load on approach and release when their date changes or they leave the surrounding area.
 
 The game keeps shared materials, a coarse horizon, navigation and place indexes, building and water masks, and some fixed market and utility objects in memory. Opening the map uses a valley overview with street lines for the visible area. These shared resources and nearby collision meshes still take time to initialise.
@@ -17,7 +18,7 @@ The game keeps shared materials, a coarse horizon, navigation and place indexes,
 
 [Open the notebook in Colab](https://colab.research.google.com/github/milandahal1000/3d-map-final/blob/main/notebooks/Kathmandu_Colab.ipynb) or [read its source](../notebooks/Kathmandu_Colab.ipynb). Choose a GPU runtime and run the cells in order. The notebook checks out the public main branch in a temporary directory. It checks the downloaded Godot executable against the tested 4.8 build and installs the Blender Python module in that directory. It leaves your local checkout and Drive alone.
 
-The tested runtime used a Tesla T4 with Python 3.13, PyTorch 2.14.1, Blender 5.2.6 and Godot 4.8. PyTorch uses the GPU for the material and cloud calculations. Blender exports the street kit and Godot builds and checks the crowd meshes on the CPU. Graphical benchmarks run separately on a computer with a display.
+The tested runtime used a Tesla T4 with Python 3.13, PyTorch 2.14.1, Blender 5.2.6 and Godot 4.8. PyTorch uses the GPU for the material and cloud calculations. Blender exports the street kit and Godot builds and checks the crowd meshes on the CPU. The [ride benchmarks](VERIFICATION.md#motorbike-frame-times) run separately on a desktop or a GPU-backed virtual display.
 
 - The street data stores two slopes, brightness and a fourth channel for rainwater retention or plaster. The shader maps brickwork in metres and masks out the doors and window frames. Keep these textures linear and preserve their alpha channels.
 - The sky stores opacity and three lighting directions from a simulated cloud layer. The sun position and weather control the blend. The cloud shapes are fixed.
@@ -62,11 +63,16 @@ The repository includes the generated files. These commands are for changes to t
 ```sh
 .venv/bin/python scripts/stream_map.py
 .venv/bin/python scripts/shop_windows.py
+.venv/bin/python scripts/street_details.py
 .tools/blender --background -t 2 --python-exit-code 1 --python scripts/valley_kit.py
 .tools/godot --headless --path godot --import
 .tools/godot --headless --path godot --script ../scripts/bake_cover.gd
 .tools/godot --headless --path godot --script ../scripts/bake_blocks.gd
 .venv/bin/python -m unittest discover -s tests -p test_stream.py
+.venv/bin/python -m unittest discover -s tests -p test_street_details.py
+.tools/godot --path godot --script ../tests/streetscape.gd
 ```
+
+The street detail bake reads the processed building and road layers, the lane and footpath graphs, and the destinations, signals and transit stops. It produced 44,069 pole positions, 13,113 shopfront candidates and 137,682 candidates for planting, benches and bins. These are illustrative placements. At load time the game skips steep shop thresholds, bench sites and planter bases. Soft planting has no collider. Low removes some of this foliage while retaining the same physical obstacles.
 
 The cover baker reads the original map masks from the source tree. It runs before export. Runtime players read the baked files. Each indexed file starts with `KTM1` and a little-endian 32-bit directory offset. Each directory row contains two coordinates, payload offset, compressed byte count and uncompressed byte count. The fixed-width signal stop table is a separate array.
