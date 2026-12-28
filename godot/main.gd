@@ -10,6 +10,7 @@ var camera = Camera3D.new()
 var sun = DirectionalLight3D.new()
 var solar_disc = DirectionalLight3D.new()
 var shafts: MeshInstance3D
+var contact_shade: MeshInstance3D
 var night_fill = DirectionalLight3D.new()
 var env = Environment.new()
 
@@ -99,6 +100,8 @@ func _ready():
 	solar_disc.light_angular_distance = .53
 	add_child(solar_disc)
 	shafts = camera_effect(preload("res://sunbeams.gdshader"), 126)
+	# A depth-only pass for the Compatibility renderer, before transparent lights and rain.
+	contact_shade = camera_effect(preload("res://contact_shade.gdshader"), -2)
 	# Soft directional fill keeps stairs and roof profiles visible during an outage.
 	night_fill.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	night_fill.rotation_degrees = Vector3(-48., -36., 0.)
@@ -208,9 +211,10 @@ func camera_effect(shader: Shader, priority: int) -> MeshInstance3D:
 	effect.mesh.size = Vector2(2., 2.)
 	effect.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	effect.extra_cull_margin = 16384.
-	effect.material_override = ShaderMaterial.new()
-	effect.material_override.shader = shader
-	effect.material_override.render_priority = priority
+	var material = ShaderMaterial.new()
+	material.shader = shader
+	material.render_priority = priority
+	effect.material_override = material
 	camera.add_child(effect)
 	effect.hide()
 	return effect
@@ -345,6 +349,8 @@ func apply_graphics():
 			layer.last = Vector2.INF
 		city.stream(map_position())
 	env.ssao_enabled = options.detail > 0
+	contact_shade.visible = options.detail > 0 and RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	contact_shade.material_override.set_shader_parameter("samples", [0, 8, 12, 16][options.detail])
 	env.glow_enabled = options.detail > 0
 	shafts.material_override.set_shader_parameter("samples", [0,14,28,36][options.detail])
 	sun.shadow_enabled = options.shadows > 0
