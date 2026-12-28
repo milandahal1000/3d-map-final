@@ -2,6 +2,8 @@
 
 An offline Godot 4.8 exploration game. Walk up to a marked bicycle, motorcycle or car in New Baneshwor, press **E** and head west towards Maitighar. Use **C** to switch between the cockpit and the follow camera.
 
+[Opening view](screenshots/opening.png) · [Street view](screenshots/walk.png) · [All six cameras and performance results](docs/verification.md)
+
 ### City map
 
 The map covers 49.55 km² inside Kathmandu Metropolitan City, following the municipal polygon in OSM relation 12394677. The 3,853 streaming cells include terrain around the city limits. Visit Swayambhunath, Boudhanath, Dharahara and Kasthamandap to see individual landmark models. The surrounding streets use procedural buildings.
@@ -65,6 +67,10 @@ godot --path godot --disable-vsync --resolution 1280x720 -s ../tests/ride.gd -- 
 ```
 
 The data bake uses metres east and south of the UTM 45N projection of 85.3066° E, 27.7039° N. A compact index points to individually compressed 128 m cells with meshes, collision walls, sidewalk paths, traffic edges and street furniture. The central nine load on arrival. Worker threads decompress adjoining cells as you move. The overview and a coarse elevation grid stay in memory.
+
+### Desktop exports
+
+Install the Godot 4.8 Linux and Windows release templates, then run `python scripts/desktop.py` on Linux. Set the `GODOT` environment variable to the absolute engine path if necessary. It writes both verified ZIPs to `build/`. The production map, English voices, vehicle sounds and generated materials are bundled.
 
 ### Credits
 
