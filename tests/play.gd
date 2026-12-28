@@ -91,6 +91,13 @@ func run():
 	traffic.clock = 0.
 	traffic.decide(test_car,game.here)
 	check(test_car.target<3.,"Slow for red")
+	var lead = traffic.Lane.new([0.,10.,0.,0.,8.,0,1,0])
+	traffic.links[lead.end] = [traffic.Lane.new([0.,0.,0.,-5.,8.,0,1,1])]
+	test_car.lane = lead
+	test_car.progress = 7.
+	check(traffic.stop_distance(test_car)<1.,"Look through short segments before red")
+	test_car.lane = lane
+	test_car.progress = 32.
 	traffic.clock = 16.
 	traffic.decide(test_car,game.here)
 	check(test_car.target>7.,"Resume on green")

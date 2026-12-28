@@ -200,14 +200,40 @@ func seed_local(here):
 				return
 
 
-func decide(car,here):
+func successor(lane,kind):
+	var best = null
+	var score = -.7
+	for option in links.get(lane.end,[]):
+		var dir = lane.tangent.dot(option.tangent)
+		if dir>score and (option.width>=4. or kind in [BIKE,SCOOTER]):
+			best = option
+			score = dir
+	return best
+
+
+func stop_distance(car):
+	# Look through short approach segments so buses brake before the bar.
 	var lane = car.lane
 	var d = lane.length-car.progress
+	for i in 10:
+		if d>45.:
+			break
+		var gap = d-HALF_LENGTH[car.kind]-5.65
+		if lane.stop and gap>=-.35:
+			var state = signal_state(lane.group)
+			if state==0 or (state==1 and gap>=car.speed*car.speed/12.):
+				return maxf(0.,gap)
+		lane = successor(lane,car.kind)
+		if not lane:
+			break
+		d += lane.length
+	return INF
+
+
+func decide(car,here):
+	var lane = car.lane
 	var limit = 9.6 if lane.main else 5.5
-	var room = 80.
-	if lane.stop and signal_state(lane.group)!=2:
-		if d>HALF_LENGTH[car.kind]+4.8:
-			room = d-HALF_LENGTH[car.kind]-5.65
+	var room = stop_distance(car)
 	for other in vehicles:
 		if other==car:
 			continue
@@ -245,16 +271,16 @@ func advance(dt,here):
 			decide(car,here)
 		car.stopped = maxf(car.stopped-dt,0.)
 		car.speed = 0. if car.stopped else move_toward(car.speed,car.target,(6. if car.target<car.speed else 2.5)*dt)
-		car.progress += car.speed*dt
-		car.phase += car.speed*dt/WHEEL_RADIUS[car.kind]
+		var advance_by = car.speed*dt
+		if car.speed>0. and car.lane.length-car.progress<25.:
+			var stop = stop_distance(car)
+			if advance_by>stop:
+				advance_by = stop
+				car.speed = 0.
+		car.progress += advance_by
+		car.phase += advance_by/WHEEL_RADIUS[car.kind]
 		if car.progress>=car.lane.length:
-			var best = null
-			var score = -.7
-			for option in links.get(car.lane.end,[]):
-				var dir = car.lane.tangent.dot(option.tangent)
-				if dir>score and (option.width>=4. or car.kind in [BIKE,SCOOTER]):
-					best = option
-					score = dir
+			var best = successor(car.lane,car.kind)
 			if not best:
 				vehicles.remove_at(i)
 				continue
