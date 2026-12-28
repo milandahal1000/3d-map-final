@@ -1,8 +1,8 @@
 .tools/
-.venv/
+.venv
 __pycache__/
 godot/.godot/
-data/raw/
+data/raw
 refs/**/*.jpg
 refs/**/*.jpeg
 refs/**/*.png

@@ -67,44 +67,35 @@ func motor(speaker: AudioStreamPlayer3D, kind: int, point: Vector3, revs: float,
 		tread.play(fposmod(speaker.get_index() * .47, TYRES.get_length()))
 
 
-func advance(delta: float, city, walker, paused: bool, rain := 0.):
-	var camera = get_viewport().get_camera_3d()
-	var audible = camera and not muted and not paused
-	if audible and walker.bike.visible:
-		var revs = .48 + .098 * absf(walker.bike.speed)
-		motor(rider, city.traffic.BIKE, walker.position, revs, absf(walker.bike.speed), rain, delta)
-	elif rider.playing:
-		silence(rider)
 
-	var nearby = []
-	if audible:
-		var eye = camera.global_position
-		var here = Vector2(eye.x, eye.z)
-		for car in city.traffic.vehicles:
-			if car.point.distance_squared_to(here) < RANGE * RANGE:
-				nearby.append(car)
-		if nearby.size() > LIMIT:
-			nearby.sort_custom(func(a, b):
-				return a.point.distance_squared_to(here) < b.point.distance_squared_to(here))
-			nearby.resize(LIMIT)
-	# Keep each engine on the same speaker while drivers pass one another.
-	for car in voices.keys():
-		if car not in nearby:
-			silence(voices[car])
-			spare.append(voices[car])
-			voices.erase(car)
-	for car in nearby:
-		if car not in voices:
-			voices[car] = spare.pop_back()
-		var p = car.point
-		var point = Vector3(p.x, city.traffic.road_height(car, p), p.y)
-		var revs = (.48 + car.speed * .12) if car.kind == city.traffic.BIKE else (.64 + car.speed * .083)
-		match car.kind:
-			Traffic.SUV: revs *= .82
-			Traffic.PICKUP: revs *= 1.12
-			Traffic.SCOOTER: revs = .62 + car.speed * .139
-			Traffic.BUS: revs = .69 + car.speed * .062
-			Traffic.TEMPO: revs = .39 + car.speed * .139
-		motor(voices[car], car.kind, point, revs * car.pace, car.speed, rain, delta)
-		if car.kind == Traffic.TEMPO:
-			voices[car].volume_db -= 8. * (1. - smoothstep(0., 2., car.speed))
+func advance(dt,game,paused):
+	if paused or muted:
+		for speaker in voices.values():
+			silence(speaker)
+			spare.append(speaker)
+		voices.clear()
+		silence(rider)
+		return
+	var active = game.fleet.active
+	if active and active.kind>1:
+		var speed = absf(active.speed)
+		var revs = .8+speed*.035
+		if active.kind==3:
+			revs -= floor(speed/8.)*.14
+		motor(rider,Traffic.BIKE if active.kind==2 else Traffic.HATCHBACK,game.player.position,revs,speed,game.rain,dt)
+	else:
+		silence(rider)
+	var cars = game.traffic.vehicles
+	for v in voices.keys():
+		if not v in cars or v.point.distance_to(game.here)>RANGE:
+			silence(voices[v])
+			spare.append(voices[v])
+			voices.erase(v)
+	for v in cars:
+		if v.point.distance_to(game.here)>RANGE:
+			continue
+		if not voices.has(v):
+			if spare.is_empty():
+				continue
+			voices[v] = spare.pop_back()
+		motor(voices[v],v.kind,game.tiles.point(v.point),.72+v.speed*.059,v.speed,game.rain,dt)

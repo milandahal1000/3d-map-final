@@ -204,11 +204,11 @@ func plant(i: int, down: float, z: float, pitch: float):
 	rotate_joint(rig.legs[i][2], Vector3.RIGHT * (2. * bend - angle + pitch))
 
 
-func ride(delta: float, speed: float, mount := 0., lift := 0.):
+func ride(delta: float, speed: float, mount := 0., lift := 0., pedal := INF):
 	state = State.RIDE
 	breath += delta * 2.1
 	update_blink(delta)
-	# Match the saddle, grips and foot pegs in scripts/motorbike.py, in centimetres.
+	# Match saddle, grips and foot pegs in centimetres.
 	var swing = sin(mount * PI)
 	var hips = Vector3(-18. * mount, 90 + 9. * swing, 20 - mount * 14.)
 	rig.set_bone_pose_position(rig.hips, hips)
@@ -222,6 +222,8 @@ func ride(delta: float, speed: float, mount := 0., lift := 0.):
 		var grip = Vector3(side * 31.8, 105.6, -39.1)
 		reach(rig.arms[i], grip - shoulder, Vector3(side * .65, -1., 0.), 31., 32., spine)
 		var ankle = Vector3(side * 22.5, 38.8, 10.8)
+		if is_finite(pedal):
+			ankle = Vector3(side*15.,44.+side*15.7*cos(pedal),7.+side*15.7*sin(pedal))
 		if i == 0:
 			# Swing the left boot around the peg and plant it as the bike stops.
 			var down = 1. - smoothstep(.1, 2., absf(speed))

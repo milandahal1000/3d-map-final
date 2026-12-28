@@ -11,6 +11,11 @@ uniform float day;
 uniform float dusk;
 uniform float rain;
 
+float ridge(float x) {
+	float i=floor(x);
+	float v=fract(x);
+	return mix(fract(sin(i*417.14)*114.12),fract(sin((i+1.)*417.14)*114.12),v*v*(3.-2.*v));
+}
 void sky() {
     float elevation = clamp(EYEDIR.y, -1., 1.);
     if (elevation < 0.) {
@@ -37,5 +42,14 @@ void sky() {
         vec3 fair = air * (1. - cloud.r) + lit;
         vec3 overcast = mix(air, shade * .78, .44 + .56 * cloud.r) + .11 * direct * day;
         COLOR = mix(air, mix(fair, overcast, rain), edge * .93);
+		if(elevation<.19){
+			float h = .035+.06*ridge(azimuth*17.)+.042*ridge(azimuth*63.)+.014*ridge(azimuth*277.)+.006*ridge(azimuth*709.);
+			float snow = smoothstep(.09,.12,elevation+.018*ridge(azimuth*147.)-.02*ridge(azimuth*423.));
+			vec3 rock = mix(ground_haze,vec3(.12,.19,.34),.49);
+			vec3 mountain = mix(rock,mix(vec3(.95,.965,1.),vec3(.99,.62,.48),dusk),snow*(.38+.46*day));
+			float near_h = .013+.018*ridge(azimuth*49.)+.029*ridge(azimuth*15.);
+			if(elevation<near_h)mountain = mix(rock,vec3(.026,.084,.126),.49);
+			COLOR=mix(COLOR,mountain,(1.-smoothstep(h,h+.002,elevation))*(1.-rain*.61));
+		}
     }
 }
